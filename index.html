@@ -156,6 +156,19 @@ b.q{color:var(--red)}
 .sheet>h2:first-child{margin-top:0}
 .ok{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:15px;margin:0 0 18px}
 .busy{display:flex;align-items:center;gap:12px;margin:14px 0 0}
+.ask{margin-top:28px;padding:16px;border-radius:12px;background:var(--soft)}
+.sheet .ask h2{margin:0 0 8px}
+.qa{margin:0 0 6px}
+.qa .q{font-weight:700;margin:14px 0 4px}
+.qa .q:first-child{margin-top:0}
+.qa .a p{margin:0 0 8px}
+.qa .a ul{margin:0 0 8px;padding-left:20px}
+.askrow{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
+.askrow textarea{flex:1;min-height:48px;max-height:10em;font-size:16px;line-height:1.4;border:1.5px solid var(--line);border-radius:10px;padding:12px;background:var(--card);color:var(--ink);resize:none;field-sizing:content}
+.askrow textarea:focus{outline:none;border-color:var(--red)}
+.askrow .btn{flex:none}
+.ask .hint{margin:10px 0 0}
+.linkbtn{border:0;background:none;color:var(--red);font:inherit;font-weight:600;padding:0;text-decoration:underline;min-height:32px;cursor:pointer}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--red);flex:none}
 @media(prefers-reduced-motion:no-preference){.spin{animation:rot 1s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 max(8px,env(safe-area-inset-left,0px)) env(safe-area-inset-bottom,0px) max(8px,env(safe-area-inset-right,0px))}
@@ -255,11 +268,15 @@ const host = u => { try { return u ? new URL(u).hostname.replace(/^www\./, '') :
 const effRank = e => Math.max(0, EFF.indexOf(e));
 const catRank = c => { const i = CATS.indexOf(c); return i < 0 ? 99 : i; };
 
-const S = { base: null, baseIdeas: [], baseErr: false, over: new Map(), marks: new Map(), ideaOver: new Map(), got: new Set(), note: '', ro: false,
+const S = { qa: new Map(), base: null, baseIdeas: [], baseErr: false, over: new Map(), marks: new Map(), ideaOver: new Map(), got: new Set(), note: '', ro: false,
   q: '', cat: 'Alle', eff: 'Alle', serv: new Map(), draft: null, view: '', arg: null, listY: 0, formErr: '' };
 let db = null;
 const baseMarks = new Map();
 const LS_KEY = 'rezeptbuch.daten.v1';
+const KEY_LS = 'rezeptbuch.claude-schluessel';
+const MODEL = 'claude-haiku-5-5';
+const getKey = () => { try { return localStorage.getItem(KEY_LS) || ''; } catch (e) { return ''; } };
+const qaState = id => { if (!S.qa.has(id)) S.qa.set(id, {turns: [], draft: '', busy: false, err: ''}); return S.qa.get(id); };
 let merged = null, mergedIdeas = null, loadTimer = 0;
 
 try { const p = JSON.parse(localStorage.getItem('rezeptbuch.prefs') || '{}'); if (p.cat === 'Alle' || CATS.includes(p.cat)) S.cat = p.cat; if (p.eff === 'Alle' || EFF.includes(p.eff)) S.eff = p.eff; } catch (e) {}
@@ -444,8 +461,116 @@ function renderDetail(id, anim) {
     <h2>Zubereitung</h2>
     ${(r.steps || []).length ? `<ol class="steps">${r.steps.map(x => `<li><span>${md(x)}</span></li>`).join('')}</ol>` : `<p class="only">Die Zubereitung gibt es nur im Video.${su ? ` <a href="${esc(su)}" target="_blank" rel="noopener">Video öffnen</a>` : ''}</p>`}
     ${(r.notes || []).length ? `<h2>Tipps</h2><ul class="tips">${r.notes.map(x => `<li>${md(x)}</li>`).join('')}</ul>` : ''}
+    ${askHtml(r)}
     ${canW ? `<div class="acts"><a class="btn" href="#bearbeiten-${esc(r.id)}">${icon('edit')}Bearbeiten</a><button type="button" class="btn danger" data-act="del">${icon('trash')}Löschen</button></div>` : ''}
   </article></div>`;
+}
+
+/* ---------- ask Claude ---------- */
+function answerHtml(t) {
+  const out = []; let list = [];
+  const flush = () => { if (list.length) { out.push('<ul>' + list.map(x => `<li>${md(x)}</li>`).join('') + '</ul>'); list = []; } };
+  for (const raw of String(t).split('\n')) {
+    const l = raw.trim();
+    if (!l) { flush(); continue; }
+    const m = l.match(/^(?:[-•*]|\d+[.)])\s+(.*)$/);
+    if (m) list.push(m[1]); else { flush(); out.push(`<p>${md(l.replace(/^#+\s*/, ''))}</p>`); }
+  }
+  flush();
+  return out.join('');
+}
+function askHtml(r) {
+  const st = qaState(r.id), key = getKey();
+  return `<section class="ask" aria-label="Frage zum Rezept"><h2>Frag Claude</h2>
+    ${st.turns.length ? `<div class="qa">${st.turns.map(t => `<p class="q">${esc(t.q)}</p><div class="a">${t.a ? answerHtml(t.a) : ''}</div>`).join('')}</div>` : '<p class="hint" style="margin:0">Zum Beispiel: Geht das auch ohne Airfryer? Was passt als Beilage? Womit ersetze ich Koriander?</p>'}
+    ${st.busy ? '<div class="busy"><div class="spin"></div><span>Claude denkt nach …</span></div>' : ''}
+    ${st.err ? `<p class="err" role="alert" style="margin-top:10px">${esc(st.err)}</p>` : ''}
+    <form class="askrow" data-form="ask"><textarea id="ask-in" rows="1" placeholder="Deine Frage zu diesem Rezept" aria-label="Deine Frage zu diesem Rezept" enterkeyhint="send" ${st.busy ? 'disabled' : ''}>${esc(st.draft)}</textarea><button type="submit" class="btn pri" ${st.busy ? 'disabled' : ''}>${key ? 'Fragen' : 'In Claude fragen'}</button></form>
+    <p class="hint">${key ? `Antwortet über Deinen API-Schlüssel. ${st.turns.length ? '<button type="button" class="linkbtn" data-act="askclear">Verlauf leeren</button> · ' : ''}<button type="button" class="linkbtn" data-act="keydlg">Schlüssel ändern</button>` : 'Ohne API-Schlüssel kopiert der Knopf Rezept und Frage und öffnet Claude. <button type="button" class="linkbtn" data-act="keydlg">Antworten direkt hier einrichten</button>'}</p>
+  </section>`;
+}
+function recipeText(r) {
+  const base = r.servings || 0, n = S.serv.get(r.id) ?? (base || 1), f = base ? n / base : n;
+  const plain = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+  const L = [`Titel: ${r.title}`, `Kategorie: ${r.category}, Aufwand: ${r.effort}`];
+  if (base) L.push(`Menge: für ${n} ${unitFor(n, r.unit)}${f !== 1 ? ` (umgerechnet, Original für ${r.servingsRange || base})` : ''}`);
+  else if (f !== 1) L.push(`Menge: das ${fmt(n)}-fache des Originals`);
+  if (r.info) L.push('Infos: ' + r.info);
+  if ((r.ingredients || []).length) L.push('Zutaten:\n' + r.ingredients.map(x => '- ' + plain(scaleLine(x, f))).join('\n'));
+  L.push((r.steps || []).length ? 'Zubereitung:\n' + r.steps.map((x, i) => `${i + 1}. ${x.replace(/\*\*/g, '')}`).join('\n') : 'Zubereitung: nur im Video');
+  if ((r.notes || []).length) L.push('Tipps:\n' + r.notes.map(x => '- ' + x).join('\n'));
+  if (r.source && r.source.url) L.push('Quelle: ' + r.source.url);
+  return L.join('\n');
+}
+function apiErr(e) {
+  const s = e && e.status, m = String((e && e.msg) || '');
+  if (!navigator.onLine) return 'Keine Internetverbindung.';
+  if (s === 401 || s === 403) return 'Der API-Schlüssel wird nicht akzeptiert. Prüf ihn über „Schlüssel ändern“.';
+  if (s === 400 && /credit|balance/i.test(m)) return 'Das Guthaben in der Claude Console ist aufgebraucht.';
+  if (s === 429) return 'Gerade zu viele Anfragen. Versuch es gleich noch einmal.';
+  if (s >= 500) return 'Claude ist gerade überlastet. Versuch es gleich noch einmal.';
+  return 'Das hat nicht geklappt' + (m ? ': ' + m.slice(0, 160) : '.');
+}
+function handoff(r, q) {
+  const text = `Frage zu meinem Rezept „${r.title}“ aus dem Rezeptbuch:\n${q}\n\n${recipeText(r)}`;
+  const open = () => window.open('https://claude.ai/new?q=' + encodeURIComponent(text.slice(0, 6000)), '_blank', 'noopener');
+  const p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
+  p.then(() => { toast('Rezept und Frage kopiert. In Claude einfügen, falls es nicht schon drinsteht.'); open(); },
+         () => { toast('Kopieren ging nicht. Claude öffnet mit dem Rezept.'); open(); });
+}
+async function askClaude(r) {
+  const st = qaState(r.id), q = st.draft.trim();
+  if (!q || st.busy) return;
+  const key = getKey();
+  if (!key) { handoff(r, q); return; }
+  st.turns.push({q, a: ''}); st.draft = ''; st.busy = true; st.err = '';
+  renderDetail(r.id, false);
+  const system = `Du hilfst beim Kochen. Antworte auf Deutsch, duze, kurz und konkret: meist 2 bis 6 Sätze oder eine kurze Liste, ohne Einleitung. Beziehe Dich auf das Rezept unten. Bei Fragen darüber hinaus (Ersatzzutaten, Beilagen, Aufbewahrung, Nährwerte, Technik) hilf trotzdem und sag dazu, wenn Du schätzt. Behaupte nichts über die Quelle, was nicht im Rezept steht.\n\nRezept:\n${recipeText(r)}`;
+  const messages = [];
+  for (const t of st.turns.slice(-6)) { messages.push({role: 'user', content: t.q}); if (t.a) messages.push({role: 'assistant', content: t.a}); }
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
+      body: JSON.stringify({model: MODEL, max_tokens: 800, system, messages}),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw {status: res.status, msg: (j && j.error && j.error.message) || ''};
+    const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+    if (!text) throw {status: 0, msg: 'Leere Antwort'};
+    st.turns[st.turns.length - 1].a = text;
+  } catch (e) {
+    st.turns.pop(); st.draft = q; st.err = apiErr(e);
+  }
+  st.busy = false;
+  if (S.view === 'detail' && S.arg === r.id) renderDetail(r.id, false);
+}
+function keyDialog() {
+  const ov = $('#ov'), cur = getKey();
+  ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="k-t"><h2 id="k-t">Antworten direkt im Rezept</h2>
+    <p>Mit einem eigenen API-Schlüssel aus der Claude Console beantwortet Claude Deine Fragen direkt hier. Der Schlüssel bleibt nur auf diesem Gerät und geht nur an api.anthropic.com. Eine Frage kostet mit Claude Haiku 5.5 deutlich unter einem Cent.</p>
+    <div class="form"><div class="fld"><label for="k-in">API-Schlüssel</label><input id="k-in" type="password" autocomplete="off" spellcheck="false" placeholder="${cur ? 'gespeichert, zum Ändern neu eingeben' : 'sk-ant-…'}"></div></div>
+    <p class="hint">Schlüssel anlegen und ein Ausgabelimit setzen: <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a></p>
+    <p class="err" id="k-err" role="alert"></p>
+    <div class="row">${cur ? '<button type="button" class="btn danger" data-k="del">Entfernen</button>' : ''}<button type="button" class="btn ghost" data-k="no">Abbrechen</button><button type="button" class="btn pri" data-k="save">Speichern</button></div></div>`;
+  ov.hidden = false;
+  const done = () => { ov.hidden = true; ov.innerHTML = ''; document.removeEventListener('keydown', kd); if (S.view === 'detail') renderDetail(S.arg, false); };
+  const kd = e => { if (e.key === 'Escape') done(); };
+  document.addEventListener('keydown', kd);
+  ov.onclick = e => {
+    const b = e.target.closest('[data-k]');
+    if (!b) { if (e.target === ov) done(); return; }
+    const k = b.dataset.k;
+    if (k === 'no') done();
+    else if (k === 'del') { try { localStorage.removeItem(KEY_LS); } catch (x) {} toast('Schlüssel entfernt'); done(); }
+    else if (k === 'save') {
+      const v = $('#k-in').value.trim();
+      if (!/^sk-ant-[\w-]{20,}$/.test(v)) { $('#k-err').textContent = 'Das sieht nicht nach einem Claude-API-Schlüssel aus (beginnt mit sk-ant-).'; return; }
+      try { localStorage.setItem(KEY_LS, v); } catch (x) { $('#k-err').textContent = 'Speichern ging in diesem Browser nicht.'; return; }
+      toast('Schlüssel gespeichert'); done();
+    }
+  };
+  $('#k-in').focus();
 }
 
 /* ---------- editor ---------- */
@@ -733,6 +858,8 @@ document.addEventListener('click', e => {
   }
   else if (a === 'servreset' && r) { S.serv.delete(r.id); renderDetail(r.id, false); }
   else if (a === 'del' && r) delRecipe(r.id);
+  else if (a === 'keydlg') keyDialog();
+  else if (a === 'askclear' && r) { S.qa.delete(r.id); renderDetail(r.id, false); }
   else if (a === 'feff') { document.querySelectorAll('#f-eff button').forEach(b => b.setAttribute('aria-pressed', b === t)); }
   else if (a === 'esave') saveForm();
   else if (a === 'ecancel') { const d = S.draft; S.draft = null; S.formErr = ''; goBackOr(d && d.id ? 'r-' + d.id : 'rezepte'); }
@@ -745,10 +872,15 @@ document.addEventListener('click', e => {
   }
   else if (a === 'ideadel') delIdea(t.dataset.id);
 });
-document.addEventListener('submit', e => { if (e.target.id === 'form') { e.preventDefault(); saveForm(); } });
+document.addEventListener('submit', e => {
+  if (e.target.id === 'form') { e.preventDefault(); saveForm(); }
+  else if (e.target.dataset.form === 'ask') { e.preventDefault(); const r = byId(S.arg), i = $('#ask-in'); if (r && i) { qaState(r.id).draft = i.value; askClaude(r); } }
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'ask-in' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { S.q = t.value; $('#qx').hidden = !t.value; renderList(); }
+  else if (t.id === 'ask-in' && S.arg) qaState(S.arg).draft = t.value;
 });
 document.addEventListener('change', e => {
   const t = e.target;
