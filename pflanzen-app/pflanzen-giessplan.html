@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pflanzen-Gießplan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday: a calm home tool with one touch of character
+   IDEA a windowsill: every plant is a terracotta pot on the sill, its leaves droop as it gets thirsty
+   PICTURE the sill grid of drawn pots (or the plant's own photo), thirstiest first, each with its watering button
+   COLOUR white ground, leaf green band, terracotta pots, water blue for every watering action, brick red only for overdue
+   TYPE Barlow Condensed 700 for titles and counts + Barlow for text
+   LAYOUT green band (title, verdict, actions), then the sill grid: 3 pots a row on a phone, 5 at 720px, more on a laptop; detail and form as sheets */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1511);--ink:light-dark(#15211a,#e7efe9);--mut:light-dark(#56655c,#9db0a3);--line:light-dark(#d9e2dc,#2c3c33);--soft:light-dark(#f1f5f2,#16211b);--leaf:light-dark(#1d6b3a,#14482a);--water:light-dark(#1f6fd1,#62a3f5);--onwater:light-dark(#fff,#071425);--late:light-dark(#b3301b,#ff8a70);--latebg:light-dark(#fbeae6,#2d1712);--sill:light-dark(#e8ebe6,#26312b);--sill2:light-dark(#cfd6cf,#1b231f);--terra:#c4663a;--terra2:#9a4724;--terra3:#e8956a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}
+.band{padding-block:clamp(20px,4vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--leaf);color:#fff}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:700 clamp(38px,6vw,52px)/1.05 "Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em;margin:0}
+h2{font:700 32px/1.05 "Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em;margin:0}
+.date{margin:2px 0 0;font-size:15px;opacity:.88}
+.verdict{margin:10px 0 0;font:600 22px/1.25 Barlow,sans-serif;text-wrap:balance}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{font:600 16px/1 Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid transparent;background:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap}
+.btn svg{width:18px;height:18px;flex:none}
+.white{background:#fff;color:#1f6fd1}
+.outw{border-color:rgb(255 255 255/.7);color:#fff}
+.blue{background:var(--water);color:var(--onwater)}
+.line{border-color:var(--line);color:var(--ink)}
+.danger{border-color:var(--late);color:var(--late)}
+.danger.armed{background:var(--late);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.top :focus-visible{outline-color:#fff}
+.note{background:var(--latebg);border-radius:12px;padding:10px 14px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));column-gap:0;row-gap:22px}
+.tile{display:grid;align-content:start}
+.open{all:unset;display:grid;cursor:pointer;border-radius:12px}
+.open:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.open svg{display:block;width:100%;height:auto;aspect-ratio:1;overflow:visible}
+.nm{font-weight:600;padding:6px 8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:14px;padding:0 8px;color:var(--mut);white-space:nowrap}
+.late .st{color:var(--late);font-weight:600}
+.now .st{color:var(--water);font-weight:600}
+.gl{display:flex;align-items:center;gap:5px;padding:2px 8px 0;font-size:14px;color:var(--mut);white-space:nowrap}
+.gl svg{width:15px;height:15px;flex:none}
+.late .gl,.now .gl{color:var(--ink)}
+.sum{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:16px;opacity:.92}
+.sum svg{width:17px;height:17px;flex:none}
+.w{min-height:44px;margin:8px 6px 0;border-radius:12px;border:1.5px solid var(--water);background:none;color:var(--water);font:600 15px/1 Barlow,sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.w.due{background:var(--water);color:var(--onwater)}
+.w svg{width:16px;height:16px;flex:none}
+.w:active,.btn:active{transform:scale(.97)}
+.lf{transform-box:fill-box;transform-origin:0 50%}
+.perk .lf{animation:perk 1s cubic-bezier(.3,1.7,.5,1)}
+@keyframes perk{from{transform:rotate(52deg)}}
+.empty{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:28px;align-items:center}
+.empty svg{width:100%;height:auto;display:block}
+.empty p{margin:8px 0 14px;color:var(--mut);max-width:52ch}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font:500 15px Barlow,sans-serif;cursor:pointer}
+.hint{font-size:14px;color:var(--mut);margin:16px 0 6px}
+.foot{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+.foot p{margin:0;max-width:72ch}
+.ro .w,.ro #acts,.ro #add{display:none!important}
+.own{background:var(--soft);border-radius:16px;padding:20px;max-width:640px}
+.own ol{margin:10px 0 16px;padding-left:22px}
+.own li{margin:4px 0}
+.own>p{margin:8px 0 0}
+.own details{margin-top:12px}
+.own summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32px}
+#ownTxt{margin-top:8px;min-height:240px;font-size:14px}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,calc(100% - 32px));max-height:min(90svh,860px);border-radius:20px;box-shadow:0 24px 64px rgb(0 0 0/.35)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgb(8 18 12/.55)}
+.in{flex:1 1 auto;min-height:0;overflow:auto;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px))}
+.dh{display:grid;grid-template-columns:116px minmax(0,1fr);gap:14px;align-items:end}
+.dh svg{width:116px;height:116px;display:block;overflow:visible}
+.mut{color:var(--mut);margin:4px 0 0}
+.big{font:600 20px/1.25 Barlow,sans-serif;margin:8px 0 0}
+.big.late{color:var(--late)}.big.now{color:var(--water)}
+.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:18px 0 0}
+.facts div{display:contents}.facts dt{color:var(--mut)}.facts dd{margin:0}
+.tip{background:var(--soft);border-radius:12px;padding:12px 14px;margin:16px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.row.end{justify-content:flex-end}
+.past{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.past label{margin:0;font-weight:500;flex:1 0 100%}
+.past input{flex:1 1 160px;width:auto}
+.hist h3{font-size:15px;margin:20px 0 6px}
+.hist div{display:flex;flex-wrap:wrap;gap:6px}
+.hist span{background:var(--soft);border-radius:8px;padding:3px 8px;font-size:14px;white-space:nowrap}
+label,legend{display:block;font-weight:600;font-size:15px;margin:16px 0 6px;padding:0}
+input,textarea{width:100%;font:16px/1.4 Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+textarea{resize:vertical}
+fieldset{border:0;padding:0;margin:16px 0 0}
+legend{margin:0 0 6px}
+.wline{border-color:var(--water);color:var(--water)}
+.photo{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;margin-top:14px}
+.prev{width:96px;height:96px;border-radius:16px;overflow:hidden;background:var(--soft)}
+.prev img,.prev svg{width:100%;height:100%;object-fit:cover;display:block}
+.inl{display:flex;gap:8px;flex-wrap:wrap}.inl input{flex:1 1 180px;width:auto}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 44px 2.2em 44px;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:12px;padding:5px 5px 5px 12px;font-weight:600}
+.step small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.step button{height:44px;border-radius:10px;border:0;background:var(--soft);color:var(--ink);font:600 22px/1 Barlow,sans-serif;cursor:pointer}
+.step output{font:700 26px/1 "Barlow Condensed",Barlow,sans-serif;text-align:center}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.seg button{min-height:44px;padding:0 13px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--ink);font:500 15px Barlow,sans-serif;cursor:pointer}
+.seg button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ai{font-size:14px;color:var(--mut);margin:8px 0 0;min-height:1.5em}
+.err{color:var(--late);font-weight:600;margin:12px 0 0}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,170%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);min-height:52px;transition:transform .25s;box-shadow:0 10px 30px rgb(0 0 0/.25)}
+#toast.on{transform:translate(-50%,0)}
+#toast button{min-height:40px;border:0;border-radius:10px;padding:0 12px;background:rgb(127 127 127/.28);color:inherit;font:600 15px Barlow,sans-serif;cursor:pointer;white-space:nowrap}
+@media(max-width:600px){#dd{margin:auto 0 0;width:100%;max-width:100%;border-radius:20px 20px 0 0}#fd{margin:0;width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0}.empty{grid-template-columns:1fr;gap:10px}.empty svg{max-width:170px}.steps{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.perk .lf{animation:none}#toast{transition:none}.w:active,.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="pot">
+<ellipse cx="50" cy="89.6" rx="33" ry="2.6" fill="#000" opacity=".14"/>
+<path d="M26 86.5h48l-2.5 3.2h-43z" fill="var(--terra2)"/>
+<path d="M24.5 62h51l-5.5 24.5h-40z" fill="var(--terra)"/>
+<path d="M50 62h25.5l-5.5 24.5H50z" fill="var(--terra2)" opacity=".42"/>
+<path d="M26.6 63.5h2.2l4.6 21.6h-1.6z" fill="var(--terra3)" opacity=".75"/>
+<rect x="21" y="54.5" width="58" height="9.5" rx="2.4" fill="var(--terra)"/>
+<path d="M50 54.5h26.6a2.4 2.4 0 0 1 2.4 2.4v4.7a2.4 2.4 0 0 1-2.4 2.4H50z" fill="var(--terra2)" opacity=".3"/>
+<path d="M23 56.3h54" stroke="var(--terra3)" stroke-width="1.1"/>
+</g></defs></svg>
+
+<header class="band top">
+ <div class="wrap">
+  <div class="hrow"><h1>Meine Pflanzen</h1><button id="add" class="btn outw" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Pflanze</button></div>
+  <p id="date" class="date"></p>
+  <p id="verdict" class="verdict">Deine Pflanzen werden geladen …</p>
+  <p id="sum" class="sum" hidden></p>
+  <div class="acts" id="acts" hidden><button id="bulk" class="btn white" type="button"></button></div>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap">
+  <p id="note" class="note" role="status" hidden></p>
+  <section id="own" class="own" hidden>
+   <h2>Hol dir deine eigene Pflanzen-App</h2>
+   <p>Das hier ist die App von jemand anderem, speichern kannst du hier nichts. Deine eigene, mit Push-Erinnerung, ist in zwei Minuten fertig:</p>
+   <ol><li>Tipp auf „Text kopieren“.</li><li>Öffne in deiner Claude-App einen neuen Chat und füg den Text ein.</li><li>Bestätige die tägliche Erinnerung, wenn Claude danach fragt.</li></ol>
+   <button type="button" class="btn blue" id="ownCopy">Text kopieren</button>
+   <p id="ownMsg" class="ai" role="status"></p>
+   <details><summary>Text anzeigen</summary><textarea id="ownTxt" readonly aria-label="Text für Claude"></textarea></details>
+  </section>
+  <div id="grid" class="grid"></div>
+  <section id="empty" class="empty" hidden>
+   <div id="emptyArt"></div>
+   <div>
+    <h2>Trag deine erste Pflanze ein</h2>
+    <p>Mit einem Foto erkennt Claude die Art und schlägt vor, wie oft sie Wasser braucht. Oder du wählst sie unten aus und passt die Werte an.</p>
+    <button id="add2" class="btn blue" type="button">Pflanze eintragen</button>
+    <p class="hint">Schnell wählen, mit Richtwerten für einen mittleren Topf:</p>
+    <div class="chips" id="qp"></div>
+   </div>
+  </section>
+ </div>
+</main>
+
+<footer class="band foot"><div class="wrap"><p id="ownFoot" hidden>Push-Erinnerung morgens gegen 7:45, aber nur, wenn eine Pflanze dran ist, mit der Menge in Gläsern (1 Glas ≈ 200 ml). Intervalle und Mengen sind Richtwerte: Ist die Erde 2–3 cm tief noch feucht, tipp in der Pflanze auf „Noch feucht“. Andere bekommen ihre eigene App, wenn du ihnen den Link zu dieser Seite schickst.</p><p id="guestFoot" hidden>Deine Pflanzen siehst nur du. Mengen und Intervalle sind Richtwerte, 1 Glas ≈ 200 ml.</p></div></footer>
+
+<dialog id="dd" aria-label="Pflanze"><div class="in" id="ddIn"></div></dialog>
+
+<dialog id="fd" aria-labelledby="ft"><form class="in" id="f" novalidate>
+ <h2 id="ft">Neue Pflanze</h2>
+ <div class="photo" id="photoRow">
+  <div class="prev" id="prev"></div>
+  <div><button type="button" class="btn line" id="fileB">Foto wählen</button><input id="file" type="file" accept="image/*" hidden><p class="ai" id="ai"></p></div>
+ </div>
+ <div id="qpWrap"><p class="hint">Oder schnell wählen, Richtwerte für einen mittleren Topf:</p><div class="chips" id="qpF"></div></div>
+ <label for="name">Name</label>
+ <div class="inl"><input id="name" maxlength="40" autocomplete="off" placeholder="z. B. Monstera"><button id="sug" class="btn line" type="button" hidden>Vorschlag holen</button></div>
+ <label for="species">Art, optional</label><input id="species" maxlength="60" autocomplete="off">
+ <label for="room">Standort</label><input id="room" maxlength="30" list="rooms" autocomplete="off" placeholder="z. B. Wohnzimmer"><datalist id="rooms"></datalist>
+ <fieldset><legend>Gießen alle … Tage</legend><div class="steps">
+  <div class="step"><span>Sommer<small>März bis Oktober</small></span><button type="button" data-s="su:-1" aria-label="Sommer: einen Tag weniger">−</button><output id="su">7</output><button type="button" data-s="su:1" aria-label="Sommer: einen Tag mehr">+</button></div>
+  <div class="step"><span>Winter<small>November bis Februar</small></span><button type="button" data-s="wi:-1" aria-label="Winter: einen Tag weniger">−</button><output id="wi">10</output><button type="button" data-s="wi:1" aria-label="Winter: einen Tag mehr">+</button></div>
+ </div></fieldset>
+ <fieldset><legend>Menge pro Gießen</legend><div class="steps"><div class="step"><span><span id="glW">Glas</span><small>1 Glas ≈ 200 ml</small></span><button type="button" data-s="gl:-0.5" aria-label="Ein halbes Glas weniger">−</button><output id="gl">1</output><button type="button" data-s="gl:0.5" aria-label="Ein halbes Glas mehr">+</button></div></div></fieldset>
+ <fieldset><legend>Zuletzt gegossen</legend><div class="seg" id="seg"><button type="button" data-l="0">Heute</button><button type="button" data-l="1">Gestern</button><button type="button" data-l="3">Vor 3 Tagen</button><button type="button" data-l="x">Weiß nicht</button></div><input id="lastd" type="date" aria-label="Datum zuletzt gegossen"></fieldset>
+ <label for="tip">Gießtipp, optional</label><textarea id="tip" rows="2" maxlength="160"></textarea>
+ <p id="ferr" class="err" hidden></p>
+ <div class="row end"><button type="button" id="del" class="btn danger" hidden>Löschen</button><button type="button" id="cancel" class="btn line">Abbrechen</button><button type="submit" class="btn blue">Speichern</button></div>
+</form></dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0'),DAY=864e5;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const ms=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const iso=t=>{const d=new Date(t);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
+const addD=(s,n)=>iso(ms(s)+n*DAY);
+const diff=(a,b)=>Math.round((ms(b)-ms(a))/DAY);
+const valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(ms(s));
+const isWinter=s=>[11,12,1,2].includes(+s.slice(5,7));
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const short=s=>{const d=new Date(ms(s));return WD[d.getUTCDay()]+', '+d.getUTCDate()+'.'+(d.getUTCMonth()+1)+'.'};
+const dm=s=>{const d=new Date(ms(s));return d.getUTCDate()+'.'+(d.getUTCMonth()+1)+'.'+(s.slice(0,4)===today().slice(0,4)?'':s.slice(2,4))};
+const ago=n=>n<=0?'heute':n===1?'gestern':'vor '+n+' Tagen';
+const num=(v,f)=>{v=Math.round(+v);return v>=1&&v<=90?v:f};
+const gl=v=>{v=Math.round(+v*2)/2;return v>=.5&&v<=10?v:null};
+const gn=g=>g===.5?'½':g%1?Math.floor(g)+'½':String(g);
+const fmtG=g=>gn(g)+' '+(g<=1?'Glas':'Gläser');
+const okId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{6,80}$/.test(id);
+const ivl=(p,s)=>{const su=num(p.intervalSummer,7);return isWinter(s)?num(p.intervalWinter,su):su};
+const dueOf=p=>{const b=valid(p.lastWatered)?addD(p.lastWatered,ivl(p,p.lastWatered)):valid(p.createdAt)?p.createdAt:today();return valid(p.snoozedUntil)&&p.snoozedUntil>b?p.snoozedUntil:b};
+const stat=p=>{const d=diff(today(),dueOf(p));return{d,k:d<0?'late':d===0?'now':d===1?'soon':'ok',t:d<0?(d===-1?'1 Tag drüber':-d+' Tage drüber'):d===0?'Heute':d===1?'Morgen':'in '+d+' Tagen'}};
+const thirst=p=>{if(!valid(p.lastWatered))return 1.1;const t=Math.max(1,diff(p.lastWatered,dueOf(p)));return Math.max(0,Math.min(1.25,diff(p.lastWatered,today())/t))};
+const clean=p=>{const su=num(p.intervalSummer,7),o={...p};delete o.id;return Object.assign(o,{name:String(p.name||'').trim().slice(0,60)||'Pflanze',species:String(p.species||'').slice(0,80),room:String(p.room||'').slice(0,40),intervalSummer:su,intervalWinter:num(p.intervalWinter,su),lastWatered:valid(p.lastWatered)?p.lastWatered:null,snoozedUntil:valid(p.snoozedUntil)?p.snoozedUntil:null,history:(Array.isArray(p.history)?p.history:[]).filter(valid).slice(0,40),photoId:okId(p.photoId)?p.photoId:null,tip:String(p.tip||'').slice(0,200),createdAt:valid(p.createdAt)?p.createdAt:today(),glasses:gl(p.glasses)})};
+const finish=p=>{p.nextDue=dueOf(p);return p};
+const watered=(p,day)=>{const n=clean(p);n.history=[...new Set([day,...n.history])].sort().reverse().slice(0,40);if(!n.lastWatered||day>=n.lastWatered){n.lastWatered=day;n.snoozedUntil=null}return finish(n)};
+const PRE=[["Monstera","Monstera deliciosa",7,12,"Gießen, wenn die obersten 3 cm Erde trocken sind.",2],["Efeutute","Epipremnum aureum",7,12,"Verträgt Trockenheit besser als nasse Füße.",1],["Bogenhanf","Dracaena trifasciata",14,28,"Lieber zu wenig als zu viel, im Winter fast trocken halten.",1],["Glücksfeder","Zamioculcas zamiifolia",14,28,"Speichert Wasser, erst gießen, wenn die Erde ganz trocken ist.",1],["Gummibaum","Ficus elastica",10,14,"Gießen, wenn die Erde gut angetrocknet ist.",1.5],["Geigenfeige","Ficus lyrata",7,12,"Gleichmäßig gießen, kein Wasser im Übertopf stehen lassen.",2],["Calathea","Calathea",4,7,"Mag es gleichmäßig feucht, am besten mit kalkarmem Wasser.",1],["Einblatt","Spathiphyllum wallisii",5,8,"Lässt die Blätter hängen, wenn sie Durst hat.",1.5],["Orchidee","Phalaenopsis",7,10,"Kurz tauchen oder ein halbes Glas geben, Wasser nie stehen lassen.",0.5],["Kaktus","Cactaceae",14,35,"Im Winter kaum gießen, er hält dann Ruhe.",0.5],["Aloe vera","Aloe vera",14,28,"Erde zwischen dem Gießen ganz trocknen lassen.",1],["Grünlilie","Chlorophytum comosum",5,10,"Im Sommer feucht halten, im Winter sparsamer.",1],["Kentia-Palme","Howea forsteriana",7,10,"Erde leicht feucht halten, nie ganz austrocknen lassen.",2],["Basilikum","Ocimum basilicum",2,3,"Täglich prüfen, mag es feucht, aber ohne Staunässe.",0.5]];
+const ROOMS=['Wohnzimmer','Schlafzimmer','Küche','Bad','Arbeitszimmer','Flur','Balkon'];
+const SRC='https://github.com/Hummuskoloss/Rezeptbuch',BR='pflanzen-app';
+function setupText(){let tz='Europe/Berlin';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz}catch(_){}
+ return `Bitte richte mir die Pflanzen-App als meine eigene App ein:
+
+1. Hol dir die Datei pflanzen-app/pflanzen-giessplan.html aus dem öffentlichen GitHub-Repo ${SRC}, Branch „${BR}“ (z. B. mit git clone --depth 1 --branch ${BR} ${SRC}).
+2. Veröffentliche die Datei unverändert als neues Artifact mit dem Titel „Pflanzen-Gießplan“.
+3. Gib dem Artifact danach genau diese Fähigkeiten (declare_capabilities):
+{"db":{"rules":[{"path":"plants","read":"owner","write":"owner"}]},"user":{},"sample":{"images":true},"assets":{}}
+4. Richte eine geplante Aufgabe „Pflanzen-Gießcheck“ ein: täglich um 7:42 Uhr (Zeitzone ${tz}), mit Push-Benachrichtigung. Jeder Lauf liest per mcp__claude-artifacts__db_list die Collection "plants" des neuen Artifacts (dessen Slug einsetzen). Fällig ist eine Pflanze, wenn nextDue <= heute. Fehlt nextDue: lastWatered + intervalWinter Tage, wenn lastWatered im November bis Februar liegt, sonst + intervalSummer Tage; ein späteres snoozedUntil hat Vorrang; ohne lastWatered ist sie fällig. Ist nichts fällig: keine Benachrichtigung, den Lauf nur mit „Heute nichts zu gießen.“ beenden. Ist etwas fällig: den Lauf mit einer Zeile von höchstens 200 Zeichen beenden, mit Menge in Gläsern, z. B. „💧 Heute gießen: Monstera 2 Gläser, Calathea 1 Glas · überfällig: Ficus 1½ Gläser (2 Tage)“. Keine Daten ändern, keine anderen Dienste nutzen.
+5. Schick mir zum Schluss den Link zur App.`}
+const DROP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6C9.2 6.6 5.6 10.5 5.6 14.6a6.4 6.4 0 0 0 12.8 0c0-4.1-3.6-8-6.4-12z" fill="currentColor"/></svg>';
+const GLS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11l-1.4 15.6a2 2 0 0 1-2 1.9H9.9a2 2 0 0 1-2-1.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.6 10.5h8.8l-.95 9.1H8.55z" fill="currentColor" opacity=".45"/></svg>';
+const GREENS=['#2f8a4c','#3e9a55','#257548','#509d40','#2e7e5d'];
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)%2147483646+1};
+const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+const f1=x=>x.toFixed(1);
+const URLS=new Map();let clipN=0;
+const kind=p=>{const s=((p.name||'')+' '+(p.species||'')).toLowerCase();return/kakt|cact|echino|opunt|mammill/.test(s)?'cactus':/bogenhanf|sansev|trifasc|aloe|yucca|palme|palm|drachenb|dracaena|agave/.test(s)?'sword':'leaf'};
+function art(p,o={}){
+ const t=o.sprout?0:thirst(p);let s=hash((p.name||'')+'|'+(p.id||''));const r=()=>(s=s*16807%2147483647)/2147483647;
+ const g=mix(GREENS[Math.floor(r()*GREENS.length)],'#a69b45',Math.min(1,t)*.45),kd=o.sprout?'leaf':kind(p);
+ let plant;
+ if(!o.sprout&&okId(p.photoId)){const c='ph'+(++clipN),u=URLS.get(p.photoId)||'/_blob/'+p.photoId;
+  plant=`<clipPath id="${c}"><circle cx="50" cy="30" r="23.5"/></clipPath><circle cx="50" cy="30" r="25.5" fill="var(--soft)" stroke="var(--line)"/><image href="${esc(u)}" x="26.5" y="6.5" width="47" height="47" preserveAspectRatio="xMidYMid slice" clip-path="url(#${c})"/>`}
+ else if(kd==='cactus')plant=`<path d="M60 47h5a4 4 0 0 0 4-4v-9a4 4 0 0 0-8 0v5h-1z" fill="${g}"/><path d="M40 41h-4a3.5 3.5 0 0 1-3.5-3.5v-5a3.5 3.5 0 0 1 7 0v3h.5z" fill="${g}"/><rect x="40" y="21" width="20" height="38" rx="10" fill="${g}"/><path d="M50 21a10 10 0 0 1 10 10v28H50z" fill="#082a12" opacity=".18"/><path d="M45 27v29M50 22v35M55 27v29" stroke="#e2f5d4" stroke-opacity=".35" stroke-width=".9"/><circle cx="50" cy="20" r="3.4" fill="#e0527a"/><circle cx="50" cy="20" r="1.3" fill="#ffd36b"/>`;
+ else{const sw=kd==='sword',n=o.sprout?2:sw?5+Math.floor(r()*2):3+Math.floor(r()*3),top=o.sprout?47:15+r()*7;let lv='';
+  for(let i=0;i<n;i++){const side=i%2?-1:1,k=n>1?i/(n-1):0,ax=sw?50+side*(1+i*1.6):50+side*1.1,ay=o.sprout?49:sw?57:53-k*(53-top)-r()*2,ang=o.sprout?38:sw?86-i*8-r()*5:18+k*48+r()*10,L=Math.min(o.sprout?12:sw?30+r()*14:19+r()*12,(ay-4)/Math.sin(ang*Math.PI/180)),W=L*(sw?.1+r()*.03:.27+r()*.08),dr=Math.round(t*(sw?28+r()*14:40+r()*18));
+   lv+=`<g transform="translate(${f1(ax)} ${f1(ay)}) scale(${side} 1) rotate(${-Math.round(ang)})"><g class="lf" style="transform:rotate(${dr}deg)"><path d="M0 0C${f1(L*.2)} ${f1(-W)} ${f1(L*.66)} ${f1(-W*1.05)} ${f1(L)} 0C${f1(L*.66)} ${f1(W*1.05)} ${f1(L*.2)} ${f1(W)} 0 0Z" fill="${g}"/><path d="M0 0H${f1(L)}C${f1(L*.66)} ${f1(W*1.05)} ${f1(L*.2)} ${f1(W)} 0 0Z" fill="#082a12" opacity=".22"/><path d="M${f1(L*.06)} 0H${f1(L*.8)}" stroke="#e2f5d4" stroke-width=".8" opacity=".5"/></g></g>`}
+  plant=(sw?'':`<path d="M50 57.5C48.8 ${f1((57+top)/2)} 51.2 ${f1((57+top)/2)} 50 ${f1(top)}" stroke="#2b6a33" stroke-width="2.2" fill="none" stroke-linecap="round"/>`)+lv}
+ return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="-2" y="88" width="104" height="3.6" fill="var(--sill)"/><rect x="-2" y="91.6" width="104" height="8.4" fill="var(--sill2)"/><use href="#pot"/><ellipse cx="50" cy="56.7" rx="25.4" ry="2.4" fill="${mix('#3a2416','#ab8258',Math.min(1,t))}"/>${plant}</svg>`;
+}
+
+let P=new Map(),col=null,assets=null,sample=null,imgOK=false,loaded=false,ready=false,openId=null,F={},tT,OWNER=false,UID=null,RO=false,STICKY='',VISIT=false;
+const JUST=new Set(),Q=new Map(),dd=$('#dd'),fd=$('#fd');
+const list=()=>[...P.values()].sort((a,b)=>dueOf(a).localeCompare(dueOf(b))||String(a.name).localeCompare(String(b.name),'de'));
+const tile=p=>{const s=stat(p),id=esc(p.id);return `<article class="tile ${s.k}${JUST.has(p.id)?' perk':''}"><button type="button" class="open" data-open="${id}">${art(p)}<span class="nm">${esc(p.name)}</span><span class="st">${esc(s.t)}</span>${gl(p.glasses)?`<span class="gl">${GLS}${esc(fmtG(gl(p.glasses)))}</span>`:''}</button><button type="button" class="w${s.d<=0?' due':''}" data-water="${id}" aria-label="${esc(p.name)} gegossen">${DROP}Gegossen</button></article>`};
+function render(){
+ const t=today(),L=list(),due=L.filter(p=>stat(p).d<=0),n=due.length,l=due.filter(p=>stat(p).d<0).length;
+ $('#date').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · '+(isWinter(t)?'Winterrhythmus':'Sommerrhythmus');
+ if(ready&&col&&!VISIT){
+  $('#verdict').textContent=!L.length?'Noch keine Pflanze eingetragen.':!n?`Alles gegossen. Als Nächstes: ${L[0].name}, ${stat(L[0]).d===1?'morgen.':'am '+short(dueOf(L[0]))}`:!l?`${n} ${n===1?'Pflanze braucht':'Pflanzen brauchen'} heute Wasser.`:l===n?`${n===1?'1 Pflanze ist':n+' Pflanzen sind'} überfällig.`:`${n} Pflanzen brauchen Wasser, ${l} ${l===1?'ist':'sind'} überfällig.`;
+  $('#acts').hidden=n<2;$('#bulk').innerHTML=DROP+esc(`Alle ${n} gegossen`);
+  const gs=due.map(p=>gl(p.glasses)),tot=gs.reduce((a,b)=>a+(b||0),0),sm=$('#sum');sm.hidden=!(n>=2&&gs.every(Boolean));if(!sm.hidden)sm.innerHTML=GLS+esc(`Zusammen ${fmtG(tot)}, etwa ${(tot*.2).toLocaleString('de-DE',{maximumFractionDigits:1})} Liter`);
+ }
+ $('#grid').innerHTML=L.map(tile).join('');
+ $('#empty').hidden=!ready||!col||L.length>0||RO||VISIT;
+}
+function showOwn(){VISIT=true;$('#own').hidden=false;$('#ownTxt').value=setupText();$('#verdict').textContent='Hier kannst du dir die App nur ansehen.';for(const x of ['#ownFoot','#guestFoot','#acts','#sum','#empty'])$(x).hidden=true}
+function note(m){const t=m||STICKY;$('#note').textContent=t;$('#note').hidden=!t}
+function toast(msg,undo){const t=$('#toast');t.replaceChildren();const s=document.createElement('span');s.textContent=msg;t.append(s);if(undo){const b=document.createElement('button');b.type='button';b.textContent='Rückgängig';b.onclick=()=>{undo();t.classList.remove('on')};t.append(b)}t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),undo?7000:3500)}
+function save(id,data){const j=(Q.get(id)||Promise.resolve()).then(()=>col.doc(id).set(data)).then(()=>true,e=>{if(e&&e.code==='invalid_argument'&&!OWNER){RO=true;document.body.classList.add('ro');showOwn();caps();render();toast('Speichern ist für dich nicht freigegeben.')}else toast(e&&e.code==='quota_exceeded'?'Der Speicher ist voll.':'Speichern hat nicht geklappt. Bist du online?');return false});Q.set(id,j);return j}
+function remove(id){const j=(Q.get(id)||Promise.resolve()).then(()=>col.doc(id).delete()).then(()=>true,()=>{toast('Löschen hat nicht geklappt.');return false});Q.set(id,j);return j}
+function waterIds(ids,day=today(),label){
+ if(!col)return;const prev=[];
+ for(const id of ids){const p=P.get(id);if(!p)continue;prev.push([id,finish(clean(p)),p.name]);JUST.add(id);setTimeout(()=>JUST.delete(id),1600);save(id,watered(p,day))}
+ if(prev.length)toast(label||(prev.length===1?prev[0][2]:prev.length+' Pflanzen')+' gegossen',()=>prev.forEach(([id,d])=>save(id,d)));
+}
+
+function openDetail(id){openId=id;fillDetail();if(P.has(id)&&!dd.open)dd.showModal()}
+function fillDetail(){
+ const p=P.get(openId);if(!p){if(dd.open)dd.close();return}
+ const t=today(),s=stat(p),due=dueOf(p),h=(Array.isArray(p.history)?p.history:[]).filter(valid),su=num(p.intervalSummer,7),wi=num(p.intervalWinter,su);
+ const avg=h.length>=3?(diff(h[h.length-1],h[0])/(h.length-1)).toLocaleString('de-DE',{maximumFractionDigits:1}):'';
+ const snz=valid(p.snoozedUntil)&&p.snoozedUntil===due&&due>=t;
+ $('#ddIn').innerHTML=`<div class="dh">${art(p)}<div><h2>${esc(p.name)}</h2>${p.species||p.room?`<p class="mut">${esc([p.species,p.room].filter(Boolean).join(' · '))}</p>`:''}<p class="big ${s.k}">${esc(s.d<0?s.t:s.d===0?'Heute gießen':'Nächstes Mal '+(s.d===1?'morgen':'in '+s.d+' Tagen')+' · '+short(due))}</p>${snz?'<p class="mut">Verschoben, die Erde war noch feucht.</p>':''}</div></div>
+<dl class="facts"><div><dt>Menge</dt><dd>${gl(p.glasses)?`<b>${esc(fmtG(gl(p.glasses)))}</b>, etwa ${gl(p.glasses)*200} ml`:'noch nicht festgelegt, unter „Bearbeiten“'}</dd></div><div><dt>Zuletzt</dt><dd>${valid(p.lastWatered)?esc(short(p.lastWatered)+', '+ago(diff(p.lastWatered,t))):'noch nicht eingetragen'}</dd></div><div><dt>Rhythmus</dt><dd>${isWinter(t)?`<b>Winter alle ${wi} Tage</b> · Sommer alle ${su}`:`<b>Sommer alle ${su} Tage</b> · Winter alle ${wi}`}</dd></div>${avg?`<div><dt>Tatsächlich</dt><dd>im Schnitt alle ${esc(avg)} Tage</dd></div>`:''}</dl>
+${p.tip?`<p class="tip">${esc(p.tip)}</p>`:''}
+<div class="row"><button type="button" class="btn ${s.d<=0?'blue':'wline'}" data-a="water">${DROP}Gegossen</button>${s.d<=1?'<button type="button" class="btn line" data-a="snooze">Noch feucht, in 2 Tagen</button>':''}</div>
+<div class="past"><label for="pastd">Vergessen einzutragen?</label><input id="pastd" type="date" max="${t}" value="${addD(t,-1)}"><button type="button" class="btn line" data-a="past">Eintragen</button></div>
+${h.length?`<div class="hist"><h3>Gegossen am</h3><div>${h.slice(0,14).map(d=>`<span>${esc(dm(d))}</span>`).join('')}</div></div>`:''}
+<div class="row end"><button type="button" class="btn line" data-a="edit">Bearbeiten</button><button type="button" class="btn line" data-a="close">Schließen</button></div>`;
+}
+dd.addEventListener('click',e=>{
+ if(e.target===dd){dd.close();return}
+ const a=e.target.closest('[data-a]');if(!a)return;
+ const id=openId,p=P.get(id);if(!p){dd.close();return}
+ const prev=finish(clean(p));
+ if(a.dataset.a==='close')dd.close();
+ else if(a.dataset.a==='water'){dd.close();waterIds([id])}
+ else if(a.dataset.a==='snooze'){const n=clean(p);n.snoozedUntil=addD(today(),2);dd.close();save(id,finish(n));toast(`${p.name}: in 2 Tagen nochmal prüfen`,()=>save(id,prev))}
+ else if(a.dataset.a==='past'){const v=$('#pastd').value;if(!valid(v)||v>today()){$('#pastd').focus();return}dd.close();save(id,watered(p,v));toast(`Eingetragen: ${dm(v)}`,()=>save(id,prev))}
+ else if(a.dataset.a==='edit'){dd.close();openForm(id)}
+});
+
+function caps(){$('#add').hidden=!col||RO;$('#sug').hidden=!sample;$('#fileB').hidden=!(assets||(sample&&imgOK));$('#photoRow').hidden=$('#fileB').hidden&&!F.photoId}
+function setStep(k,v){if(k==='gl'){F.gl=Math.min(10,Math.max(.5,Math.round(v*2)/2));$('#gl').textContent=gn(F.gl);$('#glW').textContent=F.gl<=1?'Glas':'Gläser'}else{F[k]=Math.max(1,Math.min(90,Math.round(v)));$('#'+k).textContent=F[k]}}
+function markSeg(){const v=$('#lastd').value,t=today();for(const b of $('#seg').children){const l=b.dataset.l;b.classList.toggle('on',l==='x'?!v:v===addD(t,-l))}}
+function showPrev(local){const pv=$('#prev');if(local||F.photoId){const i=new Image();i.alt='';i.src=local||URLS.get(F.photoId)||'/_blob/'+F.photoId;pv.replaceChildren(i)}else pv.innerHTML=F.id&&P.get(F.id)?art(P.get(F.id)):art({name:'neu',id:'neu'},{sprout:true})}
+function applyPre(i){const[n,sp,su,wi,tip,g]=PRE[i];$('#name').value=n;$('#species').value=sp;setStep('su',su);setStep('wi',wi);setStep('gl',g);$('#tip').value=tip;F.typed=true;$('#ai').textContent=`Richtwerte für ${n} im mittleren Topf eingesetzt, du kannst sie anpassen.`}
+function openForm(id,pre){
+ const p=id?P.get(id):null;
+ F={id:p?id:null,photoId:p&&okId(p.photoId)?p.photoId:null,typed:!!p};F.old=F.photoId;
+ $('#ft').textContent=p?'Pflanze bearbeiten':'Neue Pflanze';
+ $('#name').value=p?p.name:'';$('#species').value=p?p.species||'':'';$('#room').value=p?p.room||'':'';$('#tip').value=p?p.tip||'':'';
+ const su=num(p&&p.intervalSummer,7);setStep('su',su);setStep('wi',num(p&&p.intervalWinter,p?su:10));setStep('gl',gl(p&&p.glasses)||1);
+ $('#lastd').max=today();$('#lastd').value=p?(valid(p.lastWatered)?p.lastWatered:''):today();markSeg();
+ $('#del').hidden=!p;$('#del').classList.remove('armed');$('#del').textContent='Löschen';
+ $('#qpWrap').hidden=!!p;$('#ferr').hidden=true;$('#ai').textContent=sample&&imgOK?'Mit Foto erkennt Claude die Pflanze und schätzt die Menge.':'';
+ $('#rooms').innerHTML=[...new Set([...ROOMS,...[...P.values()].map(x=>String(x.room||'')).filter(Boolean)])].map(r=>`<option value="${esc(r)}">`).join('');
+ caps();if(pre!=null)applyPre(pre);showPrev();
+ fd.showModal();
+}
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const k=Math.min(1,1000/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.84)};i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u})}
+const ASK=`Du hilfst in einer Gieß-App für Zimmerpflanzen in einer beheizten Wohnung in Deutschland.
+Antworte nur mit einem JSON-Objekt in genau dieser Form:
+{"name":"Monstera","species":"Monstera deliciosa","summer":7,"winter":12,"glasses":1.5,"tip":"Gießen, wenn die obersten 3 cm Erde trocken sind.","sure":true}
+name: deutscher Alltagsname, höchstens 3 Wörter. species: botanischer Name. summer: Tage zwischen zwei Wassergaben von März bis Oktober, winter: von November bis Februar, jeweils ganze Zahlen. glasses: Wassermenge pro Gießen in Gläsern à 200 ml, in Schritten von 0,5; schätze dafür die Topfgröße auf dem Foto, ohne Foto nimm einen mittleren Topf mit etwa 15 cm Durchmesser an. tip: ein Satz zum Gießen dieser Art, höchstens 110 Zeichen. sure: false, wenn du bei der Art unsicher bist.`;
+async function ask(blob){
+ if(!sample)return;const tok=F,nm=$('#name').value.trim(),sp=$('#species').value.trim(),rec=!!blob;
+ if(!blob&&!nm){$('#ai').textContent='Trag zuerst einen Namen ein.';$('#name').focus();return}
+ if(tok.ctl)tok.ctl.abort();const ctl=tok.ctl=new AbortController();
+ $('#ai').textContent=blob?'Claude schaut sich das Foto an …':'Claude überlegt …';$('#sug').disabled=true;
+ try{
+  let img=blob;
+  if(!img&&imgOK&&tok.photoId){try{const f=await fetch(URLS.get(tok.photoId)||'/_blob/'+tok.photoId);if(f.ok&&/^image\//.test(f.headers.get('content-type')||''))img=await f.blob()}catch(_){}}
+  if(tok!==F||tok.closed)return;
+  const r=await sample.json(ASK+(rec?'\n\nBestimme die Pflanze auf dem Foto. Ist keine Pflanze zu sehen, antworte {"name":"","sure":false}.':'\n\nDie Pflanze heißt: '+JSON.stringify(nm)+(sp?', Art: '+JSON.stringify(sp):'')+(img?'. Das Foto zeigt sie in ihrem Topf.':'.')),img?{images:[img],signal:ctl.signal}:{modelTier:'quick',signal:ctl.signal});
+  if(tok===F&&!tok.closed)useAI(r,rec);
+ }catch(e){if(tok===F&&!tok.closed)aiErr(e)}finally{$('#sug').disabled=false}
+}
+function useAI(r,photo){
+ const n=r&&typeof r==='object'?String(r.name||'').trim().slice(0,40):'';
+ if(!n){$('#ai').textContent=photo?'Auf dem Foto erkenne ich keine Pflanze. Trag sie selbst ein.':'Dazu habe ich keinen Vorschlag.';return}
+ if(photo&&(!F.typed||!$('#name').value.trim()))$('#name').value=n;
+ const sp=String(r.species||'').trim().slice(0,60);if(sp&&(photo||!$('#species').value.trim()))$('#species').value=sp;
+ setStep('su',num(r.summer,F.su));setStep('wi',num(r.winter,F.su));const g=gl(r.glasses);if(g)setStep('gl',g);
+ const tip=String(r.tip||'').trim().slice(0,160);if(tip)$('#tip').value=tip;
+ $('#ai').textContent=photo?(r.sure===false?'Nicht ganz sicher: ':'Erkannt: ')+n+(sp?' ('+sp+')':'')+'. Rhythmus, Menge und Tipp sind eingesetzt.':`Vorschlag für ${$('#name').value.trim()||n}: Sommer alle ${F.su}, Winter alle ${F.wi} Tage, je ${fmtG(F.gl)}.`;
+}
+function aiErr(e){
+ const c=e&&e.code,ai=$('#ai');
+ if(c==='cancelled'){ai.textContent='';return}
+ if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){sample=null;caps();ai.textContent='Ohne Claude-Freigabe trägst du die Werte selbst ein.';return}
+ if(c==='images_unavailable'){imgOK=false;caps();ai.textContent='Fotos kann Claude hier nicht ansehen. Tipp auf „Rhythmus vorschlagen“.';return}
+ ai.textContent=c==='rate_limited'?'Gerade zu viele Anfragen. Versuch es gleich nochmal.':c==='image_rejected'?'Mit diesem Bild klappt es nicht. Nimm ein anderes.':'Hat nicht geklappt. Versuch es nochmal oder trag die Werte selbst ein.';
+}
+
+$('#qp').innerHTML=$('#qpF').innerHTML=PRE.map((p,i)=>`<button type="button" class="chip" data-p="${i}">${esc(p[0])}</button>`).join('');
+$('#emptyArt').innerHTML=art({name:'leer',id:'leer'},{sprout:true});
+$('#grid').addEventListener('click',e=>{const w=e.target.closest('[data-water]'),o=e.target.closest('[data-open]');if(w)waterIds([w.dataset.water]);else if(o)openDetail(o.dataset.open)});
+$('#add').addEventListener('click',()=>openForm(null));
+$('#add2').addEventListener('click',()=>openForm(null));
+$('#bulk').addEventListener('click',()=>waterIds(list().filter(p=>stat(p).d<=0).map(p=>p.id)));
+$('#qp').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openForm(null,+b.dataset.p)});
+$('#qpF').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPre(+b.dataset.p)});
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#lastd').value=b.dataset.l==='x'?'':addD(today(),-b.dataset.l);markSeg()});
+$('#lastd').addEventListener('input',markSeg);
+$('#f').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const[k,d]=b.dataset.s.split(':');setStep(k,F[k]+(+d))});
+$('#name').addEventListener('input',()=>{F.typed=true});
+$('#sug').addEventListener('click',()=>ask(null));
+$('#fileB').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+ const tok=F;let blob;
+ try{blob=await shrink(file)}catch(_){$('#ai').textContent='Das Bild lässt sich nicht öffnen.';return}
+ if(tok!==F||tok.closed)return;
+ showPrev(URL.createObjectURL(blob));
+ if(assets)tok.up=assets.upload(blob,{type:'image/jpeg'}).then(r=>{if(tok!==F||tok.closed){assets.delete(r.id).catch(()=>{});return}if(tok.photoId&&tok.photoId!==tok.old)assets.delete(tok.photoId).catch(()=>{});tok.photoId=r.id;URLS.set(r.id,r.url)},()=>{if(tok===F)$('#ai').textContent='Das Foto ließ sich nicht speichern.'});
+ if(sample&&imgOK)ask(blob);
+});
+$('#cancel').addEventListener('click',()=>fd.close());
+$('#ownCopy').addEventListener('click',()=>{const ta=$('#ownTxt'),m=$('#ownMsg'),fb=()=>{ta.closest('details').open=true;ta.focus();ta.select();m.textContent='Automatisch kopieren ging nicht. Der Text ist unten markiert, kopier ihn von Hand.'};ta.value=setupText();try{navigator.clipboard.writeText(ta.value).then(()=>{m.textContent='Kopiert. Jetzt in einem neuen Claude-Chat einfügen.'},fb)}catch(_){fb()}});
+fd.addEventListener('click',e=>{if(e.target===fd)fd.close()});
+fd.addEventListener('close',()=>{const tok=F;tok.closed=true;if(tok.ctl)tok.ctl.abort();if(!tok.saved&&tok.photoId&&tok.photoId!==tok.old&&assets)assets.delete(tok.photoId).catch(()=>{})});
+$('#del').addEventListener('click',async()=>{
+ const b=$('#del');if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Wirklich löschen?';return}
+ const tok=F,p=P.get(tok.id);tok.saved=true;fd.close();if(!p)return;
+ if(await remove(tok.id)){for(const a of new Set([p.photoId,tok.photoId]))if(okId(a)&&assets)assets.delete(a).catch(()=>{});toast(`${p.name} gelöscht`)}
+});
+$('#f').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const er=m=>{$('#ferr').textContent=m;$('#ferr').hidden=false},t=today(),tok=F,name=$('#name').value.trim(),last=$('#lastd').value||null;
+ if(!name){er('Gib der Pflanze einen Namen.');$('#name').focus();return}
+ if(!col){er('Speichern klappt nur, wenn die App in Claude geöffnet ist.');return}
+ if(last&&(!valid(last)||last>t)){er('Das Datum darf nicht in der Zukunft liegen.');$('#lastd').focus();return}
+ if(tok.up)await tok.up;
+ const old=tok.id?P.get(tok.id):null,id=tok.id||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),n=clean(old||{}),was=old&&valid(old.lastWatered)?old.lastWatered:null;
+ Object.assign(n,{name:name.slice(0,60),species:$('#species').value.trim().slice(0,80),room:$('#room').value.trim().slice(0,40),intervalSummer:tok.su,intervalWinter:tok.wi,glasses:tok.gl,tip:$('#tip').value.trim().slice(0,200),photoId:tok.photoId||null});
+ if(last!==was){let h=n.history;if(was&&(!last||last<was))h=h.filter(d=>d!==was);if(last)h=[last,...h];n.history=[...new Set(h)].sort().reverse().slice(0,40);n.lastWatered=last;n.snoozedUntil=null}
+ if(!old)n.createdAt=t;
+ finish(n);tok.saved=true;fd.close();
+ if(await save(id,n)){if(tok.old&&tok.old!==n.photoId&&assets)assets.delete(tok.old).catch(()=>{});toast(old?'Gespeichert':`${n.name} ist eingetragen`)}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();
+
+(async()=>{
+ const c=window.claude,use=n=>c&&c.use?Promise.resolve(c.use(n)).catch(()=>null):Promise.resolve(null);
+ const[db,a,s,u]=await Promise.all([use('db'),use('assets'),use('sample'),use('user')]);
+ assets=a;sample=s;
+ if(u){OWNER=!!(await u.isOwner());UID=await u.id();RO=!OWNER&&(await u.can('data.write'))===false}
+ if(sample){try{imgOK=!!(await sample.limits()).images}catch(_){imgOK=false}}
+ $('#ownFoot').hidden=!(OWNER||!u);$('#guestFoot').hidden=!(u&&!OWNER&&UID&&!RO);
+ if(!db){ready=true;$('#verdict').textContent='Öffne die App in Claude und melde dich an, dann werden deine Pflanzen gespeichert.';if(u&&!OWNER)showOwn();caps();render();return}
+ if(OWNER||!u)col=db.collection('plants');else if(UID){try{col=db.collection('data/users/'+UID)}catch(_){col=null}}
+ if(!col){ready=true;showOwn();caps();render();return}
+ if(RO){document.body.classList.add('ro');showOwn()}
+ caps();
+ const tm=setTimeout(()=>{if(!loaded){ready=true;note(P.size?'Keine Verbindung, die Angaben sind vielleicht nicht aktuell.':'Deine Pflanzen lassen sich gerade nicht laden. Prüf die Verbindung.')}},10000);
+ col.onSnapshot(snap=>{
+  P=new Map(snap.docs.filter(d=>d.exists).map(d=>[d.id,{...d.data(),id:d.id}]));
+  if(!snap.metadata.fromCache||snap.size)ready=true;
+  if(!snap.metadata.fromCache){loaded=true;clearTimeout(tm);note('')}
+  render();if(dd.open)fillDetail();
+ },()=>{clearTimeout(tm);ready=true;note('Die Verbindung zu deinen Pflanzen ist abgebrochen. Lade die Seite neu.');render()});
+})();
+}
+</script>
+</body>
+</html>
