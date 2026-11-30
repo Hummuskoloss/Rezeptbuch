@@ -71,7 +71,13 @@ h2{font:700 32px/1.05 "Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em
 .hint{font-size:14px;color:var(--mut);margin:16px 0 6px}
 .foot{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
 .foot p{margin:0;max-width:72ch}
-.ro .w,.ro #acts,.ro #add{display:none!important}
+.ro .w,.ro #acts,.ro #add,.ro [data-bulk]{display:none!important}
+.loc+.loc{margin-top:36px}
+.loch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px}
+.loch h2{font-size:30px}
+.locm{color:var(--mut);font-size:15px}
+.loch .btn{margin-left:auto}
+.hint2{font-size:14px;color:var(--mut);margin:6px 0 0}
 .own{background:var(--soft);border-radius:16px;padding:20px;max-width:640px}
 .own ol{margin:10px 0 16px;padding-left:22px}
 .own li{margin:4px 0}
@@ -159,7 +165,7 @@ legend{margin:0 0 6px}
    <p id="ownMsg" class="ai" role="status"></p>
    <details><summary>Text anzeigen</summary><textarea id="ownTxt" readonly aria-label="Text für Claude"></textarea></details>
   </section>
-  <div id="grid" class="grid"></div>
+  <div id="grid"></div>
   <section id="empty" class="empty" hidden>
    <div id="emptyArt"></div>
    <div>
@@ -173,7 +179,7 @@ legend{margin:0 0 6px}
  </div>
 </main>
 
-<footer class="band foot"><div class="wrap"><p id="ownFoot" hidden>Push-Erinnerung morgens gegen 7:45, aber nur, wenn eine Pflanze dran ist, mit der Menge in Gläsern (1 Glas ≈ 200 ml). Intervalle und Mengen sind Richtwerte: Ist die Erde 2–3 cm tief noch feucht, tipp in der Pflanze auf „Noch feucht“. Andere bekommen ihre eigene App, wenn du ihnen den Link zu dieser Seite schickst.</p><p id="guestFoot" hidden>Deine Pflanzen siehst nur du. Mengen und Intervalle sind Richtwerte, 1 Glas ≈ 200 ml.</p></div></footer>
+<footer class="band foot"><div class="wrap"><p id="ownFoot" hidden>Push-Erinnerung morgens gegen 7:45, aber nur, wenn eine Pflanze dran ist, mit der Menge in Gläsern (1 Glas ≈ 200 ml). Büro-Pflanzen kommen nur an Werktagen. Intervalle und Mengen sind Richtwerte: Ist die Erde 2–3 cm tief noch feucht, tipp in der Pflanze auf „Noch feucht“. Andere bekommen ihre eigene App, wenn du ihnen den Link zu dieser Seite schickst.</p><p id="guestFoot" hidden>Deine Pflanzen siehst nur du. Mengen und Intervalle sind Richtwerte, 1 Glas ≈ 200 ml.</p></div></footer>
 
 <dialog id="dd" aria-label="Pflanze"><div class="in" id="ddIn"></div></dialog>
 
@@ -187,7 +193,8 @@ legend{margin:0 0 6px}
  <label for="name">Name</label>
  <div class="inl"><input id="name" maxlength="40" autocomplete="off" placeholder="z. B. Monstera"><button id="sug" class="btn line" type="button" hidden>Vorschlag holen</button></div>
  <label for="species">Art, optional</label><input id="species" maxlength="60" autocomplete="off">
- <label for="room">Standort</label><input id="room" maxlength="30" list="rooms" autocomplete="off" placeholder="z. B. Wohnzimmer"><datalist id="rooms"></datalist>
+ <fieldset><legend>Zuhause oder Büro?</legend><div class="seg" id="where"><button type="button" data-o="0">Zuhause</button><button type="button" data-o="1">Büro, nur werktags</button></div><p class="hint2" id="whereHint" hidden>Büro-Pflanzen werden nur an Werktagen fällig und gemeldet. Fällt ein Gießtag auf ein Wochenende oder einen Feiertag, rückt er auf den nächsten Werktag, Samstag auf Freitag.</p></fieldset>
+ <label for="room">Standort</label><input id="room" maxlength="30" list="rooms" autocomplete="off" placeholder="z. B. Wohnzimmer oder Schreibtisch"><datalist id="rooms"></datalist>
  <fieldset><legend>Gießen alle … Tage</legend><div class="steps">
   <div class="step"><span>Sommer<small>März bis Oktober</small></span><button type="button" data-s="su:-1" aria-label="Sommer: einen Tag weniger">−</button><output id="su">7</output><button type="button" data-s="su:1" aria-label="Sommer: einen Tag mehr">+</button></div>
   <div class="step"><span>Winter<small>November bis Februar</small></span><button type="button" data-s="wi:-1" aria-label="Winter: einen Tag weniger">−</button><output id="wi">10</output><button type="button" data-s="wi:1" aria-label="Winter: einen Tag mehr">+</button></div>
@@ -223,10 +230,14 @@ const gn=g=>g===.5?'½':g%1?Math.floor(g)+'½':String(g);
 const fmtG=g=>gn(g)+' '+(g<=1?'Glas':'Gläser');
 const okId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{6,80}$/.test(id);
 const ivl=(p,s)=>{const su=num(p.intervalSummer,7);return isWinter(s)?num(p.intervalWinter,su):su};
-const dueOf=p=>{const b=valid(p.lastWatered)?addD(p.lastWatered,ivl(p,p.lastWatered)):valid(p.createdAt)?p.createdAt:today();return valid(p.snoozedUntil)&&p.snoozedUntil>b?p.snoozedUntil:b};
+const easter=y=>{const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),x=h+l-7*m+114;return iso(Date.UTC(y,Math.floor(x/31)-1,x%31+1))};
+const HOL=new Map(),hol=y=>{if(!HOL.has(y)){const e=easter(y);HOL.set(y,new Set([y+'-01-01',addD(e,-2),addD(e,1),y+'-05-01',addD(e,39),addD(e,50),y+'-10-03',y+'-10-31',y+'-12-25',y+'-12-26']))}return HOL.get(y)};
+const work=s=>{const w=new Date(ms(s)).getUTCDay();return w>0&&w<6&&!hol(+s.slice(0,4)).has(s)};
+const toWork=(s,after)=>{if(work(s))return s;let b=s,f=s,i=0;do b=addD(b,-1);while(!work(b)&&++i<9);i=0;do f=addD(f,1);while(!work(f)&&++i<9);return diff(b,s)<=diff(s,f)&&(!after||b>after)?b:f};
+const dueOf=p=>{const b=valid(p.lastWatered)?addD(p.lastWatered,ivl(p,p.lastWatered)):valid(p.createdAt)?p.createdAt:today(),d=valid(p.snoozedUntil)&&p.snoozedUntil>b?p.snoozedUntil:b;return p.office===true?toWork(d,valid(p.lastWatered)?p.lastWatered:null):d};
 const stat=p=>{const d=diff(today(),dueOf(p));return{d,k:d<0?'late':d===0?'now':d===1?'soon':'ok',t:d<0?(d===-1?'1 Tag drüber':-d+' Tage drüber'):d===0?'Heute':d===1?'Morgen':'in '+d+' Tagen'}};
 const thirst=p=>{if(!valid(p.lastWatered))return 1.1;const t=Math.max(1,diff(p.lastWatered,dueOf(p)));return Math.max(0,Math.min(1.25,diff(p.lastWatered,today())/t))};
-const clean=p=>{const su=num(p.intervalSummer,7),o={...p};delete o.id;return Object.assign(o,{name:String(p.name||'').trim().slice(0,60)||'Pflanze',species:String(p.species||'').slice(0,80),room:String(p.room||'').slice(0,40),intervalSummer:su,intervalWinter:num(p.intervalWinter,su),lastWatered:valid(p.lastWatered)?p.lastWatered:null,snoozedUntil:valid(p.snoozedUntil)?p.snoozedUntil:null,history:(Array.isArray(p.history)?p.history:[]).filter(valid).slice(0,40),photoId:okId(p.photoId)?p.photoId:null,tip:String(p.tip||'').slice(0,200),createdAt:valid(p.createdAt)?p.createdAt:today(),glasses:gl(p.glasses)})};
+const clean=p=>{const su=num(p.intervalSummer,7),o={...p};delete o.id;return Object.assign(o,{name:String(p.name||'').trim().slice(0,60)||'Pflanze',species:String(p.species||'').slice(0,80),room:String(p.room||'').slice(0,40),intervalSummer:su,intervalWinter:num(p.intervalWinter,su),lastWatered:valid(p.lastWatered)?p.lastWatered:null,snoozedUntil:valid(p.snoozedUntil)?p.snoozedUntil:null,history:(Array.isArray(p.history)?p.history:[]).filter(valid).slice(0,40),photoId:okId(p.photoId)?p.photoId:null,tip:String(p.tip||'').slice(0,200),createdAt:valid(p.createdAt)?p.createdAt:today(),glasses:gl(p.glasses),office:p.office===true})};
 const finish=p=>{p.nextDue=dueOf(p);return p};
 const watered=(p,day)=>{const n=clean(p);n.history=[...new Set([day,...n.history])].sort().reverse().slice(0,40);if(!n.lastWatered||day>=n.lastWatered){n.lastWatered=day;n.snoozedUntil=null}return finish(n)};
 const PRE=[["Monstera","Monstera deliciosa",7,12,"Gießen, wenn die obersten 3 cm Erde trocken sind.",2],["Efeutute","Epipremnum aureum",7,12,"Verträgt Trockenheit besser als nasse Füße.",1],["Bogenhanf","Dracaena trifasciata",14,28,"Lieber zu wenig als zu viel, im Winter fast trocken halten.",1],["Glücksfeder","Zamioculcas zamiifolia",14,28,"Speichert Wasser, erst gießen, wenn die Erde ganz trocken ist.",1],["Gummibaum","Ficus elastica",10,14,"Gießen, wenn die Erde gut angetrocknet ist.",1.5],["Geigenfeige","Ficus lyrata",7,12,"Gleichmäßig gießen, kein Wasser im Übertopf stehen lassen.",2],["Calathea","Calathea",4,7,"Mag es gleichmäßig feucht, am besten mit kalkarmem Wasser.",1],["Einblatt","Spathiphyllum wallisii",5,8,"Lässt die Blätter hängen, wenn sie Durst hat.",1.5],["Orchidee","Phalaenopsis",7,10,"Kurz tauchen oder ein halbes Glas geben, Wasser nie stehen lassen.",0.5],["Kaktus","Cactaceae",14,35,"Im Winter kaum gießen, er hält dann Ruhe.",0.5],["Aloe vera","Aloe vera",14,28,"Erde zwischen dem Gießen ganz trocknen lassen.",1],["Grünlilie","Chlorophytum comosum",5,10,"Im Sommer feucht halten, im Winter sparsamer.",1],["Kentia-Palme","Howea forsteriana",7,10,"Erde leicht feucht halten, nie ganz austrocknen lassen.",2],["Basilikum","Ocimum basilicum",2,3,"Täglich prüfen, mag es feucht, aber ohne Staunässe.",0.5]];
@@ -239,7 +250,7 @@ function setupText(){let tz='Europe/Berlin';try{tz=Intl.DateTimeFormat().resolve
 2. Veröffentliche die Datei unverändert als neues Artifact mit dem Titel „Pflanzen-Gießplan“.
 3. Gib dem Artifact danach genau diese Fähigkeiten (declare_capabilities):
 {"db":{"rules":[{"path":"plants","read":"owner","write":"owner"}]},"user":{},"sample":{"images":true},"assets":{}}
-4. Richte eine geplante Aufgabe „Pflanzen-Gießcheck“ ein: täglich um 7:42 Uhr (Zeitzone ${tz}), mit Push-Benachrichtigung. Jeder Lauf liest per mcp__claude-artifacts__db_list die Collection "plants" des neuen Artifacts (dessen Slug einsetzen). Fällig ist eine Pflanze, wenn nextDue <= heute. Fehlt nextDue: lastWatered + intervalWinter Tage, wenn lastWatered im November bis Februar liegt, sonst + intervalSummer Tage; ein späteres snoozedUntil hat Vorrang; ohne lastWatered ist sie fällig. Ist nichts fällig: keine Benachrichtigung, den Lauf nur mit „Heute nichts zu gießen.“ beenden. Ist etwas fällig: den Lauf mit einer Zeile von höchstens 200 Zeichen beenden, mit Menge in Gläsern, z. B. „💧 Heute gießen: Monstera 2 Gläser, Calathea 1 Glas · überfällig: Ficus 1½ Gläser (2 Tage)“. Keine Daten ändern, keine anderen Dienste nutzen.
+4. Richte eine geplante Aufgabe „Pflanzen-Gießcheck“ ein: täglich um 7:42 Uhr (Zeitzone ${tz}), OHNE automatische Benachrichtigung am Ende eines Laufs (notifications leer). Jeder Lauf liest per mcp__claude-artifacts__db_list die Collection "plants" des neuen Artifacts (dessen Slug einsetzen). Fällig ist eine Pflanze, wenn nextDue <= heute; fehlt nextDue, gilt lastWatered plus intervalWinter Tage (November bis Februar) bzw. intervalSummer Tage. Pflanzen mit office: true stehen im Büro: An Samstagen, Sonntagen und gesetzlichen Feiertagen an meinem Wohnort bleiben sie weg. Ist etwas fällig, schickt der Lauf per Tool PushNotification genau eine Push (eine Zeile, höchstens 200 Zeichen, mit Menge in Gläsern, Büro-Pflanzen getrennt), z. B. „💧 Zuhause: Monstera 2 Gläser · Büro: Ficus 1 Glas“. Ist nichts fällig, schickt er nichts. Kann er die Pflanzen nicht lesen, schickt er eine Push mit diesem Hinweis. Keine Daten ändern, keine anderen Dienste nutzen.
 5. Schick mir zum Schluss den Link zur App.`}
 const DROP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6C9.2 6.6 5.6 10.5 5.6 14.6a6.4 6.4 0 0 0 12.8 0c0-4.1-3.6-8-6.4-12z" fill="currentColor"/></svg>';
 const GLS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11l-1.4 15.6a2 2 0 0 1-2 1.9H9.9a2 2 0 0 1-2-1.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.6 10.5h8.8l-.95 9.1H8.55z" fill="currentColor" opacity=".45"/></svg>';
@@ -267,15 +278,17 @@ let P=new Map(),col=null,assets=null,sample=null,imgOK=false,loaded=false,ready=
 const JUST=new Set(),Q=new Map(),dd=$('#dd'),fd=$('#fd');
 const list=()=>[...P.values()].sort((a,b)=>dueOf(a).localeCompare(dueOf(b))||String(a.name).localeCompare(String(b.name),'de'));
 const tile=p=>{const s=stat(p),id=esc(p.id);return `<article class="tile ${s.k}${JUST.has(p.id)?' perk':''}"><button type="button" class="open" data-open="${id}">${art(p)}<span class="nm">${esc(p.name)}</span><span class="st">${esc(s.t)}</span>${gl(p.glasses)?`<span class="gl">${GLS}${esc(fmtG(gl(p.glasses)))}</span>`:''}</button><button type="button" class="w${s.d<=0?' due':''}" data-water="${id}" aria-label="${esc(p.name)} gegossen">${DROP}Gegossen</button></article>`};
+const isDue=p=>stat(p).d<=0&&(p.office!==true||work(today()));
 function render(){
- const t=today(),L=list(),due=L.filter(p=>stat(p).d<=0),n=due.length,l=due.filter(p=>stat(p).d<0).length;
+ const t=today(),L=list(),wk=work(t),hasO=L.some(p=>p.office===true),D=L.filter(isDue),n=D.length,l=D.filter(p=>stat(p).d<0).length,o=D.filter(p=>p.office===true).length,wait=!wk&&L.some(p=>p.office===true&&stat(p).d<=0);
  $('#date').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+' · '+(isWinter(t)?'Winterrhythmus':'Sommerrhythmus');
  if(ready&&col&&!VISIT){
-  $('#verdict').textContent=!L.length?'Noch keine Pflanze eingetragen.':!n?`Alles gegossen. Als Nächstes: ${L[0].name}, ${stat(L[0]).d===1?'morgen.':'am '+short(dueOf(L[0]))}`:!l?`${n} ${n===1?'Pflanze braucht':'Pflanzen brauchen'} heute Wasser.`:l===n?`${n===1?'1 Pflanze ist':n+' Pflanzen sind'} überfällig.`:`${n} Pflanzen brauchen Wasser, ${l} ${l===1?'ist':'sind'} überfällig.`;
-  $('#acts').hidden=n<2;$('#bulk').innerHTML=DROP+esc(`Alle ${n} gegossen`);
-  const gs=due.map(p=>gl(p.glasses)),tot=gs.reduce((a,b)=>a+(b||0),0),sm=$('#sum');sm.hidden=!(n>=2&&gs.every(Boolean));if(!sm.hidden)sm.innerHTML=GLS+esc(`Zusammen ${fmtG(tot)}, etwa ${(tot*.2).toLocaleString('de-DE',{maximumFractionDigits:1})} Liter`);
+  const nx=L.find(p=>stat(p).d>0);
+  $('#verdict').textContent=!L.length?'Noch keine Pflanze eingetragen.':!n?(wait?'Zuhause ist alles gegossen. Im Büro ist am nächsten Werktag etwas dran.':nx?`Alles gegossen. Als Nächstes: ${nx.name}, ${stat(nx).d===1?'morgen.':'am '+short(dueOf(nx))}`:'Alles gegossen.'):(!l?`${n} ${n===1?'Pflanze braucht':'Pflanzen brauchen'} heute Wasser.`:l===n?`${n===1?'1 Pflanze ist':n+' Pflanzen sind'} überfällig.`:`${n} Pflanzen brauchen Wasser, ${l} ${l===1?'ist':'sind'} überfällig.`)+(o?(o===n?(n===1?' Sie steht im Büro.':' Alle stehen im Büro.'):` Davon ${o} im Büro.`):'');
+  $('#acts').hidden=hasO||n<2;$('#bulk').innerHTML=DROP+esc(`Alle ${n} gegossen`);
+  const gs=D.map(p=>gl(p.glasses)),tot=gs.reduce((a,b)=>a+(b||0),0),sm=$('#sum');sm.hidden=hasO||!(n>=2&&gs.every(Boolean));if(!sm.hidden)sm.innerHTML=GLS+esc(`Zusammen ${fmtG(tot)}, etwa ${(tot*.2).toLocaleString('de-DE',{maximumFractionDigits:1})} Liter`);
  }
- $('#grid').innerHTML=L.map(tile).join('');
+ $('#grid').innerHTML=hasO?[['Zuhause',L.filter(p=>p.office!==true),'home'],['Büro',L.filter(p=>p.office===true),'office']].filter(x=>x[1].length).map(([h,ps,k])=>{const d=ps.filter(isDue),g=d.map(p=>gl(p.glasses)),tg=g.reduce((a,b)=>a+(b||0),0),pend=k==='office'&&!wk&&ps.some(p=>stat(p).d<=0);return `<section class="loc"><div class="loch"><h2>${h}</h2><span class="locm">${pend?'Am nächsten Werktag dran':d.length?esc(`${d.length} fällig${g.every(Boolean)?' · '+fmtG(tg):''}`):'Nichts fällig'}</span>${d.length>=2?`<button type="button" class="btn blue" data-bulk="${k}">${DROP}${esc(`Alle ${d.length} gegossen`)}</button>`:''}</div><div class="grid">${ps.map(tile).join('')}</div></section>`}).join(''):`<div class="grid">${L.map(tile).join('')}</div>`;
  $('#empty').hidden=!ready||!col||L.length>0||RO||VISIT;
 }
 function showOwn(){VISIT=true;$('#own').hidden=false;$('#ownTxt').value=setupText();$('#verdict').textContent='Hier kannst du dir die App nur ansehen.';for(const x of ['#ownFoot','#guestFoot','#acts','#sum','#empty'])$(x).hidden=true}
@@ -295,7 +308,7 @@ function fillDetail(){
  const t=today(),s=stat(p),due=dueOf(p),h=(Array.isArray(p.history)?p.history:[]).filter(valid),su=num(p.intervalSummer,7),wi=num(p.intervalWinter,su);
  const avg=h.length>=3?(diff(h[h.length-1],h[0])/(h.length-1)).toLocaleString('de-DE',{maximumFractionDigits:1}):'';
  const snz=valid(p.snoozedUntil)&&p.snoozedUntil===due&&due>=t;
- $('#ddIn').innerHTML=`<div class="dh">${art(p)}<div><h2>${esc(p.name)}</h2>${p.species||p.room?`<p class="mut">${esc([p.species,p.room].filter(Boolean).join(' · '))}</p>`:''}<p class="big ${s.k}">${esc(s.d<0?s.t:s.d===0?'Heute gießen':'Nächstes Mal '+(s.d===1?'morgen':'in '+s.d+' Tagen')+' · '+short(due))}</p>${snz?'<p class="mut">Verschoben, die Erde war noch feucht.</p>':''}</div></div>
+ $('#ddIn').innerHTML=`<div class="dh">${art(p)}<div><h2>${esc(p.name)}</h2>${p.species||p.room||p.office===true?`<p class="mut">${esc([p.species,p.office===true?'Büro, nur werktags':'',p.room].filter(Boolean).join(' · '))}</p>`:''}<p class="big ${s.k}">${esc(s.d<0?s.t:s.d===0?'Heute gießen':'Nächstes Mal '+(s.d===1?'morgen':'in '+s.d+' Tagen')+' · '+short(due))}</p>${snz?'<p class="mut">Verschoben, die Erde war noch feucht.</p>':''}</div></div>
 <dl class="facts"><div><dt>Menge</dt><dd>${gl(p.glasses)?`<b>${esc(fmtG(gl(p.glasses)))}</b>, etwa ${gl(p.glasses)*200} ml`:'noch nicht festgelegt, unter „Bearbeiten“'}</dd></div><div><dt>Zuletzt</dt><dd>${valid(p.lastWatered)?esc(short(p.lastWatered)+', '+ago(diff(p.lastWatered,t))):'noch nicht eingetragen'}</dd></div><div><dt>Rhythmus</dt><dd>${isWinter(t)?`<b>Winter alle ${wi} Tage</b> · Sommer alle ${su}`:`<b>Sommer alle ${su} Tage</b> · Winter alle ${wi}`}</dd></div>${avg?`<div><dt>Tatsächlich</dt><dd>im Schnitt alle ${esc(avg)} Tage</dd></div>`:''}</dl>
 ${p.tip?`<p class="tip">${esc(p.tip)}</p>`:''}
 <div class="row"><button type="button" class="btn ${s.d<=0?'blue':'wline'}" data-a="water">${DROP}Gegossen</button>${s.d<=1?'<button type="button" class="btn line" data-a="snooze">Noch feucht, in 2 Tagen</button>':''}</div>
@@ -316,6 +329,7 @@ dd.addEventListener('click',e=>{
 });
 
 function caps(){$('#add').hidden=!col||RO;$('#sug').hidden=!sample;$('#fileB').hidden=!(assets||(sample&&imgOK));$('#photoRow').hidden=$('#fileB').hidden&&!F.photoId}
+function setWhere(v){F.office=v;for(const b of $('#where').children)b.classList.toggle('on',(b.dataset.o==='1')===v);$('#whereHint').hidden=!v}
 function setStep(k,v){if(k==='gl'){F.gl=Math.min(10,Math.max(.5,Math.round(v*2)/2));$('#gl').textContent=gn(F.gl);$('#glW').textContent=F.gl<=1?'Glas':'Gläser'}else{F[k]=Math.max(1,Math.min(90,Math.round(v)));$('#'+k).textContent=F[k]}}
 function markSeg(){const v=$('#lastd').value,t=today();for(const b of $('#seg').children){const l=b.dataset.l;b.classList.toggle('on',l==='x'?!v:v===addD(t,-l))}}
 function showPrev(local){const pv=$('#prev');if(local||F.photoId){const i=new Image();i.alt='';i.src=local||URLS.get(F.photoId)||'/_blob/'+F.photoId;pv.replaceChildren(i)}else pv.innerHTML=F.id&&P.get(F.id)?art(P.get(F.id)):art({name:'neu',id:'neu'},{sprout:true})}
@@ -325,7 +339,7 @@ function openForm(id,pre){
  F={id:p?id:null,photoId:p&&okId(p.photoId)?p.photoId:null,typed:!!p};F.old=F.photoId;
  $('#ft').textContent=p?'Pflanze bearbeiten':'Neue Pflanze';
  $('#name').value=p?p.name:'';$('#species').value=p?p.species||'':'';$('#room').value=p?p.room||'':'';$('#tip').value=p?p.tip||'':'';
- const su=num(p&&p.intervalSummer,7);setStep('su',su);setStep('wi',num(p&&p.intervalWinter,p?su:10));setStep('gl',gl(p&&p.glasses)||1);
+ const su=num(p&&p.intervalSummer,7);setStep('su',su);setStep('wi',num(p&&p.intervalWinter,p?su:10));setStep('gl',gl(p&&p.glasses)||1);setWhere(!!(p&&p.office===true));
  $('#lastd').max=today();$('#lastd').value=p?(valid(p.lastWatered)?p.lastWatered:''):today();markSeg();
  $('#del').hidden=!p;$('#del').classList.remove('armed');$('#del').textContent='Löschen';
  $('#qpWrap').hidden=!!p;$('#ferr').hidden=true;$('#ai').textContent=sample&&imgOK?'Mit Foto erkennt Claude die Pflanze und schätzt die Menge.':'';
@@ -370,10 +384,11 @@ function aiErr(e){
 
 $('#qp').innerHTML=$('#qpF').innerHTML=PRE.map((p,i)=>`<button type="button" class="chip" data-p="${i}">${esc(p[0])}</button>`).join('');
 $('#emptyArt').innerHTML=art({name:'leer',id:'leer'},{sprout:true});
-$('#grid').addEventListener('click',e=>{const w=e.target.closest('[data-water]'),o=e.target.closest('[data-open]');if(w)waterIds([w.dataset.water]);else if(o)openDetail(o.dataset.open)});
+$('#grid').addEventListener('click',e=>{const w=e.target.closest('[data-water]'),o=e.target.closest('[data-open]'),k=e.target.closest('[data-bulk]');if(k){const off=k.dataset.bulk==='office';waterIds(list().filter(p=>isDue(p)&&(p.office===true)===off).map(p=>p.id))}else if(w)waterIds([w.dataset.water]);else if(o)openDetail(o.dataset.open)});
+$('#where').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b)setWhere(b.dataset.o==='1')});
 $('#add').addEventListener('click',()=>openForm(null));
 $('#add2').addEventListener('click',()=>openForm(null));
-$('#bulk').addEventListener('click',()=>waterIds(list().filter(p=>stat(p).d<=0).map(p=>p.id)));
+$('#bulk').addEventListener('click',()=>waterIds(list().filter(isDue).map(p=>p.id)));
 $('#qp').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)openForm(null,+b.dataset.p)});
 $('#qpF').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPre(+b.dataset.p)});
 $('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#lastd').value=b.dataset.l==='x'?'':addD(today(),-b.dataset.l);markSeg()});
@@ -408,7 +423,7 @@ $('#f').addEventListener('submit',async e=>{
  if(last&&(!valid(last)||last>t)){er('Das Datum darf nicht in der Zukunft liegen.');$('#lastd').focus();return}
  if(tok.up)await tok.up;
  const old=tok.id?P.get(tok.id):null,id=tok.id||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),n=clean(old||{}),was=old&&valid(old.lastWatered)?old.lastWatered:null;
- Object.assign(n,{name:name.slice(0,60),species:$('#species').value.trim().slice(0,80),room:$('#room').value.trim().slice(0,40),intervalSummer:tok.su,intervalWinter:tok.wi,glasses:tok.gl,tip:$('#tip').value.trim().slice(0,200),photoId:tok.photoId||null});
+ Object.assign(n,{name:name.slice(0,60),species:$('#species').value.trim().slice(0,80),room:$('#room').value.trim().slice(0,40),intervalSummer:tok.su,intervalWinter:tok.wi,glasses:tok.gl,office:!!tok.office,tip:$('#tip').value.trim().slice(0,200),photoId:tok.photoId||null});
  if(last!==was){let h=n.history;if(was&&(!last||last<was))h=h.filter(d=>d!==was);if(last)h=[last,...h];n.history=[...new Set(h)].sort().reverse().slice(0,40);n.lastWatered=last;n.snoozedUntil=null}
  if(!old)n.createdAt=t;
  finish(n);tok.saved=true;fd.close();
