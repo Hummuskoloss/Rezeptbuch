@@ -1,6 +1,6 @@
 # Pflanzen-Gießplan
 
-Gieß-App für Zimmerpflanzen, die in Claude läuft: Pflanzen per Foto erkennen, Gießrhythmus für Sommer und Winter, Menge in Gläsern, Verlauf, Büro-Pflanzen, die nur an Werktagen fällig werden, und eine tägliche Push-Erinnerung, die nur kommt, wenn eine Pflanze dran ist.
+Gieß-App für Zimmerpflanzen, die in Claude läuft: Pflanzen per Foto erkennen, Gießrhythmus für Sommer und Winter, Menge in Gläsern, Lichtbedarf, Verlauf, Büro-Pflanzen, die nur an Werktagen fällig werden, und eine tägliche Push-Erinnerung, die nur kommt, wenn eine Pflanze dran ist.
 
 ## Eigene App einrichten
 
