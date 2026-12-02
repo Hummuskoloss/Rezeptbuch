@@ -157,6 +157,7 @@ legend{margin:0 0 6px}
 <main class="band">
  <div class="wrap">
   <p id="note" class="note" role="status" hidden></p>
+  <div id="fill" class="note" hidden><span id="fillT"></span> <button type="button" class="btn blue" id="fillB">Von Claude ergänzen</button></div>
   <section id="own" class="own" hidden>
    <h2>Hol dir deine eigene Pflanzen-App</h2>
    <p>Das hier ist die App von jemand anderem, speichern kannst du hier nichts. Deine eigene, mit Push-Erinnerung, ist in zwei Minuten fertig:</p>
@@ -276,7 +277,7 @@ function art(p,o={}){
  return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="-2" y="88" width="104" height="3.6" fill="var(--sill)"/><rect x="-2" y="91.6" width="104" height="8.4" fill="var(--sill2)"/><use href="#pot"/><ellipse cx="50" cy="56.7" rx="25.4" ry="2.4" fill="${mix('#3a2416','#ab8258',Math.min(1,t))}"/>${plant}</svg>`;
 }
 
-let P=new Map(),col=null,assets=null,sample=null,imgOK=false,loaded=false,ready=false,openId=null,F={},tT,OWNER=false,UID=null,RO=false,STICKY='',VISIT=false;
+let P=new Map(),col=null,assets=null,sample=null,imgOK=false,loaded=false,ready=false,openId=null,F={},tT,FILLING=false,OWNER=false,UID=null,RO=false,STICKY='',VISIT=false;
 const JUST=new Set(),Q=new Map(),dd=$('#dd'),fd=$('#fd');
 const list=()=>[...P.values()].sort((a,b)=>dueOf(a).localeCompare(dueOf(b))||String(a.name).localeCompare(String(b.name),'de'));
 const tile=p=>{const s=stat(p),id=esc(p.id);return `<article class="tile ${s.k}${JUST.has(p.id)?' perk':''}"><button type="button" class="open" data-open="${id}">${art(p)}<span class="nm">${esc(p.name)}</span><span class="st">${esc(s.t)}</span>${gl(p.glasses)?`<span class="gl">${GLS}${esc(fmtG(gl(p.glasses)))}</span>`:''}${LIGHT[p.light]?`<span class="gl">${SUN}${esc(LIGHT[p.light][0])}</span>`:''}</button><button type="button" class="w${s.d<=0?' due':''}" data-water="${id}" aria-label="${esc(p.name)} gegossen">${DROP}Gegossen</button></article>`};
@@ -292,6 +293,7 @@ function render(){
  }
  $('#grid').innerHTML=hasO?[['Zuhause',L.filter(p=>p.office!==true),'home'],['Büro',L.filter(p=>p.office===true),'office']].filter(x=>x[1].length).map(([h,ps,k])=>{const d=ps.filter(isDue),g=d.map(p=>gl(p.glasses)),tg=g.reduce((a,b)=>a+(b||0),0),pend=k==='office'&&!wk&&ps.some(p=>stat(p).d<=0);return `<section class="loc"><div class="loch"><h2>${h}</h2><span class="locm">${pend?'Am nächsten Werktag dran':d.length?esc(`${d.length} fällig${g.every(Boolean)?' · '+fmtG(tg):''}`):'Nichts fällig'}</span>${d.length>=2?`<button type="button" class="btn blue" data-bulk="${k}">${DROP}${esc(`Alle ${d.length} gegossen`)}</button>`:''}</div><div class="grid">${ps.map(tile).join('')}</div></section>`}).join(''):`<div class="grid">${L.map(tile).join('')}</div>`;
  $('#empty').hidden=!ready||!col||L.length>0||RO||VISIT;
+ const miss=L.filter(p=>!LIGHT[p.light]);$('#fill').hidden=!ready||!col||RO||VISIT||!sample||!miss.length||FILLING;if(!$('#fill').hidden)$('#fillT').textContent=`${miss.length===1?'1 Pflanze hat':miss.length+' Pflanzen haben'} noch keinen Licht-Hinweis.`;
 }
 function showOwn(){VISIT=true;$('#own').hidden=false;$('#ownTxt').value=setupText();$('#verdict').textContent='Hier kannst du dir die App nur ansehen.';for(const x of ['#ownFoot','#guestFoot','#acts','#sum','#empty'])$(x).hidden=true}
 function note(m){const t=m||STICKY;$('#note').textContent=t;$('#note').hidden=!t}
@@ -387,6 +389,11 @@ function aiErr(e){
 $('#qp').innerHTML=$('#qpF').innerHTML=PRE.map((p,i)=>`<button type="button" class="chip" data-p="${i}">${esc(p[0])}</button>`).join('');
 $('#emptyArt').innerHTML=art({name:'leer',id:'leer'},{sprout:true});
 $('#grid').addEventListener('click',e=>{const w=e.target.closest('[data-water]'),o=e.target.closest('[data-open]'),k=e.target.closest('[data-bulk]');if(k){const off=k.dataset.bulk==='office';waterIds(list().filter(p=>isDue(p)&&(p.office===true)===off).map(p=>p.id))}else if(w)waterIds([w.dataset.water]);else if(o)openDetail(o.dataset.open)});
+$('#fillB').addEventListener('click',async()=>{const miss=list().filter(p=>!LIGHT[p.light]);if(!miss.length||!sample)return;FILLING=true;$('#fillB').disabled=true;$('#fillT').textContent='Claude ordnet die Pflanzen ein …';
+ try{const r=await sample.json('Ordne jede dieser Zimmerpflanzen einem Lichtbedarf zu: sun (sonnig, verträgt direkte Sonne), bright (hell ohne pralle Sonne), partial (Halbschatten) oder shade (kommt mit wenig Licht aus). Antworte nur mit einem JSON-Objekt, das jede id auf genau einen dieser Werte abbildet, z. B. {"a1":"bright"}.\n\n'+JSON.stringify(miss.map(p=>({id:p.id,name:String(p.name),species:String(p.species||'')}))),{modelTier:'quick'});
+  let n=0;for(const p of miss){const v=r&&r[p.id];if(LIGHT[v]){const x=clean(p);x.light=v;save(p.id,finish(x));n++}}
+  FILLING=false;toast(n?`Licht-Hinweis für ${n} ${n===1?'Pflanze':'Pflanzen'} ergänzt`:'Hat nicht geklappt, versuch es nochmal.');render()
+ }catch(e){FILLING=false;$('#fillB').disabled=false;render();if(e&&e.code!=='cancelled')toast('Claude war gerade nicht erreichbar. Versuch es nochmal.')}finally{$('#fillB').disabled=false}});
 $('#light').addEventListener('click',e=>{const b=e.target.closest('[data-li]');if(b)setLight(b.dataset.li)});
 $('#where').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b)setWhere(b.dataset.o==='1')});
 $('#add').addEventListener('click',()=>openForm(null));
