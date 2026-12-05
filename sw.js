@@ -1,8 +1,8 @@
 // Rezeptbuch: offline support. Network first, so new recipes show up at once; the cache answers when offline.
-const CACHE = 'rezeptbuch-v2';
+const CACHE = 'rezeptbuch-v3';
 const SHELL = [
   './', './index.html', './rezepte.json', './ideen.json', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/icon.svg',
   './fonts/kalam-700.woff2', './fonts/figtree-400.woff2', './fonts/figtree-500.woff2', './fonts/figtree-600.woff2', './fonts/figtree-700.woff2',
 ];
 

@@ -8,8 +8,9 @@
 <meta name="theme-color" content="#3a120c" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Rezeptbuch: Rezepte aus TikTok-Favoriten und eigene, mit Portionsrechner und Bewertungen.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png?v=2" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="preload" href="fonts/kalam-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/figtree-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -52,6 +53,10 @@ h1{font:700 clamp(36px,8vw,48px)/1.1 Kalam,"Segoe Print","Bradley Hand",cursive;
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:10px;padding:3px;border-radius:12px;background:rgba(0,0,0,.2)}
 .seg button{min-height:44px;border:0;border-radius:9px;background:none;color:#fff;font-weight:600;font-size:15px;padding:0 4px}
 .seg button[aria-pressed=true]{background:var(--chipbg);color:var(--chipink)}
+.sortrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;margin-top:10px}
+.sortrow>span{font-size:14px;font-weight:600;color:rgba(255,255,255,.86)}
+.sortrow .seg{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.div b .st{vertical-align:-1px;color:var(--gold);padding:0}.div b .st svg{width:17px;height:17px}
 .tabs{position:sticky;top:0;z-index:10;background:var(--box);padding:6px 0 8px;box-shadow:0 1px 0 rgba(0,0,0,.12)}
 .scroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .scroll::-webkit-scrollbar{display:none}
@@ -215,6 +220,7 @@ body.noTabs .toast{bottom:24px}
     <p class="note" id="note" hidden></p>
     <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Rezept oder Zutat suchen" autocomplete="off" enterkeyhint="search" aria-label="Rezept oder Zutat suchen"><button type="button" id="qx" aria-label="Suche leeren" hidden><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="seg" id="eff" role="group" aria-label="Aufwand"></div>
+    <div class="sortrow"><span id="l-sort">Sortieren</span><div class="seg" id="sort" role="group" aria-labelledby="l-sort"></div></div>
   </div></header>
   <div class="tabs"><div class="wrap scroll" id="cats" role="group" aria-label="Kategorien"></div></div>
   <main class="wrap"><div class="cards" id="list"></div><div class="foot" id="foot"></div></main>
@@ -247,6 +253,8 @@ body.noTabs .toast{bottom:24px}
 const CATS = ['Frühstück','Brot & herzhaftes Gebäck','Pasta & Nudeln','Fleisch & Fisch','Vegetarische Hauptgerichte','Suppen','Salate','Dips, Saucen & Dressings','Snacks, Sandwiches & Fingerfood','Süßes & Desserts','Getränke'];
 const SHORT = {'Brot & herzhaftes Gebäck':'Brot & Gebäck','Vegetarische Hauptgerichte':'Vegetarisch','Dips, Saucen & Dressings':'Dips & Saucen','Snacks, Sandwiches & Fingerfood':'Snacks','Süßes & Desserts':'Süßes'};
 const EFF = ['Einfach','Mittel','Aufwendig'];
+const SORTS = [['kat', 'Kategorie'], ['neu', 'Neueste'], ['stern', 'Bewertung']];
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const PLURAL = {Portion:'Portionen',Person:'Personen',Glas:'Gläser',Kastenform:'Kastenformen',Bagel:'Bagels',Pizza:'Pizzen',Waffel:'Waffeln',Wrap:'Wraps',Bowl:'Bowls',Aubergine:'Auberginen',Blech:'Bleche',Dose:'Dosen',Toastie:'Toasties',Spirale:'Spiralen','großen Scone':'große Scones','kleine Form':'kleine Formen',Drink:'Drinks',Baguette:'Baguettes',Fladenbrot:'Fladenbrote',Salatportion:'Salatportionen'};
 const SINGULAR = {Portionen:'Portion',Personen:'Person',Bagels:'Bagel',Baguettes:'Baguette',Fladenbrote:'Fladenbrot','kleine Fladenbrote':'kleines Fladenbrot','Portionen Sauce':'Portion Sauce',Wraps:'Wrap',Salatportionen:'Salatportion','kleine Twists':'kleiner Twist','kleine Schnecken':'kleine Schnecke',Stücke:'Stück','große Cookies':'großer Cookie',Gläser:'Glas',Pizzen:'Pizza'};
 const FR = {'½':1/2,'⅓':1/3,'⅔':2/3,'¼':1/4,'¾':3/4,'⅕':1/5,'⅖':2/5,'⅗':3/5,'⅘':4/5,'⅙':1/6,'⅚':5/6,'⅛':1/8,'⅜':3/8,'⅝':5/8,'⅞':7/8};
@@ -269,7 +277,7 @@ const effRank = e => Math.max(0, EFF.indexOf(e));
 const catRank = c => { const i = CATS.indexOf(c); return i < 0 ? 99 : i; };
 
 const S = { qa: new Map(), base: null, baseIdeas: [], baseErr: false, over: new Map(), marks: new Map(), ideaOver: new Map(), got: new Set(), note: '', ro: false,
-  q: '', cat: 'Alle', eff: 'Alle', serv: new Map(), draft: null, view: '', arg: null, listY: 0, formErr: '' };
+  q: '', cat: 'Alle', eff: 'Alle', sort: 'kat', serv: new Map(), draft: null, view: '', arg: null, listY: 0, formErr: '' };
 let db = null;
 const baseMarks = new Map();
 const LS_KEY = 'rezeptbuch.daten.v1';
@@ -279,13 +287,18 @@ const getKey = () => { try { return localStorage.getItem(KEY_LS) || ''; } catch 
 const qaState = id => { if (!S.qa.has(id)) S.qa.set(id, {turns: [], draft: '', busy: false, err: ''}); return S.qa.get(id); };
 let merged = null, mergedIdeas = null, loadTimer = 0;
 
-try { const p = JSON.parse(localStorage.getItem('rezeptbuch.prefs') || '{}'); if (p.cat === 'Alle' || CATS.includes(p.cat)) S.cat = p.cat; if (p.eff === 'Alle' || EFF.includes(p.eff)) S.eff = p.eff; } catch (e) {}
-const savePrefs = () => { try { localStorage.setItem('rezeptbuch.prefs', JSON.stringify({cat: S.cat, eff: S.eff})); } catch (e) {} };
+try { const p = JSON.parse(localStorage.getItem('rezeptbuch.prefs') || '{}'); if (p.cat === 'Alle' || CATS.includes(p.cat)) S.cat = p.cat; if (p.eff === 'Alle' || EFF.includes(p.eff)) S.eff = p.eff; if (SORTS.some(x => x[0] === p.sort)) S.sort = p.sort; } catch (e) {}
+const savePrefs = () => { try { localStorage.setItem('rezeptbuch.prefs', JSON.stringify({cat: S.cat, eff: S.eff, sort: S.sort})); } catch (e) {} };
 
 /* ---------- data ---------- */
 function prep(r) {
   r._e = effRank(r.effort);
   r._k = norm(r.title);
+  const d = r.createdAt ? new Date(r.createdAt) : (r.added ? new Date(r.added + 'T12:00:00') : null);
+  r._d = d && !isNaN(d) ? new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() : 0;
+  r._ts = r.createdAt || 0;
+  const v = String((r.source && r.source.url) || '').match(/\/video\/(\d{15,})/);
+  if (v && !r._ts) { try { r._ts = Number(BigInt(v[1]) >> 32n) * 1000; } catch (e) {} }
   r._t = norm([r.title, r.category, r.info, ...(r.ingredients || []), ...(r.steps || []), ...(r.notes || [])].join(' '));
   return r;
 }
@@ -367,8 +380,27 @@ function renderNote() {
   const total = all().length;
   $('#count').textContent = S.base ? `${total} Rezepte und ${ideas().length} Ideen` : (S.baseErr ? 'Rezepte nicht geladen' : 'Rezepte werden geladen …');
 }
+const rateOf = r => mark(r.id).rating || 0;
+function sorter(mode) {
+  if (mode === 'neu') return (a, b) => b._d - a._d || b._ts - a._ts || cmp(a, b);
+  if (mode === 'stern') return (a, b) => rateOf(b) - rateOf(a) || (mark(b.id).fav ? 1 : 0) - (mark(a.id).fav ? 1 : 0) || cmp(a, b);
+  return cmp;
+}
+function dayLabel(t) {
+  if (!t) return 'Ohne Datum';
+  const d = new Date(t), now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (t === today) return 'Heute';
+  if (t === today - 864e5) return 'Gestern';
+  return d.getDate() + '. ' + MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+function groupOf(r, mode) {
+  if (mode === 'neu') return {key: r._d, html: esc(dayLabel(r._d))};
+  if (mode === 'stern') { const n = rateOf(r); return {key: n, html: n ? starsHtml(n) : 'Noch ohne Sterne'}; }
+  return {key: r.category, html: esc(r.category)};
+}
 function renderFilters() {
   $('#eff').innerHTML = ['Alle', ...EFF].map(e => `<button type="button" data-act="eff" data-v="${e}" aria-pressed="${S.eff === e}">${e === 'Alle' ? 'Alle' : esc(e)}</button>`).join('');
+  $('#sort').innerHTML = SORTS.map(([k, l]) => `<button type="button" data-act="sort" data-v="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('');
   $('#cats').innerHTML = ['Alle', ...CATS].map(c => `<button type="button" class="chip" data-act="cat" data-v="${esc(c)}" aria-pressed="${S.cat === c}">${esc(c === 'Alle' ? 'Alle Kategorien' : (SHORT[c] || c))}</button>`).join('');
 }
 function renderList() {
@@ -382,24 +414,26 @@ function renderList() {
   let rs = all();
   if (S.cat !== 'Alle') rs = rs.filter(r => r.category === S.cat);
   if (S.eff !== 'Alle') rs = rs.filter(r => r.effort === S.eff);
+  const sortFn = sorter(S.sort);
   if (q) {
     const terms = q.split(/\s+/);
     rs = rs.filter(r => terms.every(t => r._t.includes(t)))
       .map(r => ({r, s: terms.every(t => r._k.includes(t)) ? 0 : 1}))
-      .sort((a, b) => a.s - b.s || cmp(a.r, b.r)).map(x => x.r);
-  }
+      .sort((a, b) => a.s - b.s || sortFn(a.r, b.r)).map(x => x.r);
+  } else if (S.sort !== 'kat') rs = [...rs].sort(sortFn);
   let html = '';
   if (q) html += `<p class="hits">${rs.length === 1 ? '1 Treffer' : rs.length + ' Treffer'}</p>`;
   if (!rs.length) {
     html += `<div class="empty"><h2>Nichts gefunden</h2><p>${q ? 'Kein Rezept passt zu Deiner Suche' : 'In dieser Auswahl gibt es kein Rezept'}${S.cat !== 'Alle' || S.eff !== 'Alle' ? ' mit den gewählten Filtern' : ''}.</p><button type="button" class="btn pri" data-act="clear">Alles zeigen</button></div>`;
-  } else if (!q && S.cat === 'Alle') {
-    const counts = {};
-    for (const r of rs) counts[r.category] = (counts[r.category] || 0) + 1;
-    let cat = null;
-    for (const r of rs) {
-      if (r.category !== cat) { cat = r.category; html += `<div class="div"><b>${esc(cat)}</b><span>${counts[cat]}</span></div>`; }
-      html += card(r, false);
-    }
+  } else if (!q && (S.cat === 'Alle' || S.sort !== 'kat')) {
+    const groups = rs.map(r => groupOf(r, S.sort)), counts = new Map();
+    for (const g of groups) counts.set(g.key, (counts.get(g.key) || 0) + 1);
+    let key;
+    rs.forEach((r, i) => {
+      const g = groups[i];
+      if (i === 0 || g.key !== key) { key = g.key; html += `<div class="div"><b>${g.html}</b><span>${counts.get(key)}</span></div>`; }
+      html += card(r, S.sort !== 'kat' && S.cat === 'Alle');
+    });
   } else html += rs.map(r => card(r, !!q || S.cat === 'Alle')).join('');
   el.innerHTML = html;
   $('#foot').innerHTML = db ? `<p class="fnote">Sterne, Favoriten und Deine Änderungen sind auf diesem Gerät gespeichert. Eine Sicherungsdatei schützt sie, falls Du das Handy wechselst oder Browserdaten löschst.</p><button type="button" class="btn onred" data-act="backup">${icon('down')}Sicherung herunterladen</button><label class="btn onred" for="f-restore">${icon('up')}Sicherung einspielen</label><input id="f-restore" type="file" accept="application/json,.json" hidden>` : '';
@@ -837,6 +871,7 @@ document.addEventListener('click', e => {
   }
   const a = t.dataset.act, r = S.view === 'detail' ? byId(S.arg) : null;
   if (a === 'eff') { S.eff = t.dataset.v; savePrefs(); renderFilters(); renderList(); }
+  else if (a === 'sort') { S.sort = t.dataset.v; savePrefs(); renderFilters(); renderList(); }
   else if (a === 'cat') {
     S.cat = t.dataset.v; savePrefs(); renderFilters(); renderList();
     t.scrollIntoView({inline: 'nearest', block: 'nearest'});
