@@ -11,6 +11,9 @@ const pdfjs = read('node_modules/pdfjs-dist/legacy/build/pdf.min.js');
 const worker = read('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js');
 const pdflib = read('node_modules/pdf-lib/dist/pdf-lib.min.js');
 const app = read('src/app.js');
+const ocrCore = read('node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js');
+const ocrWorker = read('src/ocr-worker.js');
+const ocrLang = readFileSync(join(dir, 'node_modules/@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz')).toString('base64');
 for (const [n, s] of Object.entries({ pdfjs, pdflib, app })) {
   if (/<\/script|<!--/i.test(s)) console.warn(`Hinweis: ${n} enthält </script oder <!-- – wird maskiert`);
 }
@@ -19,6 +22,9 @@ const libs = [
   `<script>${safe(pdfjs)}</script>`,
   `<script>${safe(pdflib)}</script>`,
   `<script>window.__PDFJS_WORKER_SRC__ = ${safe(JSON.stringify(worker))};</script>`,
+  `<script>window.__OCR_CORE_SRC__ = ${safe(JSON.stringify(ocrCore))};</script>`,
+  `<script>window.__OCR_WORKER_SRC__ = ${safe(JSON.stringify(ocrWorker))};</script>`,
+  `<script>window.__OCR_LANG_B64__ = "${ocrLang}";</script>`,
 ].join('\n');
 
 const html = read('src/app.html')

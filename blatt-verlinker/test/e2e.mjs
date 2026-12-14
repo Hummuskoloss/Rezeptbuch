@@ -34,8 +34,9 @@ await page.fill('#testBlatt', '30');
 await page.waitForFunction(() => document.querySelector('#testOut').textContent.includes('PDF-Seite'));
 console.log('Test LA Bl. 30:', await page.textContent('#testOut'));
 
+if (process.env.OCR_REGION) await page.selectOption('#ocrRegion', process.env.OCR_REGION);
 await page.click('#findBtn');
-await page.waitForFunction(() => document.querySelector('#refsStatus').textContent.includes('Verweise gefunden'), null, { timeout: 60000 });
+await page.waitForFunction(() => document.querySelector('#refsStatus').textContent.includes('Verweise gefunden'), null, { timeout: 600000 });
 console.log('Suche:', await page.textContent('#refsStatus'));
 const refs = await page.evaluate(() => window.__blattVerlinker.state.refs.map((r) => ({
   page: r.page, key: r.prefixKey, blatt: r.blatt + (r.side === 'R' ? 'R' : ''), target: r.target, status: r.status, enabled: r.enabled,

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blatt-Verlinker</title>
 <style>
@@ -52,6 +52,7 @@ canvas { border:1px solid var(--line); background:#fff; max-width:100%; }
 #refsBody tr.r-err { background:#fff4f3; } #refsBody tr.r-warn { background:#fffaf0; }
 td.ctx { font-size:13px; max-width:420px; }
 mark { background:#ffe28a; padding:0 2px; border-radius:3px; }
+.ocrtag { color:#7a3fb0; font-weight:700; }
 .pill { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:99px; text-transform:uppercase; }
 .pill.ok { background:#e7f3ea; color:var(--ok); } .pill.warn { background:#fff1db; color:var(--warn); } .pill.err { background:#fde8e6; color:var(--err); }
 #previewPanel { position:sticky; top:10px; align-self:start; }
@@ -135,6 +136,14 @@ progress { width:100%; height:8px; }
     Schlussdokument: PDF-Seite <input id="targetFrom" type="number" min="1" class="w-num"> bis <input id="targetTo" type="number" min="1" class="w-num">
     <button id="findBtn" class="primary">Verweise suchen</button>
   </div>
+  <div class="row">
+    <label><input type="checkbox" id="ocrOn"> Gescannte Seiten per Texterkennung (OCR) lesen</label>
+    <label>Bereich <select id="ocrRegion"><option value="page">ganze Seite</option><option value="bottom">nur untere Hälfte (Fußnoten, schneller)</option></select></label>
+    <label title="Hilft, wenn die vorhandene Textebene fehlerhaft ist"><input type="checkbox" id="ocrForce"> auch Seiten mit Textebene neu erkennen</label>
+    <button id="ocrCancel" hidden>OCR abbrechen</button>
+  </div>
+  <div id="ocrHint" class="help">Die Texterkennung läuft lokal (Tesseract, deutsches Sprachpaket eingebaut) und dauert je Seite einige Sekunden. Ergebnisse werden pro Datei zwischengespeichert, solange die Seite offen ist.</div>
+  <progress id="ocrProgress" hidden></progress>
   <div id="refsStatus" class="status"></div>
   <div class="review">
     <div>
@@ -169,7 +178,7 @@ progress { width:100%; height:8px; }
     <p class="help">Die Originaldatei bleibt unverändert. Tipp: Nach einem Klick auf einen Link kommst du in Acrobat/Edge/Chrome mit <b>Alt + ←</b> zurück (macOS Vorschau/Acrobat: <b>⌘ + [</b>).</p>
   </div>
 </section>
-<p class="help" style="margin-top:18px">Die Zuordnung wird im Browser für diese Datei gemerkt und kann zusätzlich als JSON gespeichert werden. Bibliotheken: pdf.js (Apache-2.0), pdf-lib (MIT).</p>
+<p class="help" style="margin-top:18px">Die Zuordnung wird im Browser für diese Datei gemerkt und kann zusätzlich als JSON gespeichert werden. Bibliotheken: pdf.js (Apache-2.0), pdf-lib (MIT), Tesseract / tesseract.js-core (Apache-2.0).</p>
 </main>
 <!--LIBS-->
 <script>

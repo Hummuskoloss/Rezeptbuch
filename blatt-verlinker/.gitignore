@@ -1,3 +1,4 @@
 node_modules/
 test/test_akte.pdf
 test/expected.json
+test/test_akte_scan.pdf

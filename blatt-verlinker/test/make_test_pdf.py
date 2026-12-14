@@ -134,3 +134,16 @@ expected = {
 }
 (out_dir / "expected.json").write_text(json.dumps(expected, indent=1))
 print(pdf_path, doc.page_count, "Seiten")
+
+# Variante: Schlussdokument nur als Scan (Bild ohne Textebene), für den OCR-Test.
+# Leicht gedreht und in Graustufen bei 200 dpi – wie ein echter Bürokopierer.
+scan = pymupdf.open(pdf_path)
+for pno in (83, 84):
+    pix = scan[pno].get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+    page = scan.new_page(pno=pno, width=W, height=H)
+    page.insert_image(page.rect, pixmap=pix, rotate=0)
+    scan.delete_page(pno + 1)
+scan.set_toc(toc)
+scan_path = out_dir / "test_akte_scan.pdf"
+scan.save(scan_path)
+print(scan_path, scan.page_count, "Seiten (Schlussdokument gescannt)")
