@@ -64,6 +64,9 @@ mark { background:#ffe28a; padding:0 2px; border-radius:3px; }
 .help { font-size:13px; color:var(--muted); margin:4px 0 0; }
 .help code, td code { background:#f1f0ec; padding:0 4px; border-radius:4px; }
 progress { width:100%; height:8px; }
+pre.diag { white-space:pre-wrap; font-size:12px; background:#f7f7f5; border:1px solid var(--line); border-radius:8px; padding:10px; max-height:320px; overflow:auto; }
+#stampOcrRow.attention { background:#fff6e5; border-radius:8px; padding:6px 8px; }
+#stampOcrRow.attention #stampOcrBtn { border-color:var(--acc); color:var(--acc); font-weight:600; }
 </style>
 </head>
 <body>
@@ -83,6 +86,12 @@ progress { width:100%; height:8px; }
   <div id="fileInfo" class="status"></div>
   <progress id="analyzeProgress" hidden></progress>
   <div id="analyzeInfo" class="help"></div>
+  <details id="diag">
+    <summary>Diagnose (falls etwas nicht erkannt wird)</summary>
+    <p class="help">Technische Angaben zur PDF – <b>ohne Akteninhalt</b>. Du kannst sie gefahrlos kopieren und weitergeben.</p>
+    <pre id="diagText" class="diag"></pre>
+    <div class="row"><button id="diagCopy">Diagnose kopieren</button><button id="cacheClear">OCR-Zwischenspeicher leeren</button></div>
+  </details>
 </section>
 
 <section class="card needs-pdf">
@@ -101,10 +110,17 @@ progress { width:100%; height:8px; }
     <button id="addPart">+ Aktenteil</button>
     <button id="fromOutline">Aus Lesezeichen übernehmen</button>
     <button id="fromStamps">Startwerte aus erkannten Blattnummern</button>
+    <button id="fromNumbering" title="Hilfreich, wenn die PDF keine Lesezeichen hat (z. B. nach „Drucken als PDF“)">Aktenteile aus Blattnummern vorschlagen</button>
     <span style="flex:1"></span>
     <button id="saveConfig">Zuordnung speichern</button>
     <label class="btn">Zuordnung laden<input type="file" id="loadConfig" accept=".json,application/json"></label>
   </div>
+  <div class="row" id="stampOcrRow">
+    <button id="stampOcrBtn">Blattnummern per OCR lesen</button>
+    <button id="stampOcrCancel" hidden>Abbrechen</button>
+    <span id="stampOcrInfo" class="help" style="margin:0"></span>
+  </div>
+  <progress id="stampOcrProgress" hidden></progress>
   <div class="row">
     <label>Verweise ohne Kürzel (z. B. „Bl. 15 d.A.“) gehören zu: <select id="defaultPart"></select></label>
   </div>

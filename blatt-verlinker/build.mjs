@@ -1,5 +1,5 @@
 // Baut dist/blatt-verlinker.html: eine einzige, offline lauffähige Datei.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,15 @@ for (const [n, s] of Object.entries({ pdfjs, pdflib, app })) {
   if (/<\/script|<!--/i.test(s)) console.warn(`Hinweis: ${n} enthält </script oder <!-- – wird maskiert`);
 }
 
+// Schriftdaten, die pdf.js sonst nachladen würde (CMaps, Standardschriften) – für Druckertreiber-PDFs
+const assetDir = (d, filter) => Object.fromEntries(readdirSync(join(dir, d)).filter(filter)
+  .map((f) => [f, readFileSync(join(dir, d, f)).toString('base64')]));
+const pdfAssets = {
+  cmaps: assetDir('node_modules/pdfjs-dist/cmaps', (f) => f.endsWith('.bcmap')),
+  fonts: assetDir('node_modules/pdfjs-dist/standard_fonts', (f) => /\.(pfb|ttf)$/.test(f)),
+};
+const buildInfo = `${JSON.parse(read('package.json')).version || '1'} vom ${new Date().toISOString().slice(0, 10)}`;
+
 const libs = [
   `<script>${safe(pdfjs)}</script>`,
   `<script>${safe(pdflib)}</script>`,
@@ -27,6 +36,7 @@ const libs = [
   `<script>window.__OCR_CORE_SRC__ = ${safe(JSON.stringify(ocrCore))};</script>`,
   `<script>window.__OCR_WORKER_SRC__ = ${safe(JSON.stringify(ocrWorker))};</script>`,
   `<script>window.__OCR_LANG_B64__ = "${ocrLang}";</script>`,
+  `<script>window.__PDFJS_ASSETS__ = ${JSON.stringify(pdfAssets)}; window.__BUILD_INFO__ = ${JSON.stringify(buildInfo)};</script>`,
 ].join('\n');
 
 const html = read('src/app.html')

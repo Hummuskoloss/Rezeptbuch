@@ -18,9 +18,10 @@ async function init(langGz) {
   const rc = api.Init('/', 'deu', TM.OEM_LSTM_ONLY);
   if (rc !== 0) throw new Error('Tesseract konnte das Sprachpaket nicht laden');
   api.SetVariable('debug_file', '/dev/null');
+  api.SetVariable('tessedit_do_invert', '0'); // keine Suche nach weißer Schrift auf dunklem Grund – spart Zeit
 }
 
-function recognize({ rgba, w, h, dpi }) {
+function recognize({ rgba, w, h, dpi, psm = 3 }) {
   // RGBA -> Graustufen
   const px = new Uint8Array(rgba);
   const n = w * h;
@@ -28,7 +29,7 @@ function recognize({ rgba, w, h, dpi }) {
   const heap = TM.HEAPU8;
   for (let i = 0, j = 0; i < n; i++, j += 4) heap[ptr + i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
   try {
-    api.SetPageSegMode(TM.PSM_AUTO);
+    api.SetPageSegMode(psm); // 3 = ganze Seite (Layout), 11 = verstreuter Text (Stempel)
     api.SetImage(ptr, w, h, 1, w);
     api.SetSourceResolution(dpi);
     api.Recognize(null);
