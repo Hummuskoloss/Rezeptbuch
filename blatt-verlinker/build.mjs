@@ -11,6 +11,8 @@ const pdfjs = read('node_modules/pdfjs-dist/legacy/build/pdf.min.js');
 const worker = read('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js');
 const pdflib = read('node_modules/pdf-lib/dist/pdf-lib.min.js');
 const app = read('src/app.js');
+const favicon = 'data:image/svg+xml,' + encodeURIComponent(
+  read('src/favicon.svg').replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim());
 const ocrCore = read('node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js');
 const ocrWorker = read('src/ocr-worker.js');
 const ocrLang = readFileSync(join(dir, 'node_modules/@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz')).toString('base64');
@@ -29,6 +31,8 @@ const libs = [
 
 const html = read('src/app.html')
   .replace('<!--LIBS-->', () => libs)
+  .replace('<!--FAVICON-->', () => `<link rel="icon" type="image/svg+xml" href="${favicon}">`)
+  .replace('<!--LOGO_SRC-->', () => favicon)
   .replace('/*APP*/', () => safe(app));
 
 mkdirSync(join(dir, 'dist'), { recursive: true });
