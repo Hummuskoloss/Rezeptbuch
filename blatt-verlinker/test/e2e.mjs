@@ -9,10 +9,11 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const [pdfPath, outPath, shotPath] = process.argv.slice(2);
-const html = pathToFileURL(resolve(dir, '../dist/blatt-verlinker.html')).href;
+const html = pathToFileURL(process.env.HTML ? resolve(process.env.HTML) : resolve(dir, '../dist/blatt-verlinker.html')).href;
 
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1360, height: 1000 }, acceptDownloads: true });
+const browser = await chromium.launch({ headless: !process.env.HEADED }); // HEADED=1 (mit xvfb-run) für echtes Hintergrund-Verhalten
+const ctx = await browser.newContext({ viewport: { width: 1360, height: 1000 }, acceptDownloads: true });
+const page = await ctx.newPage();
 const external = [], errors = [];
 page.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) external.push(r.url()); });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -20,6 +21,16 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('dialog', (d) => { console.log('Dialog:', d.message().split('\n')[0]); d.accept(); });
 // Optionen per Umgebungsvariablen: STAMP_OCR=1, LABELS=LA,FA,... (ohne Lesezeichen), TARGET=84-85, DIAG=1
 
+// THROTTLE=1: Verhalten eines Chrome-Hintergrund-Tabs nachstellen (kein requestAnimationFrame, Timer ≥ 1 s)
+if (process.env.THROTTLE) {
+  await page.addInitScript(() => {
+    window.__throttle = false;
+    const raf = window.requestAnimationFrame.bind(window), st = window.setTimeout.bind(window);
+    window.requestAnimationFrame = (cb) => (window.__throttle ? 0 : raf(cb));
+    window.setTimeout = (cb, ms, ...a) => st(cb, window.__throttle ? Math.max(1000, ms || 0) : ms, ...a);
+  });
+}
+if (process.env.NO_PREFETCH) await page.addInitScript(() => { window.__noPrefetch = true; }); // reine Suchzeit messen
 await page.goto(html);
 await page.setInputFiles('#fileInput', resolve(pdfPath));
 await page.waitForFunction(() => document.querySelector('#analyzeInfo').textContent.includes('Textebene'), null, { timeout: 120000 });
@@ -59,15 +70,37 @@ await page.waitForFunction(() => document.querySelector('#testOut').textContent.
 console.log('Test LA Bl. 30:', await page.textContent('#testOut'));
 
 if (process.env.OCR_REGION) await page.selectOption('#ocrRegion', process.env.OCR_REGION);
+// HIDDEN=1: Blatt-Verlinker-Tab liegt während der Suche im Hintergrund (anderer Tab im Vordergrund)
+let other = null;
+if (process.env.PREFETCH_WAIT) await page.waitForTimeout(+process.env.PREFETCH_WAIT);
+if (process.env.THROTTLE) await page.evaluate(() => { window.__throttle = true; });
+const tFind = Date.now();
 await page.click('#findBtn');
-await page.waitForFunction(() => /Verweise gefunden|Bitte gültige|Abgebrochen/.test(document.querySelector('#refsStatus').textContent), null, { timeout: 600000 });
+if (process.env.HIDDEN) { if (process.env.HEADED) { // Fenster minimieren – wie „Chrome in den Hintergrund gelegt“
+    const cdp = await ctx.newCDPSession(page);
+    const { windowId } = await cdp.send('Browser.getWindowForTarget');
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
+  } else { other = await ctx.newPage(); await other.goto('about:blank'); await other.bringToFront(); }
+  await page.waitForTimeout(300); console.log('Sichtbarkeit:', await page.evaluate(() => document.visibilityState)); }
+await page.waitForFunction(() => /Verweise gefunden|Bitte gültige|Abgebrochen/.test(document.querySelector('#refsStatus').textContent), null, { timeout: +(process.env.FIND_TIMEOUT || 600000), polling: 250 });
+console.log(`Dauer „Verweise suchen“: ${((Date.now() - tFind) / 1000).toFixed(1)} s` + (process.env.HIDDEN ? ' (Tab im Hintergrund)' : ''));
+if (other) { await other.close(); await page.bringToFront(); }
+if (process.env.THROTTLE) await page.evaluate(() => { window.__throttle = false; });
 if (!(await page.textContent('#refsStatus')).includes('Verweise gefunden')) { console.log('Suche:', await page.textContent('#refsStatus')); await browser.close(); process.exit(3); }
 console.log('Suche:', await page.textContent('#refsStatus'));
 const refs = await page.evaluate(() => window.__blattVerlinker.state.refs.map((r) => ({
   page: r.page, key: r.prefixKey, blatt: r.blatt + (r.side === 'R' ? 'R' : ''), target: r.target, status: r.status, enabled: r.enabled,
   msg: r.err || r.warn || '', rect: r.rect && r.rect.map((v) => Math.round(v)),
 })));
-for (const r of refs) console.log(JSON.stringify(r));
+if (process.env.EXPECT) {
+  const exp = JSON.parse((await import('node:fs')).readFileSync(process.env.EXPECT, 'utf8'));
+  const got = refs.filter((r) => r.page >= exp.from && r.page <= exp.to).map((r) => r.target).sort((a, b) => a - b);
+  const want = [...exp.targets];
+  let hit = 0; const g = [...got];
+  for (const t of want) { const i = g.indexOf(t); if (i >= 0) { hit++; g.splice(i, 1); } }
+  const st = refs.reduce((m, r) => ((m[r.status] = (m[r.status] || 0) + 1), m), {});
+  console.log(`Erwartung: ${hit}/${want.length} Linkziele getroffen, ${g.length} zusätzliche/falsche, Status ${JSON.stringify(st)}`);
+} else for (const r of refs) console.log(JSON.stringify(r));
 
 await page.click('#refsBody tr:nth-child(2)');
 await page.waitForTimeout(800);

@@ -21,7 +21,87 @@ async function init(langGz) {
   api.SetVariable('tessedit_do_invert', '0'); // keine Suche nach weißer Schrift auf dunklem Grund – spart Zeit
 }
 
-function recognize({ rgba, w, h, dpi, psm = 3 }) {
+const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+
+/**
+ * Fußnotenbereich einer Seite finden (ohne Texterkennung, nur Pixel zählen – wenige Millisekunden).
+ * 1. Fußnotenstrich: kurze, dünne, waagrechte Linie in der unteren Seitenhälfte mit Text darunter.
+ * 2. sonst: Zeilen am Seitenende stehen deutlich enger als der Fließtext (kleinere Schrift).
+ * Liefert { top, how } oder null (dann wird die ganze Seite erkannt).
+ */
+function findFootnotes(ptr, w, h, dpi) {
+  const heap = TM.HEAPU8, dark = 150;
+  const rowInk = new Uint32Array(h), rowMin = new Int32Array(h), rowMax = new Int32Array(h);
+  const x0 = Math.floor(w * 0.03), x1 = Math.ceil(w * 0.97); // Lochung/Scanränder ignorieren
+  for (let y = 0; y < h; y++) {
+    let n = 0, mn = -1, mx = -1;
+    const o = ptr + y * w;
+    // nur Pixel zählen, deren rechter Nachbar auch dunkel ist: einzelne Staubpunkte im Scan fallen weg
+    for (let x = x0; x < x1; x++) if (heap[o + x] < dark && heap[o + x + 1] < dark) { n++; if (mn < 0) mn = x; mx = x; }
+    rowInk[y] = n; rowMin[y] = mn; rowMax[y] = mx;
+  }
+  const minInk = Math.max(3, Math.round(w * 0.003)), gap = Math.max(1, Math.round(dpi / 150));
+  const bands = [];
+  let cur = null;
+  for (let y = 0; y < h; y++) {
+    if (rowInk[y] >= minInk) {
+      if (cur && y - cur.b <= gap + 1) { cur.b = y; }
+      else { cur = { t: y, b: y }; bands.push(cur); }
+    }
+  }
+  for (const b of bands) {
+    let mn = w, mx = 0, peak = 0;
+    for (let y = b.t; y <= b.b; y++) { if (rowMin[y] >= 0 && rowMin[y] < mn) mn = rowMin[y]; if (rowMax[y] > mx) mx = rowMax[y]; if (rowInk[y] > peak) peak = rowInk[y]; }
+    b.h = b.b - b.t + 1; b.l = mn; b.r = mx; b.ext = Math.max(1, mx - mn + 1); b.peak = peak;
+  }
+  /** Linie (auch leicht schräg gescannt): längster zusammenhängender Lauf von Spalten mit Tinte,
+   *  je Spalte nur wenige Pixel – Staubpunkte daneben stören nicht */
+  const isRule = (b) => {
+    if (b.h > dpi * 0.07 || b.ext < w * 0.08) return false;
+    let best = 0, bestInk = 0, run = 0, runInk = 0, miss = 0;
+    for (let x = b.l; x <= b.r + 1; x++) {
+      let c = 0;
+      if (x <= b.r) for (let y = b.t; y <= b.b; y++) if (heap[ptr + y * w + x] < dark) c++;
+      if (c) { run += 1 + miss; runInk += c; miss = 0; }
+      else if (run && ++miss > 3) {
+        if (run > best) { best = run; bestInk = runInk; }
+        run = runInk = miss = 0;
+      }
+    }
+    if (run > best) { best = run; bestInk = runInk; }
+    return best >= w * 0.08 && bestInk / best <= dpi * 0.025;
+  };
+  const lineMin = dpi * 0.04; // ≥ ca. 3 pt hoch: Textzeile (kein Staub)
+  const text = bands.filter((b) => b.h >= lineMin && b.h <= dpi * 0.6);
+  // 1. Fußnotenstrich
+  for (let i = bands.length - 1; i >= 0; i--) {
+    const b = bands[i];
+    if (b.t < h * 0.4) continue;                                   // nur untere 60 % der Seite
+    if (!text.some((t) => t.t > b.b)) continue;                    // darunter steht Text
+    if (!isRule(b)) continue;                                      // durchgezogene dünne Linie, mind. ~1,6 cm lang
+    const above = text.filter((t) => t.b < b.t);
+    if (above.length && b.ext > w * 0.75) {                        // lange Linie: nur, wenn sie nicht Teil einer Tabelle ist
+      const near = above[above.length - 1];
+      if (b.t - near.b < dpi * 0.05) continue;
+    }
+    return { top: Math.max(0, b.t - Math.round(dpi * 0.03)), how: 'strich' };
+  }
+  // 2. engere Zeilen am Seitenende
+  if (text.length >= 6) {
+    const pitch = [];
+    for (let i = 1; i < text.length; i++) pitch.push(text[i].t - text[i - 1].t);
+    const body = median(pitch);
+    let j = text.length - 1;
+    // einzelne Seitenzahl ganz unten überspringen
+    if (j > 0 && text[j].t - text[j - 1].t > body * 1.8 && text[j].ext < w * 0.15) j--;
+    let k = j;
+    while (k > 0 && text[k].t - text[k - 1].t <= body * 0.82) k--;
+    if (j - k >= 1 && text[k].t > h * 0.3) return { top: Math.max(0, text[k].t - Math.round((text[k + 1].t - text[k].t) * 0.5)), how: 'zeilen' };
+  }
+  return null;
+}
+
+function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
   // RGBA -> Graustufen
   const px = new Uint8Array(rgba);
   const n = w * h;
@@ -29,11 +109,17 @@ function recognize({ rgba, w, h, dpi, psm = 3 }) {
   const heap = TM.HEAPU8;
   for (let i = 0, j = 0; i < n; i++, j += 4) heap[ptr + i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
   try {
-    api.SetPageSegMode(psm); // 3 = ganze Seite (Layout), 11 = verstreuter Text (Stempel)
+    let area = null;
+    const t0 = Date.now();
+    if (foot) area = findFootnotes(ptr, w, h, dpi);
+    const layoutMs = Date.now() - t0;
+    // PSM 3 auch für den Fußnotenausschnitt: genauso schnell wie PSM 6, aber robuster bei verrauschten Scans
+    api.SetPageSegMode(psm); // 3 = automatisches Layout, 6 = ein Block, 11 = verstreuter Text (Stempel)
     api.SetImage(ptr, w, h, 1, w);
     api.SetSourceResolution(dpi);
+    if (area) api.SetRectangle(0, area.top, w, h - area.top); // Koordinaten im Ergebnis bleiben seitenbezogen
     api.Recognize(null);
-    return api.GetTSVText(0);
+    return { tsv: api.GetTSVText(0), area: area ? { top: area.top, how: area.how } : null, layoutMs };
   } finally {
     api.Clear();
     TM._free(ptr);
@@ -44,7 +130,7 @@ self.onmessage = async (e) => {
   const { id, type } = e.data;
   try {
     if (type === 'init') { await init(e.data.lang); self.postMessage({ id, ok: true }); }
-    else if (type === 'ocr') self.postMessage({ id, ok: true, tsv: recognize(e.data) });
+    else if (type === 'ocr') self.postMessage({ id, ok: true, ...recognize(e.data) });
   } catch (err) {
     self.postMessage({ id, ok: false, error: String((err && err.message) || err) });
   }

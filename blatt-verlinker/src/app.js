@@ -25,7 +25,7 @@
     prefixPattern: DEFAULT_PREFIX,
     target: { from: '', to: '' },
     underline: true,
-    ocrOn: true, ocrRegion: 'page', ocrForce: false,
+    ocrOn: true, ocrRegion: 'foot', ocrForce: false,
     ocrCache: new Map(),   // "page:seite:bereich" -> OCR-Textstrom
     textFix: { fonts: new Map(), shifts: {} }, diag: null,
     refs: [],
@@ -78,6 +78,16 @@
     return `${w}(?:\\s*,?\\s*${w})*`;
   }
 
+  /** Kurz an die Oberfläche abgeben, ohne setTimeout: Chrome drosselt Timer in Hintergrund-Tabs auf 1 s bis 1 min */
+  const yieldChan = new MessageChannel(), yieldQ = [];
+  yieldChan.port1.onmessage = () => { const r = yieldQ.shift(); if (r) r(); };
+  const yieldToUi = () => new Promise((r) => { yieldQ.push(r); yieldChan.port2.postMessage(0); });
+  /** Anzahl OCR-Worker: Kerne − 1, höchstens 6; bei wenig Arbeitsspeicher weniger */
+  function ocrWorkerCount() {
+    const cores = navigator.hardwareConcurrency || 2, mem = navigator.deviceMemory || 8;
+    return Math.max(1, Math.min(cores - 1, 6, mem <= 2 ? 1 : mem <= 4 ? 2 : 6));
+  }
+
   function setStatus(sel, msg, kind = '') {
     const n = $(sel);
     n.className = 'status ' + kind;
@@ -87,6 +97,8 @@
   // ---------- 1. PDF laden ----------
   async function loadFile(file) {
     if (!file) return;
+    prefetch.gen++;
+    if (ocr.jobs.size) stopOcrWorkers(); // laufende Erkennung der vorigen Datei beenden
     if (state.pdf) { try { await state.pdf.destroy(); } catch (_) { /* egal */ } }
     Object.assign(state, { file, pdf: null, numPages: 0, pages: [], analyzed: false, outline: [], refs: [], selectedRef: -1, ocrCache: new Map(),
       textFix: { fonts: new Map(), shifts: {} }, diag: newDiag() });
@@ -273,7 +285,7 @@
   // ---------- Diagnose (ohne Akteninhalt) ----------
   function newDiag() {
     return { ok: [], repaired: [], bad: [], empty: [], error: [], errors: new Map(), warnings: new Set(), fonts: new Map(), assets: new Set(),
-      ocr: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0 }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
+      ocr: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ganz: 0 }, runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
   }
   const _log = console.log.bind(console), _warn = console.warn.bind(console);
   const capture = (args) => { const m = args.map(String).join(' '); if (/^(Warning|Error)/.test(m) && state.diag) state.diag.warnings.size < 30 && state.diag.warnings.add(m.slice(0, 200)); };
@@ -315,8 +327,12 @@
       `Blattnummern erkannt: ${state.pages.filter((x) => x && pickStamp(x)).length} Seiten (davon per OCR: ${d.stamp.found})`,
       `Schriften (Stichprobe): ${[...d.fonts].map(([k, v]) => `${k} [${v}]`).join('; ') || '–'}`,
       `Nachgeladene Schriftdaten: ${[...d.assets].join(', ') || '–'}`,
-      `OCR Fußnoten: ${ms(d.ocr)}`, `OCR Blattnummern: ${ms(d.stamp)}`,
-      `OCR-Worker: ${ocr.workers.length || '–'} · Zwischenspeicher: ${idb.ok === false ? 'nicht verfügbar' : 'IndexedDB'}`,
+      `OCR Schlussdokument (Bereich ${state.ocrRegion}): ${ms(d.ocr)}` +
+        (d.ocr.area.strich + d.ocr.area.zeilen + d.ocr.area.ganz ? ` · Fußnoten gefunden per Strich ${d.ocr.area.strich}, per Zeilenabstand ${d.ocr.area.zeilen}, ganze Seite ${d.ocr.area.ganz}` : '') +
+        (d.ocr.hidden ? ` · ${d.ocr.hidden} Seiten im Hintergrund gelesen` : ''),
+      `Suchläufe: ${d.ocr.runs.join(' | ') || '–'}`,
+      `OCR Blattnummern: ${ms(d.stamp)}`,
+      `OCR-Worker: ${ocr.workers.length || '–'} (Kerne ${navigator.hardwareConcurrency || '?'}, Speicher ${navigator.deviceMemory || '?'} GB) · Zwischenspeicher: ${idb.ok === false ? 'nicht verfügbar' : 'IndexedDB'}`,
       `Fehler: ${[...d.errors].map(([k, v]) => `${k} (${v}×)`).join(' | ') || '–'}`,
       `pdf.js-Meldungen: ${[...d.warnings].join(' | ') || '–'}`,
     ];
@@ -361,7 +377,7 @@
       if (p % 5 === 0 || p === state.numPages) {
         prog.value = p;
         $('#analyzeInfo').textContent = `Seiten analysieren … ${p}/${state.numPages}`;
-        await new Promise((r) => setTimeout(r, 0));
+        await yieldToUi();
       }
     }
     prog.hidden = true;
@@ -379,7 +395,7 @@
       'für die Blattnummern dort den Knopf „Blattnummern per OCR lesen“ in Schritt 2 nutzen.';
     $('#analyzeInfo').innerHTML = html;
     renderParts();
-    suggestTarget();
+    if (!suggestTarget()) startPrefetch();
     renderDiag();
   }
 
@@ -391,6 +407,7 @@
     if (!last || last >= state.numPages) return false;
     state.target = { from: last + 1, to: state.numPages };
     renderTarget();
+    startPrefetch();
     setStatus('#refsStatus', `Vorschlag: Das Schlussdokument beginnt vermutlich auf PDF-Seite ${last + 1} (nach der letzten erkannten Blattnummer) – bitte prüfen.`, 'warn');
     return true;
   }
@@ -700,7 +717,8 @@
 
   // ---------- OCR: Texterkennung für gescannte Seiten (Tesseract, lokal) ----------
   const OCR_DPI = 300, OCR_MIN_CONF = 80;
-  const ocr = { workers: [], ready: null, seq: 0, pending: new Map(), waiters: [], cancel: false };
+  const ocr = { workers: [], ready: null, seq: 0, pending: new Map(), waiters: [], cancel: false, jobs: new Map() };
+  const prefetch = { gen: 0, pages: [], total: 0, done: 0 };
   const ocrAvailable = () => !!window.__OCR_CORE_SRC__ && typeof WebAssembly === 'object' && typeof DecompressionStream === 'function';
   function b64ToBytes(b64) {
     const s = atob(b64), u = new Uint8Array(s.length);
@@ -718,10 +736,14 @@
     for (const w of ocr.workers) w.terminate();
     for (const p of ocr.pending.values()) p.reject(new Error('OCR beendet'));
     ocr.workers = []; ocr.pending.clear(); ocr.ready = null;
+    for (const x of ocr.waiters.splice(0)) x.r(); // Wartende merken selbst, dass kein Worker mehr da ist
+    ocr.jobs.clear();
+    prefetch.pages = []; prefetch.total = 0;
+    renderPrefetch();
   }
   function startOcr() {
     if (ocr.ready) return ocr.ready;
-    const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+    const n = ocrWorkerCount();
     const url = URL.createObjectURL(new Blob([window.__OCR_CORE_SRC__, '\n', window.__OCR_WORKER_SRC__], { type: 'text/javascript' }));
     const lang = b64ToBytes(window.__OCR_LANG_B64__);
     const inits = [];
@@ -744,14 +766,18 @@
     ocr.ready = Promise.all(inits).catch((err) => { stopOcrWorkers(); throw err; });
     return ocr.ready;
   }
-  async function withWorker(fn) {
+  /** freien Worker belegen; prio 0 = sofort gebraucht, 1 = Vorab-Erkennung im Hintergrund */
+  async function withWorker(fn, prio = 0) {
     let w;
     while (!(w = ocr.workers.find((x) => !x.busy))) {
       if (!ocr.workers.length) throw new Error('OCR beendet');
-      await new Promise((r) => ocr.waiters.push(r));
+      await new Promise((r) => {
+        const i = ocr.waiters.findIndex((x) => x.prio > prio);
+        ocr.waiters.splice(i < 0 ? ocr.waiters.length : i, 0, { r, prio });
+      });
     }
     w.busy = true;
-    try { return await fn(w); } finally { w.busy = false; const r = ocr.waiters.shift(); if (r) r(); }
+    try { return await fn(w); } finally { w.busy = false; const x = ocr.waiters.shift(); if (x) x.r(); }
   }
   /** Ausschnitt einer Seite (Bruchteile 0..1 der Seite) für die OCR rendern – nur dieser Teil wird gerastert */
   async function renderRegion(pageNum, box) {
@@ -769,13 +795,17 @@
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    // intent 'print': pdf.js zeichnet dann ohne requestAnimationFrame – sonst bleibt die OCR stehen,
+    // sobald Chrome/Edge im Hintergrund liegt oder das Fenster verdeckt ist
+    await page.render({ canvasContext: ctx, viewport: vp, intent: 'print' }).promise;
     const img = ctx.getImageData(0, 0, w, h);
     canvas.width = canvas.height = 0;
     page.cleanup();
     return { rgba: img.data.buffer, w, h, x0, y0, W: full.width, H: full.height, vp, scale, dpi: Math.round(72 * scale), ms: performance.now() - t0 };
   }
-  const OCR_BOX = { page: [0, 0, 1, 1], bottom: [0, 0.5, 1, 1] };
+  // foot = Fußnotenbereich wird im Worker automatisch gesucht (Rückfall: ganze Seite)
+  const OCR_BOX = { foot: [0, 0, 1, 1], page: [0, 0, 1, 1], bottom: [0, 0.5, 1, 1] };
+  const OCR_AREAS = ['foot', 'page', 'bottom'];
 
   // ---------- dauerhafter OCR-Zwischenspeicher (IndexedDB, bleibt auf diesem Rechner) ----------
   const idb = { db: null, ok: null };
@@ -863,10 +893,10 @@
     return c;
   }
   /** OCR einer Seite (bzw. ihrer unteren Hälfte) – mit Zwischenspeicher */
-  async function ocrPageStream(p, w) {
-    const key = `page:${p}:${state.ocrRegion}`;
+  async function ocrPageStream(p, w, region = state.ocrRegion) {
+    const key = `page:${p}:${region}`;
     if (state.ocrCache.has(key)) return state.ocrCache.get(key);
-    const box = OCR_BOX[state.ocrRegion] || OCR_BOX.page;
+    const box = OCR_BOX[region] || OCR_BOX.page;
     const hit = await cacheGet(key);
     let stream;
     if (hit) {
@@ -878,8 +908,12 @@
       if (ocr.cancel) return null;
       const img = await renderRegion(p, box);
       const t1 = performance.now();
-      const res = await ocrCall(w, { type: 'ocr', rgba: img.rgba, w: img.w, h: img.h, dpi: img.dpi, psm: 3 }, [img.rgba]);
-      Object.assign(state.diag.ocr, { pages: state.diag.ocr.pages + 1, renderMs: state.diag.ocr.renderMs + img.ms, ocrMs: state.diag.ocr.ocrMs + performance.now() - t1 });
+      const foot = region === 'foot';
+      const res = await ocrCall(w, { type: 'ocr', rgba: img.rgba, w: img.w, h: img.h, dpi: img.dpi, psm: 3, foot }, [img.rgba]);
+      const d = state.diag.ocr;
+      Object.assign(d, { pages: d.pages + 1, renderMs: d.renderMs + img.ms, ocrMs: d.ocrMs + performance.now() - t1 });
+      if (foot) d.area[res.area ? res.area.how : 'ganz']++;
+      if (document.hidden) d.hidden++;
       stream = ocrStream(res.tsv, 0, img.vp);
       cachePut(key, { tsv: res.tsv, scale: img.scale, x0: img.x0, y0: img.y0 });
     }
@@ -890,6 +924,57 @@
     if (!done || done >= total) return '';
     const rest = Math.round(((performance.now() - t0) / done) * (total - done) / 1000);
     return ` – noch ca. ${rest < 90 ? rest + ' s' : Math.round(rest / 60) + ' min'}`;
+  }
+  /** OCR einer Seite als gemeinsamer Auftrag: Vorab-Erkennung und „Verweise suchen“ teilen sich dieselbe Arbeit */
+  function ocrJob(p, prio, gen) {
+    const region = state.ocrRegion, key = `page:${p}:${region}`;
+    if (state.ocrCache.has(key)) return Promise.resolve(state.ocrCache.get(key));
+    let j = ocr.jobs.get(key);
+    if (j) { if (!prio) j.want = true; else j.gen = gen; return j.promise; }
+    j = { want: !prio, gen };
+    j.promise = withWorker((w) => {
+      if (!j.want && j.gen !== prefetch.gen) return null; // Vorab-Auftrag inzwischen überholt (anderer Seitenbereich)
+      return ocrPageStream(p, w, region);
+    }, prio).finally(() => { if (ocr.jobs.get(key) === j) ocr.jobs.delete(key); });
+    ocr.jobs.set(key, j);
+    return j.promise;
+  }
+  /** Seiten des Schlussdokuments, die per OCR gelesen werden müssen */
+  function ocrTargetPages() {
+    const from = int(state.target.from), to = int(state.target.to) || state.numPages;
+    if (!state.analyzed || !from || from > to || to > state.numPages) return [];
+    const out = [];
+    for (let p = from; p <= to; p++) {
+      const info = state.pages[p];
+      if (state.ocrForce || !info || !info.hasText) out.push(p);
+    }
+    return out;
+  }
+  /** Vorab-Erkennung: sobald das Schlussdokument bekannt ist, liest die OCR es im Hintergrund schon mit */
+  async function startPrefetch() {
+    const gen = ++prefetch.gen;
+    prefetch.pages = []; prefetch.total = 0; prefetch.done = 0;
+    if (!state.pdf || !state.ocrOn || !ocrAvailable() || prefetch.off || window.__noPrefetch) { renderPrefetch(); return; }
+    const pages = ocrTargetPages().filter((p) => !state.ocrCache.has(`page:${p}:${state.ocrRegion}`));
+    if (!pages.length || pages.length > 120) { renderPrefetch(); return; } // sehr großer Bereich: erst auf Klick (mit Rückfrage)
+    prefetch.pages = pages; prefetch.total = pages.length;
+    renderPrefetch();
+    try { await startOcr(); } catch (_) { return; }
+    if (gen !== prefetch.gen) return;
+    ocr.cancel = false;
+    await Promise.all(pages.map((p) => ocrJob(p, 1, gen).then((st) => {
+      if (gen !== prefetch.gen || !st) return;
+      prefetch.done++; renderPrefetch();
+    }, () => {})));
+    if (gen === prefetch.gen) { renderPrefetch(); renderDiag(); }
+  }
+  function renderPrefetch() {
+    const el = $('#prefetchInfo');
+    if (!el) return;
+    if (!prefetch.total) { el.textContent = ''; return; }
+    el.textContent = prefetch.done >= prefetch.total
+      ? `Texterkennung des Schlussdokuments vorab erledigt (${prefetch.total} Seiten) – „Verweise suchen“ ist sofort fertig.`
+      : `Texterkennung läuft schon im Hintergrund: ${prefetch.done}/${prefetch.total} Seiten …`;
   }
   async function runOcr(pages, defaultKey, refs) {
     const result = { failed: [], empty: [], cancelled: false };
@@ -904,7 +989,7 @@
     await Promise.all(pages.map(async (p) => {
       let stream;
       try {
-        stream = state.ocrCache.get(`page:${p}:${state.ocrRegion}`) || await withWorker((w) => ocrPageStream(p, w));
+        stream = await ocrJob(p, 0);
       } catch (e) { if (!ocr.cancel) { console.warn('OCR Seite', p, e); result.failed.push(p); } return; }
       if (!stream) { result.cancelled = true; return; }
       done++;
@@ -1010,7 +1095,7 @@
     $('#stampOcrBtn').disabled = false;
     renderParts();
     refreshResolution();
-    suggestTarget();
+    if (!suggestTarget()) startPrefetch();
     renderDiag();
     setStatus('#partsStatus', `Blattnummern per OCR: ${found} von ${done} Seiten erkannt` + (failed ? `, ${failed} Fehler` : '') +
       (done < pages.length ? ' (abgebrochen)' : '') +
@@ -1023,7 +1108,7 @@
     const n = stampOcrPages().length;
     btn.disabled = !n || !ocrAvailable();
     const perPage = state.diag.stamp.pages ? (state.diag.stamp.renderMs + state.diag.stamp.ocrMs) / state.diag.stamp.pages / 1000 : 0.1;
-    const est = Math.ceil((n * perPage) / Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)) / 60);
+    const est = Math.ceil((n * perPage) / ocrWorkerCount() / 60);
     $('#stampOcrInfo').textContent = n ? `${n} Aktenseiten ohne erkannte Blattnummer – geschätzt ca. ${est} min (Ergebnisse werden für diese Datei gespeichert).`
       : (() => {
         const none = state.pages.filter((x) => x && x.ocrStampRegion && !pickStamp(x)).length;
@@ -1070,6 +1155,8 @@
   async function findRefs() {
     if (!state.pdf) return;
     readTargetInputs();
+    const tStart = performance.now();
+    prefetch.off = false;
     const from = int(state.target.from), to = int(state.target.to) || state.numPages;
     if (!from || from > to || to > state.numPages) {
       setStatus('#refsStatus', 'Bitte gültige PDF-Seiten für das Schlussdokument angeben.', 'err'); return;
@@ -1086,16 +1173,16 @@
       if (useOcr && (!hasText || state.ocrForce)) { ocrPages.push(p); continue; }
       if (!hasText) noText.push(p);
       refs.push(...parseRefs(s, p, defaultKey));
-      if ((p - from) % 5 === 4) await new Promise((r) => setTimeout(r, 0));
+      if ((p - from) % 5 === 4) await yieldToUi();
     }
     let ocrRes = null, ocrErr = null;
     const uncached = ocrPages.filter((p) => !state.ocrCache.has(`page:${p}:${state.ocrRegion}`)).length;
     if (uncached > 40) {
-      const per = state.diag.ocr.pages ? (state.diag.ocr.renderMs + state.diag.ocr.ocrMs) / state.diag.ocr.pages / 1000 : (state.ocrRegion === 'bottom' ? 0.8 : 3);
-      const min = Math.ceil((uncached * per) / Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)) / 60);
+      const per = state.diag.ocr.pages ? (state.diag.ocr.renderMs + state.diag.ocr.ocrMs) / state.diag.ocr.pages / 1000 : (state.ocrRegion === 'page' ? 3 : 0.6);
+      const min = Math.ceil((uncached * per) / ocrWorkerCount() / 60);
       if (!window.confirm(`${uncached} Seiten (PDF-Seite ${from}–${to}) haben keinen lesbaren Text und müssen per Texterkennung gelesen werden.\n` +
         `Geschätzte Dauer: ca. ${min} min (bereits gelesene Seiten werden gespeichert).\n\n` +
-        'Stimmt der Seitenbereich des Schlussdokuments? Tipp: „nur untere Hälfte (Fußnoten)“ ist etwa fünfmal schneller.\n\nJetzt starten?')) {
+        'Stimmt der Seitenbereich des Schlussdokuments?' + (state.ocrRegion === 'page' ? ' Tipp: „Bereich: nur Fußnoten“ ist etwa zwanzigmal schneller.' : '') + '\n\nJetzt starten?')) {
         $('#findBtn').disabled = false;
         setStatus('#refsStatus', 'Abgebrochen – bitte Seitenbereich prüfen.', 'warn');
         return;
@@ -1117,6 +1204,12 @@
     if (ocrRes && ocrRes.cancelled) msg += '<br><span class="warn">Texterkennung abgebrochen – nicht alle Seiten wurden gelesen.</span>';
     if (ocrRes && ocrRes.failed.length) msg += `<br><span class="warn">OCR fehlgeschlagen auf Seite(n): ${ocrRes.failed.join(', ')}</span>`;
     if (ocrRes && ocrRes.empty.length) msg += `<br><span class="warn">OCR fand keinen Text auf Seite(n): ${ocrRes.empty.join(', ')}</span>`;
+    const secs = (performance.now() - tStart) / 1000;
+    state.diag.ocr.runs.push(`${to - from + 1} S./${ocrPages.length} OCR/${state.ocrRegion}: ${secs.toFixed(1)} s`);
+    if (state.diag.ocr.runs.length > 5) state.diag.ocr.runs.shift();
+    msg += `<br><span class="muted small">fertig in ${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s` +
+      (ocrPages.length && state.ocrRegion === 'foot' ? ' · OCR liest nur den Fußnotenbereich – für Verweise im Fließtext „Bereich: ganze Seite“ wählen' : '') + '</span>';
+    renderDiag();
     if (noText.length) {
       msg += `<br><span class="warn">Seiten ohne Textebene (Verweise dort nicht erkennbar): ${noText.join(', ')}` +
         (!useOcr ? (ocrAvailable() ? ' – schalte die Texterkennung (OCR) ein.' : ' – dieser Browser unterstützt die Texterkennung nicht.') : '') + '</span>';
@@ -1356,7 +1449,7 @@
       parts: state.parts.map(({ label, from, to, first, backs, corr }) => ({ label, from, to, first, backs, corr })),
       defaultPart: state.defaultPart, useStamps: state.useStamps, stampRegion: state.stampRegion,
       prefixPattern: state.prefixPattern, target: state.target, underline: state.underline,
-      ocrOn: state.ocrOn, ocrRegion: state.ocrRegion, ocrForce: state.ocrForce,
+      ocrOn: state.ocrOn, ocrArea: state.ocrRegion, ocrForce: state.ocrForce,
     };
   }
   function applyConfig(c) {
@@ -1369,7 +1462,7 @@
     state.target = c.target || { from: '', to: '' };
     state.underline = c.underline !== false;
     state.ocrOn = c.ocrOn !== false;
-    state.ocrRegion = c.ocrRegion === 'bottom' ? 'bottom' : 'page';
+    state.ocrRegion = OCR_AREAS.includes(c.ocrArea) ? c.ocrArea : 'foot'; // ältere Einstellungen: neuer Standard „Fußnoten“
     state.ocrForce = !!c.ocrForce;
   }
   const storageKey = () => state.file && `blatt-verlinker:${state.file.name}:${state.file.size}`;
@@ -1459,7 +1552,7 @@
     for (const id of ['#testPart', '#testBlatt', '#testBack']) $(id).addEventListener('input', runTester);
 
     $('#findBtn').addEventListener('click', findRefs);
-    for (const id of ['#targetFrom', '#targetTo']) $(id).addEventListener('change', () => { readTargetInputs(); saveConfigToStorage(); });
+    for (const id of ['#targetFrom', '#targetTo']) $(id).addEventListener('change', () => { readTargetInputs(); saveConfigToStorage(); startPrefetch(); });
     $('#filter').addEventListener('change', (e) => { state.filter = e.target.value; renderRefs(); });
     $('#allOn').addEventListener('click', () => { state.refs.forEach((r) => { if (r.target) r.enabled = true; }); renderRefs(); });
     $('#allOff').addEventListener('click', () => { state.refs.forEach((r) => { r.enabled = false; }); renderRefs(); });
@@ -1480,10 +1573,10 @@
       if (e.target.tagName === 'INPUT') return;
       const tr = e.target.closest('tr'); if (tr) selectRef(+tr.dataset.i);
     });
-    $('#ocrOn').addEventListener('change', (e) => { state.ocrOn = e.target.checked; saveConfigToStorage(); });
-    $('#ocrRegion').addEventListener('change', (e) => { state.ocrRegion = e.target.value; saveConfigToStorage(); });
-    $('#ocrForce').addEventListener('change', (e) => { state.ocrForce = e.target.checked; saveConfigToStorage(); });
-    $('#ocrCancel').addEventListener('click', () => { ocr.cancel = true; stopOcrWorkers(); });
+    $('#ocrOn').addEventListener('change', (e) => { state.ocrOn = e.target.checked; saveConfigToStorage(); startPrefetch(); });
+    $('#ocrRegion').addEventListener('change', (e) => { state.ocrRegion = e.target.value; saveConfigToStorage(); startPrefetch(); });
+    $('#ocrForce').addEventListener('change', (e) => { state.ocrForce = e.target.checked; saveConfigToStorage(); startPrefetch(); });
+    $('#ocrCancel').addEventListener('click', () => { ocr.cancel = true; prefetch.off = true; stopOcrWorkers(); });
     $('#stampOcrBtn').addEventListener('click', runStampOcr);
     $('#stampOcrCancel').addEventListener('click', () => { ocr.cancel = true; stopOcrWorkers(); });
     $('#fromNumbering').addEventListener('click', partsFromNumbering);
@@ -1504,6 +1597,9 @@
   renderTarget();
   window.__blattVerlinker = { state, normKey, parseCorr, buildResolvers, resolveBlatt,
     // nur für Tests/Fehlersuche: rohe OCR-Ausgabe einer Stempel-Ecke
+    debugRender: async (p) => { const img = await renderRegion(p, [0, 0, 1, 1]); const u = new Uint8Array(img.rgba), g = new Uint8Array(img.w * img.h);
+      for (let i = 0; i < g.length; i++) g[i] = (u[4 * i] * 77 + u[4 * i + 1] * 150 + u[4 * i + 2] * 29) >> 8;
+      let b = ''; for (let i = 0; i < g.length; i += 0x8000) b += String.fromCharCode.apply(null, g.subarray(i, i + 0x8000)); return { w: img.w, h: img.h, b64: btoa(b) }; },
     debugStampOcr: async (p, psm = 11, box = STAMP_BOXES.tr[0]) => { await startOcr(); return withWorker(async (w) => {
       const img = await renderRegion(p, box);
       return (await ocrCall(w, { type: 'ocr', rgba: img.rgba, w: img.w, h: img.h, dpi: img.dpi, psm }, [img.rgba])).tsv
