@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blatt-Verlinker</title>
+<style>
+:root { --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --muted:#6a6f76; --line:#e2e0db; --acc:#1d5fd1; --ok:#1a7f37; --warn:#a15c00; --err:#c4271d; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+main { max-width:1280px; margin:0 auto; padding:24px 20px 60px; }
+header h1 { margin:0 0 4px; font-size:26px; }
+header p { margin:0 0 6px; color:var(--muted); }
+.badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; background:#e7f3ea; color:var(--ok); font-weight:600; }
+section.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-top:18px; }
+section.card h2 { margin:0 0 10px; font-size:18px; display:flex; gap:10px; align-items:center; }
+.step { width:26px; height:26px; border-radius:50%; background:var(--acc); color:#fff; display:inline-grid; place-items:center; font-size:14px; flex:none; }
+body:not(.has-pdf) .needs-pdf { opacity:.45; pointer-events:none; }
+#drop { display:block; border:2px dashed #b9c4d6; border-radius:10px; padding:22px; text-align:center; background:#f9fbff; cursor:pointer; }
+#drop.over { background:#e8f0ff; border-color:var(--acc); }
+#drop input { display:none; }
+.muted { color:var(--muted); } .small { font-size:12px; } .c { text-align:center; }
+.err { color:var(--err); } .warn { color:var(--warn); } .ok { color:var(--ok); }
+.status { margin-top:8px; min-height:1em; }
+.status.ok { color:var(--ok); } .status.warn { color:var(--warn); } .status.err { color:var(--err); }
+.status.ok .warn { color:var(--warn); }
+table { border-collapse:collapse; width:100%; }
+th, td { padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; }
+input, select, button { font:inherit; }
+input[type=number], input:not([type]), select { padding:4px 6px; border:1px solid #c9c7c1; border-radius:6px; background:#fff; }
+.w-num { width:78px; } .w-label { width:110px; } .w-corr { width:100%; min-width:160px; }
+button, .btn { padding:6px 12px; border-radius:7px; border:1px solid #c9c7c1; background:#fff; cursor:pointer; color:var(--ink); }
+button:hover, .btn:hover { background:#f1f0ec; }
+button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+button.primary:hover { background:#174fae; }
+button:disabled { opacity:.5; cursor:default; }
+button.ghost { border:none; background:none; color:var(--muted); padding:2px 6px; }
+.row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
+.btn input { display:none; }
+details { margin-top:12px; } summary { cursor:pointer; color:var(--muted); }
+.tester { margin-top:14px; padding:12px; background:#f7f7f5; border-radius:8px; display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+canvas { border:1px solid var(--line); background:#fff; max-width:100%; }
+.review { display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:16px; margin-top:10px; }
+@media (max-width:1000px) { .review { grid-template-columns:1fr; } }
+.tablewrap { max-height:70vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+.tablewrap th { position:sticky; top:0; background:#fafaf8; z-index:1; }
+#refsBody tr { cursor:pointer; }
+#refsBody tr:hover { background:#f7f9ff; }
+#refsBody tr.sel { background:#e8f0ff; }
+#refsBody tr.r-err { background:#fff4f3; } #refsBody tr.r-warn { background:#fffaf0; }
+td.ctx { font-size:13px; max-width:420px; }
+mark { background:#ffe28a; padding:0 2px; border-radius:3px; }
+.pill { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:99px; text-transform:uppercase; }
+.pill.ok { background:#e7f3ea; color:var(--ok); } .pill.warn { background:#fff1db; color:var(--warn); } .pill.err { background:#fde8e6; color:var(--err); }
+#previewPanel { position:sticky; top:10px; align-self:start; }
+#previewPanel h3 { font-size:13px; margin:0 0 4px; }
+#resultBox { margin-top:12px; padding:12px; background:#e7f3ea; border-radius:8px; }
+#downloadLink { font-weight:600; color:var(--ok); }
+.help { font-size:13px; color:var(--muted); margin:4px 0 0; }
+.help code, td code { background:#f1f0ec; padding:0 4px; border-radius:4px; }
+progress { width:100%; height:8px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Blatt-Verlinker</h1>
+  <p>Macht Blattverweise wie „LA Bl. 123“, „SH 3 Bl. 12“ oder „Bd. II Bl. 45“ im Schlussdokument einer Akten-PDF anklickbar.</p>
+  <span class="badge">🔒 Offline – die PDF verlässt deinen Rechner nicht</span>
+</header>
+
+<section class="card">
+  <h2><span class="step">1</span> PDF öffnen</h2>
+  <label id="drop">
+    <input type="file" id="fileInput" accept="application/pdf,.pdf">
+    <b>PDF hierher ziehen</b> oder klicken zum Auswählen
+  </label>
+  <div id="fileInfo" class="status"></div>
+  <progress id="analyzeProgress" hidden></progress>
+  <div id="analyzeInfo" class="help"></div>
+</section>
+
+<section class="card needs-pdf">
+  <h2><span class="step">2</span> Aktenteile: welches Blatt liegt auf welcher PDF-Seite?</h2>
+  <p class="help">Jeder Aktenteil hat seine eigene Blattzählung. Trage Kürzel und Seitenbereich ein und welches Blatt auf der ersten Seite liegt.
+    Wo die Seiten eine Textebene haben, werden gestempelte Blattnummern automatisch erkannt und als Korrekturpunkte genutzt.
+    Bei Sprüngen in der Zählung trage Korrekturen ein: <code>26=31</code> heißt „Blatt 26 liegt auf PDF-Seite 31“ (<code>12R=15</code> für Rückseiten).</p>
+  <div id="outlineInfo" class="help"></div>
+  <div class="tablewrap" style="max-height:none;margin-top:8px">
+  <table>
+    <thead><tr><th>Kürzel</th><th>PDF-Seite von</th><th>bis</th><th>Blatt auf erster Seite</th><th title="Jedes Blatt belegt zwei PDF-Seiten (Vorder- und Rückseite)">Rückseiten<br>mitgescannt</th><th>Korrekturen (Blatt=Seite)</th><th title="Erkannte, zueinander passende Blattnummern">erkannte<br>Stempel</th><th></th></tr></thead>
+    <tbody id="partsBody"></tbody>
+  </table>
+  </div>
+  <div class="row">
+    <button id="addPart">+ Aktenteil</button>
+    <button id="fromOutline">Aus Lesezeichen übernehmen</button>
+    <button id="fromStamps">Startwerte aus erkannten Blattnummern</button>
+    <span style="flex:1"></span>
+    <button id="saveConfig">Zuordnung speichern</button>
+    <label class="btn">Zuordnung laden<input type="file" id="loadConfig" accept=".json,application/json"></label>
+  </div>
+  <div class="row">
+    <label>Verweise ohne Kürzel (z. B. „Bl. 15 d.A.“) gehören zu: <select id="defaultPart"></select></label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="useStamps"> erkannte Blattnummern als Korrekturpunkte nutzen</label>
+    <label>Blattnummer steht <select id="stampRegion">
+      <option value="tr">oben rechts</option><option value="tl">oben links</option><option value="top">oben (beliebig)</option>
+      <option value="br">unten rechts</option><option value="any">in einer Ecke (beliebig)</option></select></label>
+  </div>
+  <div id="partsStatus" class="status"></div>
+  <details>
+    <summary>Erweitert: erkannte Kürzel</summary>
+    <p class="help">Regulärer Ausdruck für die Kürzel vor „Bl.“. Mehrere Kürzel hintereinander (z. B. „LA Bd. II Bl. 4“) werden zusammengefasst – lege dafür einen Aktenteil „LA Bd. II“ an.
+      Groß-/Kleinschreibung zählt; „Bd. II“, „Bd. 2“ und „Band II“ gelten als gleich.</p>
+    <div class="row"><input id="prefixPattern" style="flex:1;font-family:monospace;font-size:13px"><button id="resetPrefix">Standard</button></div>
+  </details>
+  <div class="tester">
+    <div>
+      <b>Zuordnung testen</b>
+      <div class="row"><select id="testPart"></select> Bl. <input id="testBlatt" type="number" min="0" class="w-num" placeholder="123">
+        <label><input type="checkbox" id="testBack"> Rückseite</label></div>
+      <div id="testOut" class="status"></div>
+    </div>
+    <canvas id="testCanvas" width="0" height="0"></canvas>
+  </div>
+</section>
+
+<section class="card needs-pdf">
+  <h2><span class="step">3</span> Verweise im Schlussdokument finden und prüfen</h2>
+  <div class="row">
+    Schlussdokument: PDF-Seite <input id="targetFrom" type="number" min="1" class="w-num"> bis <input id="targetTo" type="number" min="1" class="w-num">
+    <button id="findBtn" class="primary">Verweise suchen</button>
+  </div>
+  <div id="refsStatus" class="status"></div>
+  <div class="review">
+    <div>
+      <div class="row" style="margin-top:0">
+        <select id="filter"><option value="all">alle anzeigen</option><option value="problems">nur „prüfen“ und „fehlt“</option></select>
+        <button id="allOn">alle an</button><button id="allOff">alle aus</button>
+        <span class="help">Zeile anklicken → Vorschau. Zielseite lässt sich direkt ändern.</span>
+      </div>
+      <div class="tablewrap" style="margin-top:8px">
+      <table id="refsTable" hidden>
+        <thead><tr><th>Link</th><th>Seite</th><th>Fundstelle</th><th>Aktenteil</th><th>Blatt</th><th>Ziel-Seite</th><th>Status</th></tr></thead>
+        <tbody id="refsBody"></tbody>
+      </table>
+      </div>
+    </div>
+    <div id="previewPanel" hidden>
+      <h3 id="srcTitle"></h3><canvas id="srcCanvas" width="0" height="0"></canvas>
+      <h3 id="dstTitle" style="margin-top:10px"></h3><canvas id="dstCanvas" width="0" height="0"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="card needs-pdf">
+  <h2><span class="step">4</span> Verlinkte PDF erstellen</h2>
+  <div class="row">
+    <label><input type="checkbox" id="underline"> Links dezent blau unterstreichen</label>
+    <button id="saveBtn" class="primary" disabled>Verlinkte PDF erstellen</button>
+  </div>
+  <div id="saveStatus" class="status"></div>
+  <div id="resultBox" hidden>
+    <a id="downloadLink">Herunterladen</a>
+    <p class="help">Die Originaldatei bleibt unverändert. Tipp: Nach einem Klick auf einen Link kommst du in Acrobat/Edge/Chrome mit <b>Alt + ←</b> zurück (macOS Vorschau/Acrobat: <b>⌘ + [</b>).</p>
+  </div>
+</section>
+<p class="help" style="margin-top:18px">Die Zuordnung wird im Browser für diese Datei gemerkt und kann zusätzlich als JSON gespeichert werden. Bibliotheken: pdf.js (Apache-2.0), pdf-lib (MIT).</p>
+</main>
+<!--LIBS-->
+<script>
+/*APP*/
+</script>
+</body>
+</html>
