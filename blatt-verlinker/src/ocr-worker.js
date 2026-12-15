@@ -27,7 +27,7 @@ const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) =>
  * Fußnotenbereich einer Seite finden (ohne Texterkennung, nur Pixel zählen – wenige Millisekunden).
  * 1. Fußnotenstrich: kurze, dünne, waagrechte Linie in der unteren Seitenhälfte mit Text darunter.
  * 2. sonst: Zeilen am Seitenende stehen deutlich enger als der Fließtext (kleinere Schrift).
- * Liefert { top, how } oder null (dann wird die ganze Seite erkannt).
+ * Liefert { top, left, right, how } oder null (keine Fußnoten erkennbar).
  */
 function findFootnotes(ptr, w, h, dpi) {
   const heap = TM.HEAPU8, dark = 150;
@@ -73,6 +73,14 @@ function findFootnotes(ptr, w, h, dpi) {
   };
   const lineMin = dpi * 0.04; // ≥ ca. 3 pt hoch: Textzeile (kein Staub)
   const text = bands.filter((b) => b.h >= lineMin && b.h <= dpi * 0.6);
+  // links/rechts auf die Textbreite darunter zuschneiden (mit etwas Rand)
+  const area = (top, how) => {
+    let l = w, r = 0;
+    for (const t of text) if (t.t >= top) { if (t.l < l) l = t.l; if (t.r > r) r = t.r; }
+    const pad = Math.round(dpi * 0.08);
+    if (r <= l) { l = 0; r = w - 1; }
+    return { top, left: Math.max(0, l - pad), right: Math.min(w, r + pad + 1), how };
+  };
   // 1. Fußnotenstrich
   for (let i = bands.length - 1; i >= 0; i--) {
     const b = bands[i];
@@ -84,7 +92,7 @@ function findFootnotes(ptr, w, h, dpi) {
       const near = above[above.length - 1];
       if (b.t - near.b < dpi * 0.05) continue;
     }
-    return { top: Math.max(0, b.t - Math.round(dpi * 0.03)), how: 'strich' };
+    return area(Math.max(0, b.t - Math.round(dpi * 0.03)), 'strich');
   }
   // 2. engere Zeilen am Seitenende
   if (text.length >= 6) {
@@ -96,7 +104,7 @@ function findFootnotes(ptr, w, h, dpi) {
     if (j > 0 && text[j].t - text[j - 1].t > body * 1.8 && text[j].ext < w * 0.15) j--;
     let k = j;
     while (k > 0 && text[k].t - text[k - 1].t <= body * 0.82) k--;
-    if (j - k >= 1 && text[k].t > h * 0.3) return { top: Math.max(0, text[k].t - Math.round((text[k + 1].t - text[k].t) * 0.5)), how: 'zeilen' };
+    if (j - k >= 1 && text[k].t > h * 0.3) return area(Math.max(0, text[k].t - Math.round((text[k + 1].t - text[k].t) * 0.5)), 'zeilen');
   }
   return null;
 }
@@ -113,13 +121,17 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
     const t0 = Date.now();
     if (foot) area = findFootnotes(ptr, w, h, dpi);
     const layoutMs = Date.now() - t0;
+    // Modus „nur Fußnoten“, aber kein Fußnotenbereich erkennbar: Seite nicht erkennen (spart die teure Volltext-OCR)
+    if (foot && !area) return { tsv: '', area: null, skipped: true, layoutMs, ms: 0 };
     // PSM 3 auch für den Fußnotenausschnitt: genauso schnell wie PSM 6, aber robuster bei verrauschten Scans
     api.SetPageSegMode(psm); // 3 = automatisches Layout, 6 = ein Block, 11 = verstreuter Text (Stempel)
     api.SetImage(ptr, w, h, 1, w);
     api.SetSourceResolution(dpi);
-    if (area) api.SetRectangle(0, area.top, w, h - area.top); // Koordinaten im Ergebnis bleiben seitenbezogen
+    if (area) api.SetRectangle(area.left, area.top, area.right - area.left, h - area.top); // Koordinaten im Ergebnis bleiben seitenbezogen
+    const t1 = Date.now();
     api.Recognize(null);
-    return { tsv: api.GetTSVText(0), area: area ? { top: area.top, how: area.how } : null, layoutMs };
+    const tsv = api.GetTSVText(0);
+    return { tsv, area: area ? { top: area.top, how: area.how, frac: ((area.right - area.left) * (h - area.top)) / (w * h) } : null, layoutMs, ms: Date.now() - t1 };
   } finally {
     api.Clear();
     TM._free(ptr);

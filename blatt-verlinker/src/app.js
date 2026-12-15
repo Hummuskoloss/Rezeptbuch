@@ -285,7 +285,7 @@
   // ---------- Diagnose (ohne Akteninhalt) ----------
   function newDiag() {
     return { ok: [], repaired: [], bad: [], empty: [], error: [], errors: new Map(), warnings: new Set(), fonts: new Map(), assets: new Set(),
-      ocr: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ganz: 0 }, runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
+      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0 }, fracSum: 0, fracN: 0, img: '', runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
   }
   const _log = console.log.bind(console), _warn = console.warn.bind(console);
   const capture = (args) => { const m = args.map(String).join(' '); if (/^(Warning|Error)/.test(m) && state.diag) state.diag.warnings.size < 30 && state.diag.warnings.add(m.slice(0, 200)); };
@@ -328,10 +328,13 @@
       `Schriften (Stichprobe): ${[...d.fonts].map(([k, v]) => `${k} [${v}]`).join('; ') || '–'}`,
       `Nachgeladene Schriftdaten: ${[...d.assets].join(', ') || '–'}`,
       `OCR Schlussdokument (Bereich ${state.ocrRegion}): ${ms(d.ocr)}` +
-        (d.ocr.area.strich + d.ocr.area.zeilen + d.ocr.area.ganz ? ` · Fußnoten gefunden per Strich ${d.ocr.area.strich}, per Zeilenabstand ${d.ocr.area.zeilen}, ganze Seite ${d.ocr.area.ganz}` : '') +
+        (d.ocr.area.strich + d.ocr.area.zeilen + d.ocr.area.ohne ? ` · Fußnoten gefunden per Strich ${d.ocr.area.strich}, per Zeilenabstand ${d.ocr.area.zeilen}, keine Fußnoten ${d.ocr.area.ohne}` : '') +
+        (d.ocr.fracN ? ` · Ausschnitt Ø ${Math.round((100 * d.ocr.fracSum) / d.ocr.fracN)} % der Seite` : '') +
+        (d.ocr.pages ? ` · reine Erkennung Ø ${Math.round(d.ocr.workerMs / d.ocr.pages)} ms · Bild ${d.ocr.img}` : '') +
         (d.ocr.hidden ? ` · ${d.ocr.hidden} Seiten im Hintergrund gelesen` : ''),
       `Suchläufe: ${d.ocr.runs.join(' | ') || '–'}`,
       `OCR Blattnummern: ${ms(d.stamp)}`,
+      `Geschwindigkeit: ${speedText()}`,
       `OCR-Worker: ${ocr.workers.length || '–'} (Kerne ${navigator.hardwareConcurrency || '?'}, Speicher ${navigator.deviceMemory || '?'} GB) · Zwischenspeicher: ${idb.ok === false ? 'nicht verfügbar' : 'IndexedDB'}`,
       `Fehler: ${[...d.errors].map(([k, v]) => `${k} (${v}×)`).join(' | ') || '–'}`,
       `pdf.js-Meldungen: ${[...d.warnings].join(' | ') || '–'}`,
@@ -764,8 +767,66 @@
       inits.push(ocrCall(w, { type: 'init', lang: lang.slice() }));
     }
     ocr.ready = Promise.all(inits).catch((err) => { stopOcrWorkers(); throw err; });
+    ocr.ready.then(() => ocrCalibrate(), () => {});
     return ocr.ready;
   }
+  // ---------- Geschwindigkeitstest: erkennt gebremste Browser (z. B. Edge „Sicherheit im Web verbessern“) ----------
+  const speed = { js: null, ocr: null, slowJs: false, slowOcr: false };
+  const SLOW_JS_MS = 60, SLOW_OCR_MS = 1500; // normal ca. 5–20 ms bzw. 100–300 ms; ohne JIT ca. 190 ms bzw. mehrere Sekunden
+  function jsBench() {
+    const a = new Uint8Array(1 << 16);
+    for (let i = 0; i < a.length; i++) a[i] = (i * 31) & 255;
+    let best = Infinity, sum = 0;
+    for (let r = 0; r < 3; r++) {
+      const t0 = performance.now();
+      for (let k = 0; k < 120; k++) for (let i = 0; i < a.length; i++) sum += a[i] < 128 ? 1 : 0;
+      best = Math.min(best, performance.now() - t0);
+      if (best > 600) break; // sehr langsam: nicht weiter messen
+    }
+    speed.js = Math.round(best); speed.sink = sum; // sum verhindert, dass die Schleife wegoptimiert wird
+    speed.slowJs = speed.js > SLOW_JS_MS;
+    renderSlowWarn();
+  }
+  async function ocrCalibrate() {
+    if (speed.ocr !== null || speed.calibrating) return;
+    speed.calibrating = true;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 1000; c.height = 80;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = '#000'; g.font = '40px Arial, Helvetica, sans-serif'; g.textBaseline = 'middle';
+      g.fillText('LA Bl. 123; FA Bl. 4R; SH 1 Bl. 2', 20, 40);
+      const img = g.getImageData(0, 0, c.width, c.height);
+      const res = await withWorker((w) => ocrCall(w, { type: 'ocr', rgba: img.data.buffer, w: c.width, h: c.height, dpi: 300, psm: 7 }, [img.data.buffer]));
+      speed.ocr = res.ms;
+      speed.slowOcr = speed.ocr > SLOW_OCR_MS;
+    } catch (_) { /* egal – nur Hinweis */ } finally { speed.calibrating = false; }
+    renderSlowWarn();
+    renderDiag();
+  }
+  function speedText() {
+    return `JavaScript-Test ${speed.js ?? '–'} ms (normal unter ${SLOW_JS_MS}), OCR-Test ${speed.ocr === null ? 'noch nicht gemessen' : speed.ocr + ' ms'} (normal unter ${SLOW_OCR_MS})` +
+      (speed.slowJs || speed.slowOcr ? ' → STARK GEBREMST' : speed.ocr !== null ? ' → normal' : '');
+  }
+  function renderSlowWarn() {
+    const el = $('#slowWarn');
+    if (!el) return;
+    const slow = speed.slowJs || speed.slowOcr || window.__forceSlow;
+    el.hidden = !slow;
+    if (!slow) return;
+    const edge = /Edg\//.test(navigator.userAgent);
+    el.innerHTML = '<b>Der Browser rechnet hier stark gebremst</b> – die Texterkennung dauert dadurch etwa 10- bis 60-mal länger als nötig.' +
+      (edge ? ' Ursache ist sehr wahrscheinlich die Edge-Einstellung <b>„Sicherheit im Web verbessern“</b>: Sie schaltet bei selten besuchten Seiten ' +
+        '(auch bei dieser lokalen Datei) die schnelle Ausführung von JavaScript und WebAssembly ab.' +
+        '<ol><li>Edge-Menü <b>…</b> → <b>Einstellungen</b> → <b>Datenschutz, Suche und Dienste</b> → Abschnitt <b>Sicherheit</b>.</li>' +
+        '<li><b>„Sicherheit im Web verbessern“</b> ausschalten <i>oder</i> unter <b>„Ausnahmen“</b> diese Datei hinzufügen.</li>' +
+        '<li>Diese Seite neu laden (F5) und die PDF erneut öffnen.</li></ol>' +
+        'Nach der Arbeit kann die Einstellung wieder eingeschaltet werden. Der Blatt-Verlinker bleibt in jedem Fall offline – er hat keinen Netzzugang.'
+        : ' Mögliche Ursachen: ein Sicherheits- oder Energiesparmodus des Browsers oder des Rechners. Ein anderer Browser (z. B. aktuelles Chrome oder Edge ohne Sicherheitsmodus) ist deutlich schneller.') +
+      `<div class="muted small">Messung: ${speedText()}</div>`;
+  }
+
   /** freien Worker belegen; prio 0 = sofort gebraucht, 1 = Vorab-Erkennung im Hintergrund */
   async function withWorker(fn, prio = 0) {
     let w;
@@ -903,6 +964,7 @@
       const page = await state.pdf.getPage(p);
       const vp = page.getViewport({ scale: hit.scale, offsetX: -hit.x0, offsetY: -hit.y0 });
       stream = ocrStream(hit.tsv, 0, vp);
+      stream.skipped = !!hit.skipped;
       state.diag.ocr.cached++;
     } else {
       if (ocr.cancel) return null;
@@ -911,11 +973,14 @@
       const foot = region === 'foot';
       const res = await ocrCall(w, { type: 'ocr', rgba: img.rgba, w: img.w, h: img.h, dpi: img.dpi, psm: 3, foot }, [img.rgba]);
       const d = state.diag.ocr;
-      Object.assign(d, { pages: d.pages + 1, renderMs: d.renderMs + img.ms, ocrMs: d.ocrMs + performance.now() - t1 });
-      if (foot) d.area[res.area ? res.area.how : 'ganz']++;
+      Object.assign(d, { pages: d.pages + 1, renderMs: d.renderMs + img.ms, ocrMs: d.ocrMs + performance.now() - t1, workerMs: d.workerMs + (res.ms || 0) });
+      d.img = `${img.w}×${img.h} px, ${img.dpi} dpi`;
+      if (foot) d.area[res.area ? res.area.how : 'ohne']++;
+      if (res.area) { d.fracSum += res.area.frac; d.fracN++; }
       if (document.hidden) d.hidden++;
       stream = ocrStream(res.tsv, 0, img.vp);
-      cachePut(key, { tsv: res.tsv, scale: img.scale, x0: img.x0, y0: img.y0 });
+      stream.skipped = !!res.skipped;
+      cachePut(key, { tsv: res.tsv, scale: img.scale, x0: img.x0, y0: img.y0, skipped: !!res.skipped });
     }
     state.ocrCache.set(key, stream);
     return stream;
@@ -977,7 +1042,7 @@
       : `Texterkennung läuft schon im Hintergrund: ${prefetch.done}/${prefetch.total} Seiten …`;
   }
   async function runOcr(pages, defaultKey, refs) {
-    const result = { failed: [], empty: [], cancelled: false };
+    const result = { failed: [], empty: [], skipped: [], cancelled: false };
     setStatus('#refsStatus', 'Starte Texterkennung (OCR) …');
     await startOcr();
     ocr.cancel = false;
@@ -995,7 +1060,8 @@
       done++;
       prog.value = done;
       setStatus('#refsStatus', `Texterkennung (OCR): ${done}/${pages.length} Seiten${etaText(done, pages.length, t0)}`);
-      if (!stream.text.trim()) result.empty.push(p);
+      if (stream.skipped) result.skipped.push(p);
+      else if (!stream.text.trim()) result.empty.push(p);
       refs.push(...parseRefs(stream, p, defaultKey));
     }));
     prog.hidden = true;
@@ -1204,6 +1270,11 @@
     if (ocrRes && ocrRes.cancelled) msg += '<br><span class="warn">Texterkennung abgebrochen – nicht alle Seiten wurden gelesen.</span>';
     if (ocrRes && ocrRes.failed.length) msg += `<br><span class="warn">OCR fehlgeschlagen auf Seite(n): ${ocrRes.failed.join(', ')}</span>`;
     if (ocrRes && ocrRes.empty.length) msg += `<br><span class="warn">OCR fand keinen Text auf Seite(n): ${ocrRes.empty.join(', ')}</span>`;
+    if (ocrRes && ocrRes.skipped.length) {
+      ocrRes.skipped.sort((a, b) => a - b);
+      msg += `<br><span class="warn">Ohne erkennbaren Fußnotenbereich, daher nicht gelesen: Seite(n) ${ocrRes.skipped.join(', ')}</span>` +
+        ' – stehen dort Verweise im Fließtext, „Bereich: ganze Seite“ wählen und erneut suchen.';
+    }
     const secs = (performance.now() - tStart) / 1000;
     state.diag.ocr.runs.push(`${to - from + 1} S./${ocrPages.length} OCR/${state.ocrRegion}: ${secs.toFixed(1)} s`);
     if (state.diag.ocr.runs.length > 5) state.diag.ocr.runs.shift();
@@ -1502,6 +1573,7 @@
 
   // ---------- Ereignisse ----------
   function wire() {
+    setTimeout(jsBench, 300); // kurzer Rechentest nach dem Laden (ca. 50 ms)
     const drop = $('#drop');
     $('#fileInput').addEventListener('change', (e) => loadFile(e.target.files[0]));
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });

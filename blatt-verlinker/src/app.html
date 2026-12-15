@@ -66,6 +66,8 @@ mark { background:#ffe28a; padding:0 2px; border-radius:3px; }
 progress { width:100%; height:8px; }
 pre.diag { white-space:pre-wrap; font-size:12px; background:#f7f7f5; border:1px solid var(--line); border-radius:8px; padding:10px; max-height:320px; overflow:auto; }
 #stampOcrRow.attention { background:#fff6e5; border-radius:8px; padding:6px 8px; }
+#slowWarn { background:#fff6e5; border:1px solid #f0c36d; border-radius:10px; padding:10px 14px; margin:0 0 14px; line-height:1.45; }
+#slowWarn ol { margin:6px 0 4px 20px; padding:0; }
 #stampOcrRow.attention #stampOcrBtn { border-color:var(--acc); color:var(--acc); font-weight:600; }
 </style>
 </head>
@@ -76,6 +78,7 @@ pre.diag { white-space:pre-wrap; font-size:12px; background:#f7f7f5; border:1px 
   <p>Macht Blattverweise wie „LA Bl. 123“, „SH 3 Bl. 12“ oder „Bd. II Bl. 45“ im Schlussdokument einer Akten-PDF anklickbar.</p>
   <span class="badge">🔒 Offline – die PDF verlässt deinen Rechner nicht</span>
 </header>
+<div id="slowWarn" hidden></div>
 
 <section class="card">
   <h2><span class="step">1</span> PDF öffnen</h2>
