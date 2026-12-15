@@ -140,7 +140,77 @@ function findAreas(ptr, w, h, dpi) {
   }
 }
 
-function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
+/**
+ * Schwarze Kästen (weiße Schrift auf Schwarz, z. B. Blattzahl-Stempel) finden: Blöcke von ca. 8×8 px, die überwiegend schwarz sind,
+ * zusammenhängend und ihr Umrissrechteck gut füllend. Liefert Rechtecke in Pixeln.
+ */
+function findBoxes(ptr, w, h, dpi) {
+  const heap = TM.HEAPU8, black = 110, bs = Math.max(4, Math.round(dpi / 40));
+  const gw = Math.ceil(w / bs), gh = Math.ceil(h / bs), solid = new Uint8Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    let n = 0, d = 0;
+    for (let y = gy * bs; y < Math.min(h, gy * bs + bs); y++) for (let x = gx * bs; x < Math.min(w, gx * bs + bs); x++) { n++; if (heap[ptr + y * w + x] < black) d++; }
+    solid[gy * gw + gx] = d >= n * 0.6 ? 1 : 0;
+  }
+  const seen = new Uint8Array(gw * gh), boxes = [];
+  for (let i = 0; i < solid.length; i++) {
+    if (!solid[i] || seen[i]) continue;
+    const st = [i]; seen[i] = 1;
+    let cnt = 0, x0 = gw, x1 = 0, y0 = gh, y1 = 0;
+    while (st.length) {
+      const j = st.pop(), x = j % gw, y = (j / gw) | 0;
+      cnt++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const k of [j - 1, j + 1, j - gw, j + gw]) {
+        if (k < 0 || k >= solid.length || seen[k] || !solid[k]) continue;
+        if ((k === j - 1 && x === 0) || (k === j + 1 && x === gw - 1)) continue;
+        seen[k] = 1; st.push(k);
+      }
+    }
+    const bw = (x1 - x0 + 1) * bs, bh = (y1 - y0 + 1) * bs;
+    if (bw < dpi * 0.12 || bh < dpi * 0.1 || bw > dpi * 2.5 || bh > dpi * 0.8) continue; // ca. 3 mm … 6 cm × 2 cm
+    if (cnt < (x1 - x0 + 1) * (y1 - y0 + 1) * 0.55) continue;                         // füllt sein Rechteck nicht → kein Kasten
+    // Kanten pixelgenau: Spalten/Zeilen, die zu ≥ 70 % schwarz sind
+    const colDark = (x, ya, yb) => { let d = 0; for (let y = ya; y < yb; y++) if (heap[ptr + y * w + x] < black) d++; return d / Math.max(1, yb - ya); };
+    const rowDark = (y, xa, xb) => { let d = 0; for (let x = xa; x < xb; x++) if (heap[ptr + y * w + x] < black) d++; return d / Math.max(1, xb - xa); };
+    let L = Math.max(0, x0 * bs - bs), R = Math.min(w - 1, (x1 + 1) * bs + bs), T = Math.max(0, y0 * bs - bs), B = Math.min(h - 1, (y1 + 1) * bs + bs);
+    const yA = y0 * bs + bs, yB = Math.max(yA + 1, (y1 + 1) * bs - bs), xA = x0 * bs + bs, xB = Math.max(xA + 1, (x1 + 1) * bs - bs);
+    while (L < R && colDark(L, yA, yB) < 0.7) L++;
+    while (R > L && colDark(R, yA, yB) < 0.7) R--;
+    while (T < B && rowDark(T, xA, xB) < 0.7) T++;
+    while (B > T && rowDark(B, xA, xB) < 0.7) B--;
+    if (R - L < dpi * 0.1 || B - T < dpi * 0.08) continue;
+    boxes.push({ l: L, t: T, r: R, b: B });
+  }
+  return boxes;
+}
+
+/** Inhalt eines schwarzen Kastens umgekehrt (schwarz auf weiß) erkennen; Koordinaten seitenbezogen */
+function readBox(ptr, w, box, dpi) {
+  const inset = Math.max(2, Math.round(dpi / 100)), pad = Math.round(dpi / 15);
+  const l = box.l + inset, t = box.t + inset, cw = box.r - box.l - 2 * inset, ch = box.b - box.t - 2 * inset;
+  if (cw < 8 || ch < 8) return '';
+  const W2 = cw + 2 * pad, H2 = ch + 2 * pad, q = TM._malloc(W2 * H2);
+  try {
+    const heap = TM.HEAPU8; // erst nach _malloc lesen: der WebAssembly-Speicher kann dabei wachsen
+    heap.fill(255, q, q + W2 * H2);
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) heap[q + (y + pad) * W2 + x + pad] = 255 - heap[ptr + (t + y) * w + l + x];
+    for (const psm of [7, 6]) {
+      api.SetPageSegMode(psm);
+      api.SetImage(q, W2, H2, 1, W2);
+      api.SetSourceResolution(dpi);
+      api.Recognize(null);
+      const tsv = api.GetTSVText(0);
+      api.Clear();
+      const lines = tsv.split('\n').filter((x) => x.startsWith('5\t'));
+      if (!lines.some((x) => /\d/.test(x.split('\t').slice(11).join(' ')))) continue;
+      // Wortkoordinaten auf die Seite zurückrechnen
+      return lines.map((x) => { const c = x.split('\t'); c[6] = String(+c[6] - pad + l); c[7] = String(+c[7] - pad + t); return c.join('\t'); }).join('\n');
+    }
+    return '';
+  } finally { TM._free(q); }
+}
+
+function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false }) {
   // RGBA -> Graustufen
   const px = new Uint8Array(rgba);
   const n = w * h;
@@ -149,6 +219,8 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
   for (let i = 0, j = 0; i < n; i++, j += 4) heap[ptr + i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
   try {
     const t0 = Date.now();
+    // Stempel: zuerst schwarze Kästen umgekehrt lesen, danach wie gewohnt den ganzen Ausschnitt
+    const boxTsv = boxes ? findBoxes(ptr, w, h, dpi).map((b) => readBox(ptr, w, b, dpi)).filter(Boolean) : [];
     const found = foot ? findAreas(ptr, w, h, dpi) : null;
     const layoutMs = Date.now() - t0;
     const areas = found ? [found.margin, found.foot].filter(Boolean) : [];
@@ -159,7 +231,7 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
     api.SetImage(ptr, w, h, 1, w);
     api.SetSourceResolution(dpi);
     const t1 = Date.now();
-    if (!areas.length) { api.Recognize(null); return { tsv: api.GetTSVText(0), area: null, layoutMs, ms: Date.now() - t1 }; }
+    if (!areas.length) { api.Recognize(null); return { tsv: api.GetTSVText(0), boxTsv, area: null, layoutMs, ms: Date.now() - t1 }; }
     const parts = [];
     let frac = 0;
     areas.forEach((a, i) => {

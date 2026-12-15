@@ -285,7 +285,7 @@
   // ---------- Diagnose (ohne Akteninhalt) ----------
   function newDiag() {
     return { ok: [], repaired: [], bad: [], empty: [], error: [], errors: new Map(), warnings: new Set(), fonts: new Map(), assets: new Set(),
-      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0, rand: 0 }, fracSum: 0, fracN: 0, img: '', runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
+      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0, rand: 0 }, fracSum: 0, fracN: 0, img: '', runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0, box: 0 } };
   }
   const _log = console.log.bind(console), _warn = console.warn.bind(console);
   const capture = (args) => { const m = args.map(String).join(' '); if (/^(Warning|Error)/.test(m) && state.diag) state.diag.warnings.size < 30 && state.diag.warnings.add(m.slice(0, 200)); };
@@ -333,7 +333,7 @@
         (d.ocr.pages ? ` · reine Erkennung Ø ${Math.round(d.ocr.workerMs / d.ocr.pages)} ms · Bild ${d.ocr.img}` : '') +
         (d.ocr.hidden ? ` · ${d.ocr.hidden} Seiten im Hintergrund gelesen` : ''),
       `Suchläufe: ${d.ocr.runs.join(' | ') || '–'}`,
-      `OCR Blattnummern: ${ms(d.stamp)}`,
+      `OCR Blattnummern: ${ms(d.stamp)}${d.stamp.box ? ` · davon im schwarzen Kasten gelesen: ${d.stamp.box}` : ''}`,
       `Geschwindigkeit: ${speedText()}`,
       `OCR-Worker: ${ocr.workers.length || '–'} (Kerne ${navigator.hardwareConcurrency || '?'}, Speicher ${navigator.deviceMemory || '?'} GB) · Zwischenspeicher: ${idb.ok === false ? 'nicht verfügbar' : 'IndexedDB'}`,
       `Fehler: ${[...d.errors].map(([k, v]) => `${k} (${v}×)`).join(' | ') || '–'}`,
@@ -361,10 +361,15 @@
         (tc.quality === 'ok' ? (tc.repaired ? state.diag.repaired : state.diag.ok) : state.diag[tc.quality]).push(p);
         if (tc.repaired && tc.quality === 'ok') state.diag.ok.push(p);
         if (p === 1 || p === Math.ceil(state.numPages / 2) || p === state.numPages || (tc.quality !== 'ok' && state.diag.fonts.size < 6 && tc.quality !== 'empty')) await collectFonts(page);
-        for (const it of (tc.quality === 'ok' ? tc.items : [])) {
-          if (!it.str || !it.str.trim()) continue;
+        const its = (tc.quality === 'ok' ? tc.items : []).filter((x) => x.str && x.str.trim());
+        for (let ii = 0; ii < its.length; ii++) {
+          const it = its[ii];
           const m = it.str.match(/^\s*(?:Bl(?:att|\.)?\s*)?(\d{1,5})\s*(Rs\.?|R|r|v)?\s*$/);
           if (!m) continue;
+          // „Seite 3“ / „3 von 7“ (Seitenzahl des Schriftstücks) ist keine Blattzahl
+          const sz = Math.hypot(it.transform[2], it.transform[3]) || 10;
+          const near = (o) => o && Math.abs(o.transform[5] - it.transform[5]) < sz * 0.6;
+          if ((near(its[ii - 1]) && PAGE_WORD.test(its[ii - 1].str.trim())) || (near(its[ii + 1]) && OF_WORD.test(its[ii + 1].str.trim()))) continue;
           const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
           const fx = x / vp.width, fy = y / vp.height;
           if (fy < 0.22 || fy > 0.8) info.cands.push({ n: +m[1], side: sideOf(m[2]), fx, fy });
@@ -425,8 +430,9 @@
   const CORNERS = { tr: [1, 0], tl: [0, 0], br: [1, 1], top: [0.5, 0], any: [1, 0] };
   function pickStamp(info) {
     if (!info || !info.cands.length) return null;
-    const ok = info.cands.filter(REGIONS[state.stampRegion] || REGIONS.tr);
+    let ok = info.cands.filter(REGIONS[state.stampRegion] || REGIONS.tr);
     if (!ok.length) return null;
+    if (ok.some((c) => c.box)) ok = ok.filter((c) => c.box); // Blattzahl im schwarzen Kasten hat Vorrang
     const [cx, cy] = CORNERS[state.stampRegion] || [1, 0];
     ok.sort((a, b) => Math.hypot(a.fx - cx, a.fy - cy) - Math.hypot(b.fx - cx, b.fy - cy));
     return ok[0];
@@ -1079,6 +1085,13 @@
     top: [[0, 0, 1, 0.22]], any: [[0, 0, 1, 0.22], [0, 0.8, 1, 1]],
   };
   const STAMP_WORD = /^(?:Bl\.?|Blatt)?(\d{1,5})(Rs\.?|R)?[.,:;]?$/;
+  const PAGE_WORD = /(?:^|\s)(?:Seite|S\.|Page|Pag\.?|Bl\.?\s*\/\s*Seite)\s*:?$/i, OF_WORD = /^(?:von|v\.|of|\/)/i;
+  /** Zahl ist eine Seitenzahl („Seite 3“, „3 von 7“), wenn davor „Seite“ bzw. dahinter „von“ in derselben Zeile steht */
+  function isPageNo(prev, wd, next) {
+    const sameLine = (a) => a && Math.abs((a.t + a.h / 2) - (wd.t + wd.h / 2)) < wd.h * 0.8 && Math.abs(a.l + a.w - wd.l) < wd.h * 4;
+    const sameLineR = (a) => a && Math.abs((a.t + a.h / 2) - (wd.t + wd.h / 2)) < wd.h * 0.8 && Math.abs(a.l - (wd.l + wd.w)) < wd.h * 4;
+    return (sameLine(prev) && PAGE_WORD.test(prev.str)) || (sameLineR(next) && OF_WORD.test(next.str));
+  }
   function stampOcrPages() {
     const tf = int(state.target.from), tt = int(state.target.to) || state.numPages;
     const out = [];
@@ -1090,7 +1103,7 @@
     return out;
   }
   async function stampCandsFor(p, w) {
-    const key = `stamp:${p}:${state.stampRegion}`;
+    const key = `stamp2:${p}:${state.stampRegion}`; // stamp2: mit Kästen, ohne „Seite N“
     let cands = await cacheGet(key);
     if (cands) { state.diag.stamp.cached++; return cands; }
     cands = [];
@@ -1101,7 +1114,23 @@
       // PSM 6 (Textblock) liest auch einzelne Ziffern zuverlässig; PSM 11 (verstreuter Text) als Rückfall
       for (const psm of [6, 11]) {
       const t1 = performance.now();
-      const res = await ocrCall(w, { type: 'ocr', rgba: rgba.slice(0), w: img.w, h: img.h, dpi: img.dpi, psm });
+      const res = await ocrCall(w, { type: 'ocr', rgba: rgba.slice(0), w: img.w, h: img.h, dpi: img.dpi, psm, boxes: psm === 6 });
+      // Blattzahl im schwarzen Kasten (weiße Schrift, umgekehrt gelesen) – hat Vorrang vor allen anderen Zahlen
+      for (const bt of res.boxTsv || []) {
+        const bw = [];
+        for (const line of bt.split('\n')) {
+          const c = line.split('\t');
+          const str = c.slice(11).join(' ').trim();
+          if (c.length >= 12 && str) bw.push({ str, l: +c[6], t: +c[7], w: +c[8], h: +c[9], conf: +c[10] });
+        }
+        fixOcrWords(bw);
+        for (const wd of bw) {
+          const m = wd.str.match(STAMP_WORD);
+          if (!m || wd.conf < 40) continue;
+          cands.push({ n: +m[1], side: sideOf(m[2]), fx: (img.x0 + wd.l + wd.w / 2) / img.W, fy: (img.y0 + wd.t + wd.h / 2) / img.H, conf: Math.round(wd.conf), box: true });
+          state.diag.stamp.box++;
+        }
+      }
       Object.assign(state.diag.stamp, { renderMs: state.diag.stamp.renderMs + (psm === 6 ? img.ms : 0), ocrMs: state.diag.stamp.ocrMs + performance.now() - t1 });
       const before = cands.length;
       const words = [];
@@ -1117,6 +1146,7 @@
         // „Bl. 12“ als zwei Wörter → Zahl nehmen; „12“ allein ebenso
         const m = wd.str.match(STAMP_WORD);
         if (!m || wd.conf < 40) continue;
+        if (isPageNo(words[i - 1], wd, words[i + 1])) continue; // „Seite 3“ / „3 von 7“: Seitenzahl des Schriftstücks, keine Blattzahl
         cands.push({ n: +m[1], side: sideOf(m[2]), fx: (img.x0 + wd.l + wd.w / 2) / img.W, fy: (img.y0 + wd.t + wd.h / 2) / img.H, conf: Math.round(wd.conf) });
       }
       if (cands.length > before) break;
