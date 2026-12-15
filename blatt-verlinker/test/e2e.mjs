@@ -102,6 +102,12 @@ if (process.env.EXPECT) {
   console.log(`Erwartung: ${hit}/${want.length} Linkziele getroffen, ${g.length} zusätzliche/falsche, Status ${JSON.stringify(st)}`);
 } else for (const r of refs) console.log(JSON.stringify(r));
 
+if (process.env.FULLPAGE) { // eine Seite vollständig nachlesen
+  await page.fill('#fullPageNo', process.env.FULLPAGE);
+  await page.click('#fullPageBtn');
+  await page.waitForFunction(() => /ergänzt|keine weiteren|Fehler/.test(document.querySelector('#fullPageInfo').textContent), null, { timeout: 120000 });
+  console.log('Seite vollständig:', await page.textContent('#fullPageInfo'));
+}
 await page.click('#refsBody tr:nth-child(2)');
 await page.waitForTimeout(800);
 if (shotPath) await page.screenshot({ path: shotPath, fullPage: true });

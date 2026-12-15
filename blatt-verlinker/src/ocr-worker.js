@@ -91,9 +91,9 @@ function findAreas(ptr, w, h, dpi) {
     const body = text.filter((t) => t.b < bodyBottom);
     if (body.length < 4) return null;
     const L = median(body.map((t) => t.l));               // linke Kante des Fließtexts
-    const limit = L - Math.round(dpi * 0.1);               // mind. ~2,5 mm Abstand zum Fließtext
+    const limit = L - Math.round(dpi * 0.06);              // mind. ~1,5 mm Abstand zum Fließtext
     if (limit < x0 + dpi * 0.15) return null;              // kein nennenswerter linker Rand
-    const minInk = dpi * 0.5;                              // Staub und einzelne Punkte zählen nicht
+    const minInk = dpi * 0.25;                             // auch kurze Notizen („Bl. 5“); Staub zählt nicht (Paarfilter)
     let top = h, bottom = 0, left = w, n = 0;
     for (const t of body) {
       if (t.l >= limit) continue;
@@ -245,7 +245,8 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false }) {
       }).join('\n'));
       frac += ((a.right - a.left) * (a.bottom - a.top)) / (w * h);
     });
-    return { tsv: parts.join('\n'), area: { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac }, layoutMs, ms: Date.now() - t1 };
+    const rects = areas.map((a) => ({ kind: a.how === 'rand' ? 'rand' : 'fuss', px: [a.left, a.top, a.right, a.bottom] }));
+    return { tsv: parts.join('\n'), area: { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac, rects }, layoutMs, ms: Date.now() - t1 };
   } finally {
     api.Clear();
     TM._free(ptr);

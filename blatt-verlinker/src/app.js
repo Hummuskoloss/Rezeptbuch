@@ -285,7 +285,7 @@
   // ---------- Diagnose (ohne Akteninhalt) ----------
   function newDiag() {
     return { ok: [], repaired: [], bad: [], empty: [], error: [], errors: new Map(), warnings: new Set(), fonts: new Map(), assets: new Set(),
-      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0, rand: 0 }, fracSum: 0, fracN: 0, img: '', runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0, box: 0 } };
+      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0, rand: 0 }, fracSum: 0, fracN: 0, img: '', runs: [], refsBy: { fuss: 0, rand: 0, seite: 0 }, blMissed: 0 }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0, box: 0 } };
   }
   const _log = console.log.bind(console), _warn = console.warn.bind(console);
   const capture = (args) => { const m = args.map(String).join(' '); if (/^(Warning|Error)/.test(m) && state.diag) state.diag.warnings.size < 30 && state.diag.warnings.add(m.slice(0, 200)); };
@@ -333,6 +333,7 @@
         (d.ocr.pages ? ` · reine Erkennung Ø ${Math.round(d.ocr.workerMs / d.ocr.pages)} ms · Bild ${d.ocr.img}` : '') +
         (d.ocr.hidden ? ` · ${d.ocr.hidden} Seiten im Hintergrund gelesen` : ''),
       `Suchläufe: ${d.ocr.runs.join(' | ') || '–'}`,
+      `OCR-Verweise: Fußnoten ${d.ocr.refsBy.fuss}, Rand ${d.ocr.refsBy.rand}, übrige Seite ${d.ocr.refsBy.seite} · „Bl.“-ähnlich ohne Verweis: ${d.ocr.blMissed}`,
       `OCR Blattnummern: ${ms(d.stamp)}${d.stamp.box ? ` · davon im schwarzen Kasten gelesen: ${d.stamp.box}` : ''}`,
       `Geschwindigkeit: ${speedText()}`,
       `OCR-Worker: ${ocr.workers.length || '–'} (Kerne ${navigator.hardwareConcurrency || '?'}, Speicher ${navigator.deviceMemory || '?'} GB) · Zwischenspeicher: ${idb.ok === false ? 'nicht verfügbar' : 'IndexedDB'}`,
@@ -579,7 +580,7 @@
 
   // ---------- Seitenvorschau ----------
   const renderTasks = new WeakMap();
-  async function renderPage(pageNum, canvas, width, highlight) {
+  async function renderPage(pageNum, canvas, width, highlight, areas) {
     const old = renderTasks.get(canvas);
     if (old) { try { old.cancel(); } catch (_) { /* egal */ } }
     try {
@@ -593,6 +594,17 @@
       const task = page.render({ canvasContext: ctx, viewport: vp });
       renderTasks.set(canvas, task);
       await task.promise;
+      // per OCR gelesene Bereiche (Fußnoten/Rand) gestrichelt einrahmen
+      for (const a of areas || []) {
+        const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect);
+        ctx.save();
+        ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineWidth = 1.5 * dpr;
+        ctx.strokeStyle = a.kind === 'rand' ? 'rgba(130,60,200,.9)' : 'rgba(29,95,209,.9)';
+        ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+        ctx.fillStyle = ctx.strokeStyle; ctx.font = `${11 * dpr}px sans-serif`;
+        ctx.fillText(a.kind === 'rand' ? 'OCR Rand' : 'OCR Fußnoten', Math.min(x1, x2) + 3 * dpr, Math.min(y1, y2) - 3 * dpr);
+        ctx.restore();
+      }
       if (highlight) {
         const [x1, y1, x2, y2] = vp.convertToViewportRectangle(highlight);
         ctx.fillStyle = 'rgba(255,200,0,.35)'; ctx.strokeStyle = 'rgba(220,120,0,.9)'; ctx.lineWidth = 2 * dpr;
@@ -917,6 +929,12 @@
       let s = words[i].str;
       const prev = i > 0 ? words[i - 1].str : '';
       s = s.replace(/^B[I1|](?=\.|$)/, 'Bl').replace(/B[I1|]\./g, 'Bl.');     // „BI.“ → „Bl.“ (auch „LABI.“)
+      // weitere Lesefehler von „Bl.“ vor einer Zahl: „BL.“, „Bi.“, „8l.“, „81.“, „Bl,“, „Bl:“ (gleich lang, damit Positionen stimmen)
+      const next = i + 1 < words.length ? words[i + 1].str : '';
+      // („81.“ bleibt eine Zahl – könnte das Ende einer Aufzählung sein)
+      const BL = /^(?:B[lLiI1|]|8[lLiI|])/;
+      if (BL.test(s) && /^..[.,:]$/.test(s) && /^\d/.test(next)) s = 'Bl.';
+      else if (/^(?:B[lLiI1|]|8[lLiI|])[.,:]?\d/.test(s)) s = s.replace(BL, 'Bl').replace(/^Bl[,:]/, 'Bl.');
       // „Bd. Il“ / „Bad. I!“ → „Bd. II“ (Bandnummer in römischen Ziffern)
       if (/^(?:B[ao]?d\.?|Ba\.|SB|Band)$/.test(prev) && /^[Il1|!]{1,4}[.,;:]?$/.test(s) && /[l|!]/.test(s)) s = s.replace(/[Il1|!]/g, 'I');
       s = s.replace(/^[\dOoIl|]+/, (m) => (/\d/.test(m) ? m.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1') : m)); // „1O“ → „10“
@@ -974,6 +992,7 @@
       const vp = page.getViewport({ scale: hit.scale, offsetX: -hit.x0, offsetY: -hit.y0 });
       stream = ocrStream(hit.tsv, 0, vp);
       stream.skipped = !!hit.skipped;
+      stream.areas = hit.areas || null;
       state.diag.ocr.cached++;
     } else {
       if (ocr.cancel) return null;
@@ -989,7 +1008,12 @@
       if (document.hidden) d.hidden++;
       stream = ocrStream(res.tsv, 0, img.vp);
       stream.skipped = !!res.skipped;
-      cachePut(key, { tsv: res.tsv, scale: img.scale, x0: img.x0, y0: img.y0, skipped: !!res.skipped });
+      // gelesene Bereiche in PDF-Koordinaten (für die Vorschau)
+      stream.areas = res.area && res.area.rects ? res.area.rects.map((a) => {
+        const [x1, y1] = img.vp.convertToPdfPoint(a.px[0], a.px[1]), [x2, y2] = img.vp.convertToPdfPoint(a.px[2], a.px[3]);
+        return { kind: a.kind, rect: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)] };
+      }) : null;
+      cachePut(key, { tsv: res.tsv, scale: img.scale, x0: img.x0, y0: img.y0, skipped: !!res.skipped, areas: stream.areas });
     }
     state.ocrCache.set(key, stream);
     return stream;
@@ -1071,7 +1095,17 @@
       setStatus('#refsStatus', `Texterkennung (OCR): ${done}/${pages.length} Seiten${etaText(done, pages.length, t0)}`);
       if (stream.skipped) result.skipped.push(p);
       else if (!stream.text.trim()) result.empty.push(p);
-      refs.push(...parseRefs(stream, p, defaultKey));
+      const found = parseRefs(stream, p, defaultKey);
+      refs.push(...found);
+      // Diagnose (nur Zahlen): Verweise je Bereich und „Bl.“-ähnliche Wörter, aus denen kein Verweis wurde
+      const d = state.diag.ocr;
+      for (const r of found) {
+        const a = r.rect && (stream.areas || []).find((x) => r.rect[0] >= x.rect[0] - 2 && r.rect[2] <= x.rect[2] + 2 && r.rect[1] >= x.rect[1] - 2 && r.rect[3] <= x.rect[3] + 2);
+        d.refsBy[a ? a.kind : 'seite']++;
+      }
+      const blLike = /(?:^|[\s(])[B8][lLiI1|]\.?\s*\d/g;
+      let bm;
+      while ((bm = blLike.exec(stream.text))) if (!found.some((r) => r.start >= bm.index && r.start <= bm.index + 12)) d.blMissed++;
     }));
     prog.hidden = true;
     $('#ocrCancel').hidden = true;
@@ -1224,14 +1258,28 @@
       if (st && st.side === 'V') seq.push({ page: p, n: st.n });
     }
     if (seq.length < 3) { setStatus('#partsStatus', 'Zu wenige Blattnummern erkannt – zuerst „Blattnummern per OCR lesen“.', 'warn'); return; }
+    // Neuer Teil nur bei bestätigtem Neustart (Zählung beginnt wieder klein) oder bestätigtem großem Sprung (z. B. Bd. II ab Bl. 201).
+    // Bestätigt = die nächsten Stempel setzen die neue Zählung stetig fort. Einzelne Ausreißer (Deckblatt mit eigener „1“,
+    // Störzahl auf einer Anlage) und Lücken in der Zählung bleiben im selben Teil.
+    const CONFIRM = 3;
+    const fits = (a, b) => b.n > a.n && b.n - a.n <= (b.page - a.page) * 2 + 3;         // passt zur stetigen Zählung
+    const confirmed = (i, last) => {
+      let prev = seq[i], k = 0;
+      for (let j = i + 1; j < seq.length && k < CONFIRM; j++) {
+        if (fits(prev, seq[j])) { prev = seq[j]; k++; continue; }
+        if (last && seq[j].n > last.n && seq[j].n - last.n <= (seq[j].page - last.page) * 2 + 50) return false; // alte Zählung läuft weiter
+      }
+      return k >= Math.min(CONFIRM, seq.length - 1 - i);
+    };
     const starts = [0], isJump = [false];
+    let last = seq[0];
     for (let i = 1; i < seq.length; i++) {
-      // Neustart: Nummer fällt deutlich und die nächsten Nummern bestätigen den neuen Verlauf
-      const prev = seq[i - 1].n, cur = seq[i].n, next = seq[i + 1] ? seq[i + 1].n : null;
-      const dp = seq[i].page - seq[i - 1].page;
-      const restart = cur < prev - 3 && (next === null || (next > cur && next < prev));
-      const jump = cur > prev + Math.max(30, 3 * dp) && (next === null || (next > cur && next - cur < 10)); // z. B. Bd. II ab Bl. 201
-      if (restart || jump) { starts.push(i); isJump.push(!restart); }
+      const cur = seq[i], dp = cur.page - last.page;
+      if (cur.n > last.n && cur.n - last.n <= dp * 2 + 50) { last = cur; continue; }  // normale Fortsetzung (auch mit Lücke)
+      const restart = cur.n <= last.n, bigJump = cur.n > last.n;
+      if ((restart || bigJump) && seq.length - 1 - i >= 1 && confirmed(i, last)) {
+        starts.push(i); isJump.push(!restart); last = cur;
+      } // sonst Ausreißer: ignorieren
     }
     const tf = int(state.target.from);
     // fortlaufende Zählung (Sprung nach oben): Teil beginnt mit dem ersten gestempelten Blatt
@@ -1247,7 +1295,11 @@
     state.defaultPart = parts[0] ? parts[0].label : '';
     renderParts();
     suggestFromStamps();
-    setStatus('#partsStatus', `${parts.length} Aktenteil(e) anhand der Blattzählung vorgeschlagen. <b>Bitte die Kürzel eintragen</b> (z. B. LA, FA, SH 1) – „Teil 1“ usw. sind nur Platzhalter.`, 'ok');
+    if (parts.length === 1) parts[0].label = state.defaultPart = 'LA';
+    if (parts.length === 1) renderParts();
+    setStatus('#partsStatus', parts.length === 1
+      ? 'Durchgehende Blattzählung erkannt – ein Aktenteil („LA“, Kürzel bei Bedarf ändern). Lücken und einzelne Ausreißer überbrückt die Zuordnung über die erkannten Blattnummern.'
+      : `${parts.length} Aktenteile anhand der Blattzählung vorgeschlagen (die Zählung beginnt ${parts.length - 1}× neu oder springt deutlich). <b>Bitte die Kürzel eintragen</b> (z. B. LA, FA, SH 1) – „Teil 1“ usw. sind nur Platzhalter.`, 'ok');
     saveConfigToStorage();
   }
 
@@ -1321,6 +1373,32 @@
     setStatus('#refsStatus', msg, refs.length ? 'ok' : 'warn');
     saveConfigToStorage();
   }
+  /** eine einzelne Seite vollständig (ganze Seite) per OCR lesen und neue Verweise ergänzen */
+  async function readFullPage() {
+    const p = int($('#fullPageNo').value);
+    if (!state.pdf || !p || p < 1 || p > state.numPages) { $('#fullPageInfo').textContent = 'Bitte eine gültige PDF-Seite angeben.'; return; }
+    if (!ocrAvailable()) { $('#fullPageInfo').textContent = 'Texterkennung in diesem Browser nicht verfügbar.'; return; }
+    $('#fullPageBtn').disabled = true;
+    $('#fullPageInfo').textContent = `Lese Seite ${p} vollständig …`;
+    try {
+      await startOcr();
+      ocr.cancel = false;
+      buildResolvers();
+      const stream = await withWorker((w) => ocrPageStream(p, w, 'page'));
+      const found = parseRefs(stream, p, normKey(state.defaultPart));
+      // schon vorhandene Verweise (gleiche Stelle auf der Seite) nicht doppelt aufnehmen
+      const near = (a, b) => a.rect && b.rect && Math.abs(a.rect[0] - b.rect[0]) < 6 && Math.abs(a.rect[1] - b.rect[1]) < 6;
+      const fresh = found.filter((f) => !state.refs.some((r) => r.page === p && r.blatt === f.blatt && r.side === f.side && near(r, f)));
+      for (const r of fresh) resolveRef(r);
+      state.refs.push(...fresh);
+      state.refs.sort((a, b) => a.page - b.page || (b.rect ? b.rect[1] : 0) - (a.rect ? a.rect[1] : 0) || a.start - b.start);
+      renderRefs();
+      $('#fullPageInfo').textContent = fresh.length ? `Seite ${p}: ${fresh.length} weitere Verweise ergänzt.` : `Seite ${p}: keine weiteren Verweise gefunden.`;
+      saveConfigToStorage();
+    } catch (e) {
+      $('#fullPageInfo').textContent = 'Fehler: ' + (e.message || e);
+    } finally { $('#fullPageBtn').disabled = false; renderDiag(); }
+  }
   function resolveRef(r) {
     r.err = r.warn = null;
     const res = r.prefixKey ? state.resolvers.get(r.prefixKey) : null;
@@ -1328,7 +1406,19 @@
       r.target = null;
       r.err = r.prefixKey ? `Aktenteil „${r.prefixLabel}“ ist nicht eingerichtet` : 'Kein Kürzel und kein Standard-Aktenteil';
     } else {
-      const x = resolveBlatt(res, r.blatt, r.side);
+      let x = resolveBlatt(res, r.blatt, r.side);
+      // ohne eigenes Kürzel und außerhalb des Standard-Teils: den Teil nehmen, dessen Blattnummern die Zahl enthalten
+      if (r.how !== 'Kürzel' && (x.err || (x.warn && /außerhalb/.test(x.warn)))) {
+        const alt = [];
+        for (const o of state.resolvers.values()) {
+          if (o === res) continue;
+          const bl = o.anchors.filter((a) => a.side === 'V').map((a) => a.blatt);
+          if (!bl.length || r.blatt < Math.min(...bl) || r.blatt > Math.max(...bl)) continue;
+          const y = resolveBlatt(o, r.blatt, r.side);
+          if (y.page && !y.err && !y.warn) alt.push({ o, y });
+        }
+        if (alt.length === 1) x = { ...alt[0].y, warn: `ohne Kürzel – im Aktenteil „${alt[0].o.part.label}“ gefunden (Blattnummern passen dort)` };
+      }
       r.target = x.page; r.how2 = x.how; r.err = x.err || null; r.warn = x.warn || null;
     }
     if (!r.rect) r.err = r.err || 'Position im Text nicht bestimmbar';
@@ -1377,7 +1467,9 @@
     const r = state.refs[i];
     $('#previewPanel').hidden = false;
     $('#srcTitle').textContent = `Fundstelle – PDF-Seite ${r.page}`;
-    renderPage(r.page, $('#srcCanvas'), 330, r.rect);
+    const st = r.ocr ? state.ocrCache.get(ocrKey(r.page)) : null;
+    renderPage(r.page, $('#srcCanvas'), 330, r.rect, st && st.areas);
+    $('#fullPageNo').value = r.page;
     if (r.target) {
       const st = pickStamp(state.pages[r.target]);
       $('#dstTitle').textContent = `Ziel – PDF-Seite ${r.target}` + (st ? ` (erkannte Blattnummer: ${st.n}${st.side === 'R' ? 'R' : ''})` : '');
@@ -1681,6 +1773,7 @@
     $('#ocrOn').addEventListener('change', (e) => { state.ocrOn = e.target.checked; saveConfigToStorage(); startPrefetch(); });
     $('#ocrRegion').addEventListener('change', (e) => { state.ocrRegion = e.target.value; saveConfigToStorage(); startPrefetch(); });
     $('#ocrForce').addEventListener('change', (e) => { state.ocrForce = e.target.checked; saveConfigToStorage(); startPrefetch(); });
+    $('#fullPageBtn').addEventListener('click', readFullPage);
     $('#ocrCancel').addEventListener('click', () => { ocr.cancel = true; prefetch.off = true; stopOcrWorkers(); });
     $('#stampOcrBtn').addEventListener('click', runStampOcr);
     $('#stampOcrCancel').addEventListener('click', () => { ocr.cancel = true; stopOcrWorkers(); });
@@ -1702,6 +1795,7 @@
   renderTarget();
   window.__blattVerlinker = { state, normKey, parseCorr, buildResolvers, resolveBlatt,
     // nur für Tests/Fehlersuche: rohe OCR-Ausgabe einer Stempel-Ecke
+    fixOcrWords: (strs) => { const w = strs.map((str) => ({ str })); fixOcrWords(w); return w.map((x) => x.str); },
     debugRender: async (p) => { const img = await renderRegion(p, [0, 0, 1, 1]); const u = new Uint8Array(img.rgba), g = new Uint8Array(img.w * img.h);
       for (let i = 0; i < g.length; i++) g[i] = (u[4 * i] * 77 + u[4 * i + 1] * 150 + u[4 * i + 2] * 29) >> 8;
       let b = ''; for (let i = 0; i < g.length; i += 0x8000) b += String.fromCharCode.apply(null, g.subarray(i, i + 0x8000)); return { w: img.w, h: img.h, b64: btoa(b) }; },
