@@ -210,7 +210,41 @@ function readBox(ptr, w, box, dpi) {
   } finally { TM._free(q); }
 }
 
-function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false }) {
+/** Wörter einer TSV-Ausgabe (Ebene 5) mit Box */
+function tsvWords(tsv) {
+  const out = [];
+  for (const l of tsv.split('\n')) {
+    const c = l.split('\t');
+    if (c.length >= 12 && c[0] === '5' && c.slice(11).join(' ').trim()) out.push({ c, l: +c[6], t: +c[7], r: +c[6] + +c[8], b: +c[7] + +c[9] });
+  }
+  return out;
+}
+/** zweiter Durchgang „verstreuter Text“ (PSM 11): nur Zeilen übernehmen, in denen ein Wort neu ist (nicht vom ersten Durchgang überdeckt) */
+function sparseExtra(firstTsv) {
+  api.SetPageSegMode(11);
+  api.Recognize(null);
+  const have = tsvWords(firstTsv);
+  const covered = (x) => have.some((y) => {
+    const iw = Math.min(x.r, y.r) - Math.max(x.l, y.l), ih = Math.min(x.b, y.b) - Math.max(x.t, y.t);
+    return iw > 0 && ih > 0 && iw * ih > 0.4 * (x.r - x.l) * (x.b - x.t);
+  });
+  const lines = new Map();
+  for (const x of tsvWords(api.GetTSVText(0))) {
+    const k = x.c.slice(2, 5).join('.');
+    if (!lines.has(k)) lines.set(k, { words: [], fresh: false });
+    const L = lines.get(k);
+    L.words.push(x);
+    if (!covered(x)) L.fresh = true;
+  }
+  const out = [];
+  for (const L of lines.values()) {
+    if (!L.fresh) continue;
+    for (const x of L.words) { const c = [...x.c]; c[2] = String(+c[2] + 5000); out.push(c.join('\t')); }
+  }
+  return out.join('\n');
+}
+
+function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false, areas: wantAreas = false, sparse = false }) {
   // RGBA -> Graustufen
   const px = new Uint8Array(rgba);
   const n = w * h;
@@ -221,9 +255,12 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false }) {
     const t0 = Date.now();
     // Stempel: zuerst schwarze Kästen umgekehrt lesen, danach wie gewohnt den ganzen Ausschnitt
     const boxTsv = boxes ? findBoxes(ptr, w, h, dpi).map((b) => readBox(ptr, w, b, dpi)).filter(Boolean) : [];
-    const found = foot ? findAreas(ptr, w, h, dpi) : null;
+    // Fußnoten-/Randbereich: im Modus „Fußnoten“ zum Lesen, sonst nur zur Anzeige in der Vorschau und für die Diagnose
+    const found = foot || wantAreas ? findAreas(ptr, w, h, dpi) : null;
     const layoutMs = Date.now() - t0;
-    const areas = found ? [found.margin, found.foot].filter(Boolean) : [];
+    const allAreas = found ? [found.margin, found.foot].filter(Boolean) : [];
+    const rects = allAreas.map((a) => ({ kind: a.how === 'rand' ? 'rand' : 'fuss', px: [a.left, a.top, a.right, a.bottom] }));
+    const areas = foot ? allAreas : [];
     // Modus „Fußnoten und Randverweise“, aber nichts davon erkennbar: Seite nicht erkennen (spart die teure Volltext-OCR)
     if (foot && !areas.length) return { tsv: '', area: null, skipped: true, layoutMs, ms: 0 };
     // PSM 3 auch für Ausschnitte: genauso schnell wie PSM 6, aber robuster bei verrauschten Scans
@@ -231,7 +268,12 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false }) {
     api.SetImage(ptr, w, h, 1, w);
     api.SetSourceResolution(dpi);
     const t1 = Date.now();
-    if (!areas.length) { api.Recognize(null); return { tsv: api.GetTSVText(0), boxTsv, area: null, layoutMs, ms: Date.now() - t1 }; }
+    if (!areas.length) {
+      api.Recognize(null);
+      let tsv = api.GetTSVText(0);
+      if (sparse) { const extra = sparseExtra(tsv); if (extra) tsv += '\n' + extra; }
+      return { tsv, boxTsv, area: rects.length ? { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac: 1, rects } : null, layoutMs, ms: Date.now() - t1 };
+    }
     const parts = [];
     let frac = 0;
     areas.forEach((a, i) => {
@@ -245,7 +287,6 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false }) {
       }).join('\n'));
       frac += ((a.right - a.left) * (a.bottom - a.top)) / (w * h);
     });
-    const rects = areas.map((a) => ({ kind: a.how === 'rand' ? 'rand' : 'fuss', px: [a.left, a.top, a.right, a.bottom] }));
     return { tsv: parts.join('\n'), area: { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac, rects }, layoutMs, ms: Date.now() - t1 };
   } finally {
     api.Clear();

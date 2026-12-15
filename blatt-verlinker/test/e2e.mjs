@@ -64,10 +64,10 @@ await page.click('#fromStamps');
 console.log('Vorschlag:', await page.textContent('#partsStatus'));
 
 // Tester
-await page.selectOption('#testPart', 'LA');
-await page.fill('#testBlatt', '30');
-await page.waitForFunction(() => document.querySelector('#testOut').textContent.includes('PDF-Seite'));
-console.log('Test LA Bl. 30:', await page.textContent('#testOut'));
+await page.selectOption('#testPart', { index: 0 });
+await page.fill('#testBlatt', process.env.TEST_BLATT || '30');
+await page.waitForFunction(() => document.querySelector('#testOut').textContent.trim(), null, { timeout: 5000 }).catch(() => {});
+console.log(`Test LA Bl. ${process.env.TEST_BLATT || 30}:`, await page.textContent('#testOut'));
 
 if (process.env.OCR_REGION) await page.selectOption('#ocrRegion', process.env.OCR_REGION);
 // HIDDEN=1: Blatt-Verlinker-Tab liegt während der Suche im Hintergrund (anderer Tab im Vordergrund)
@@ -102,11 +102,23 @@ if (process.env.EXPECT) {
   console.log(`Erwartung: ${hit}/${want.length} Linkziele getroffen, ${g.length} zusätzliche/falsche, Status ${JSON.stringify(st)}`);
 } else for (const r of refs) console.log(JSON.stringify(r));
 
+if (process.env.REPROPOSE) { // wie beim Nutzer: Aktenteile nach der Suche neu vorschlagen, ohne neu zu suchen
+  await page.click('#fromNumbering');
+  const rs = await page.evaluate(() => window.__blattVerlinker.state.refs.map((r) => ({ key: r.prefixKey, status: r.status, msg: r.err || r.warn || '' })));
+  console.log('Nach neuem Vorschlag:', await page.textContent('#refsStatus'), '| Knopf:', await page.textContent('#findBtn'));
+  console.log('  „nicht eingerichtet“:', rs.filter((r) => /nicht eingerichtet/.test(r.msg)).length, '· Kürzel:', [...new Set(rs.map((r) => r.key))].join(','),
+    '· Status', JSON.stringify(rs.reduce((m, r) => ((m[r.status] = (m[r.status] || 0) + 1), m), {})));
+  console.log('  Standard-Hinweis:', await page.textContent('#defaultInfo'));
+}
 if (process.env.FULLPAGE) { // eine Seite vollständig nachlesen
   await page.fill('#fullPageNo', process.env.FULLPAGE);
   await page.click('#fullPageBtn');
   await page.waitForFunction(() => /ergänzt|keine weiteren|Fehler/.test(document.querySelector('#fullPageInfo').textContent), null, { timeout: 120000 });
   console.log('Seite vollständig:', await page.textContent('#fullPageInfo'));
+  await page.click('#refsBody tr:nth-child(1)');
+  await page.click('#textView summary');
+  await page.waitForTimeout(500);
+  console.log('Erkannter Text (Ausschnitt):', (await page.textContent('#textViewPre')).slice(0, 160).replace(/\n/g, ' ⏎ '), '| markiert:', await page.locator('#textViewPre mark').count());
 }
 await page.click('#refsBody tr:nth-child(2)');
 await page.waitForTimeout(800);

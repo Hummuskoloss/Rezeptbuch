@@ -163,6 +163,7 @@ pre.diag { white-space:pre-wrap; font-size:12px; background:#f7f7f5; border:1px 
     <label title="Hilft, wenn die vorhandene Textebene fehlerhaft ist"><input type="checkbox" id="ocrForce"> auch Seiten mit Textebene neu erkennen</label>
     <button id="ocrCancel" hidden>OCR abbrechen</button>
   </div>
+  <div id="defaultInfo" class="help"></div>
   <div id="ocrHint" class="help">Die Texterkennung läuft lokal (Tesseract, deutsches Sprachpaket eingebaut). Sie beginnt schon im Hintergrund, sobald der Seitenbereich des Schlussdokuments feststeht, und liest standardmäßig nur die Fußnoten (unter dem Fußnotenstrich) und Randverweise links neben dem Fließtext. Ergebnisse werden für diese Datei auf diesem Rechner gespeichert.</div>
   <div id="prefetchInfo" class="help"></div>
   <progress id="ocrProgress" hidden></progress>
@@ -186,6 +187,11 @@ pre.diag { white-space:pre-wrap; font-size:12px; background:#f7f7f5; border:1px 
     <div id="previewPanel" hidden>
       <h3 id="srcTitle"></h3><canvas id="srcCanvas" width="0" height="0"></canvas>
       <h3 id="dstTitle" style="margin-top:10px"></h3><canvas id="dstCanvas" width="0" height="0"></canvas>
+      <details id="textView" style="margin-top:10px"><summary>Erkannten Text der Fundstellen-Seite anzeigen</summary>
+        <div class="help">So hat die Texterkennung die Seite gelesen (bleibt auf diesem Rechner). Fehlt ein Verweis, sehen Sie hier, was aus „Bl.“ und der Zahl wurde.
+          Gefundene Verweise sind <mark>markiert</mark>.</div>
+        <pre id="textViewPre" class="small" style="white-space:pre-wrap;max-height:360px;overflow:auto;background:#f7f7f9;padding:6px;border-radius:4px"></pre>
+      </details>
     </div>
   </div>
 </section>
