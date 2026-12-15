@@ -24,12 +24,14 @@ async function init(langGz) {
 const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 
 /**
- * Fußnotenbereich einer Seite finden (ohne Texterkennung, nur Pixel zählen – wenige Millisekunden).
- * 1. Fußnotenstrich: kurze, dünne, waagrechte Linie in der unteren Seitenhälfte mit Text darunter.
- * 2. sonst: Zeilen am Seitenende stehen deutlich enger als der Fließtext (kleinere Schrift).
- * Liefert { top, left, right, how } oder null (keine Fußnoten erkennbar).
+ * Bereiche mit Verweisen finden (ohne Texterkennung, nur Pixel zählen – wenige Millisekunden):
+ * Fußnoten:
+ *   1. Fußnotenstrich: kurze, dünne, waagrechte Linie in der unteren Seitenhälfte mit Text darunter.
+ *   2. sonst: Zeilen am Seitenende stehen deutlich enger als der Fließtext (kleinere Schrift).
+ * Randverweise: Text links neben der linken Kante des Fließtexts.
+ * Liefert { foot: {top, bottom, left, right, how} | null, margin: {…} | null }.
  */
-function findFootnotes(ptr, w, h, dpi) {
+function findAreas(ptr, w, h, dpi) {
   const heap = TM.HEAPU8, dark = 150;
   const rowInk = new Uint32Array(h), rowMin = new Int32Array(h), rowMax = new Int32Array(h);
   const x0 = Math.floor(w * 0.03), x1 = Math.ceil(w * 0.97); // Lochung/Scanränder ignorieren
@@ -79,8 +81,36 @@ function findFootnotes(ptr, w, h, dpi) {
     for (const t of text) if (t.t >= top) { if (t.l < l) l = t.l; if (t.r > r) r = t.r; }
     const pad = Math.round(dpi * 0.08);
     if (r <= l) { l = 0; r = w - 1; }
-    return { top, left: Math.max(0, l - pad), right: Math.min(w, r + pad + 1), how };
+    return { top, bottom: h, left: Math.max(0, l - pad), right: Math.min(w, r + pad + 1), how };
   };
+  const foot = findFoot();
+  return { foot, margin: findMargin(foot ? foot.top : h) };
+
+  /** Randspalte: Zeilen, die links deutlich vor der Fließtextkante Tinte haben */
+  function findMargin(bodyBottom) {
+    const body = text.filter((t) => t.b < bodyBottom);
+    if (body.length < 4) return null;
+    const L = median(body.map((t) => t.l));               // linke Kante des Fließtexts
+    const limit = L - Math.round(dpi * 0.1);               // mind. ~2,5 mm Abstand zum Fließtext
+    if (limit < x0 + dpi * 0.15) return null;              // kein nennenswerter linker Rand
+    const minInk = dpi * 0.5;                              // Staub und einzelne Punkte zählen nicht
+    let top = h, bottom = 0, left = w, n = 0;
+    for (const t of body) {
+      if (t.l >= limit) continue;
+      let c = 0, mn = w;
+      for (let y = t.t; y <= t.b; y++) {
+        const o = ptr + y * w;
+        for (let x = x0; x < limit; x++) if (heap[o + x] < dark && heap[o + x + 1] < dark) { c++; if (x < mn) mn = x; }
+      }
+      if (c < minInk) continue;
+      n++; top = Math.min(top, t.t); bottom = Math.max(bottom, t.b); left = Math.min(left, mn);
+    }
+    if (!n) return null;
+    const pad = Math.round(dpi * 0.06);
+    return { top: Math.max(0, top - pad), bottom: Math.min(h, bottom + pad), left: Math.max(0, left - pad), right: L - Math.round(dpi * 0.03), how: 'rand', lines: n };
+  }
+
+  function findFoot() {
   // 1. Fußnotenstrich
   for (let i = bands.length - 1; i >= 0; i--) {
     const b = bands[i];
@@ -107,6 +137,7 @@ function findFootnotes(ptr, w, h, dpi) {
     if (j - k >= 1 && text[k].t > h * 0.3) return area(Math.max(0, text[k].t - Math.round((text[k + 1].t - text[k].t) * 0.5)), 'zeilen');
   }
   return null;
+  }
 }
 
 function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
@@ -117,21 +148,32 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false }) {
   const heap = TM.HEAPU8;
   for (let i = 0, j = 0; i < n; i++, j += 4) heap[ptr + i] = (px[j] * 77 + px[j + 1] * 150 + px[j + 2] * 29) >> 8;
   try {
-    let area = null;
     const t0 = Date.now();
-    if (foot) area = findFootnotes(ptr, w, h, dpi);
+    const found = foot ? findAreas(ptr, w, h, dpi) : null;
     const layoutMs = Date.now() - t0;
-    // Modus „nur Fußnoten“, aber kein Fußnotenbereich erkennbar: Seite nicht erkennen (spart die teure Volltext-OCR)
-    if (foot && !area) return { tsv: '', area: null, skipped: true, layoutMs, ms: 0 };
-    // PSM 3 auch für den Fußnotenausschnitt: genauso schnell wie PSM 6, aber robuster bei verrauschten Scans
-    api.SetPageSegMode(psm); // 3 = automatisches Layout, 6 = ein Block, 11 = verstreuter Text (Stempel)
+    const areas = found ? [found.margin, found.foot].filter(Boolean) : [];
+    // Modus „Fußnoten und Randverweise“, aber nichts davon erkennbar: Seite nicht erkennen (spart die teure Volltext-OCR)
+    if (foot && !areas.length) return { tsv: '', area: null, skipped: true, layoutMs, ms: 0 };
+    // PSM 3 auch für Ausschnitte: genauso schnell wie PSM 6, aber robuster bei verrauschten Scans
+    api.SetPageSegMode(psm); // 3 = automatisches Layout, 6 = ein Block, 7 = eine Zeile, 11 = verstreuter Text (Stempel)
     api.SetImage(ptr, w, h, 1, w);
     api.SetSourceResolution(dpi);
-    if (area) api.SetRectangle(area.left, area.top, area.right - area.left, h - area.top); // Koordinaten im Ergebnis bleiben seitenbezogen
     const t1 = Date.now();
-    api.Recognize(null);
-    const tsv = api.GetTSVText(0);
-    return { tsv, area: area ? { top: area.top, how: area.how, frac: ((area.right - area.left) * (h - area.top)) / (w * h) } : null, layoutMs, ms: Date.now() - t1 };
+    if (!areas.length) { api.Recognize(null); return { tsv: api.GetTSVText(0), area: null, layoutMs, ms: Date.now() - t1 }; }
+    const parts = [];
+    let frac = 0;
+    areas.forEach((a, i) => {
+      api.SetRectangle(a.left, a.top, a.right - a.left, a.bottom - a.top); // Koordinaten im Ergebnis bleiben seitenbezogen
+      api.Recognize(null);
+      // Blocknummern je Ausschnitt versetzen, damit Zeilen verschiedener Ausschnitte getrennt bleiben
+      parts.push(api.GetTSVText(0).split('\n').map((l) => {
+        const c = l.split('\t');
+        if (c.length >= 12 && i) c[2] = String(+c[2] + 1000 * i);
+        return c.join('\t');
+      }).join('\n'));
+      frac += ((a.right - a.left) * (a.bottom - a.top)) / (w * h);
+    });
+    return { tsv: parts.join('\n'), area: { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac }, layoutMs, ms: Date.now() - t1 };
   } finally {
     api.Clear();
     TM._free(ptr);

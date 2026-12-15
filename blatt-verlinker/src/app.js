@@ -285,7 +285,7 @@
   // ---------- Diagnose (ohne Akteninhalt) ----------
   function newDiag() {
     return { ok: [], repaired: [], bad: [], empty: [], error: [], errors: new Map(), warnings: new Set(), fonts: new Map(), assets: new Set(),
-      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0 }, fracSum: 0, fracN: 0, img: '', runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
+      ocr: { pages: 0, renderMs: 0, ocrMs: 0, workerMs: 0, cached: 0, hidden: 0, area: { strich: 0, zeilen: 0, ohne: 0, rand: 0 }, fracSum: 0, fracN: 0, img: '', runs: [] }, stamp: { pages: 0, renderMs: 0, ocrMs: 0, cached: 0, found: 0 } };
   }
   const _log = console.log.bind(console), _warn = console.warn.bind(console);
   const capture = (args) => { const m = args.map(String).join(' '); if (/^(Warning|Error)/.test(m) && state.diag) state.diag.warnings.size < 30 && state.diag.warnings.add(m.slice(0, 200)); };
@@ -328,7 +328,7 @@
       `Schriften (Stichprobe): ${[...d.fonts].map(([k, v]) => `${k} [${v}]`).join('; ') || '–'}`,
       `Nachgeladene Schriftdaten: ${[...d.assets].join(', ') || '–'}`,
       `OCR Schlussdokument (Bereich ${state.ocrRegion}): ${ms(d.ocr)}` +
-        (d.ocr.area.strich + d.ocr.area.zeilen + d.ocr.area.ohne ? ` · Fußnoten gefunden per Strich ${d.ocr.area.strich}, per Zeilenabstand ${d.ocr.area.zeilen}, keine Fußnoten ${d.ocr.area.ohne}` : '') +
+        (d.ocr.area.strich + d.ocr.area.zeilen + d.ocr.area.ohne ? ` · Fußnoten gefunden per Strich ${d.ocr.area.strich}, per Zeilenabstand ${d.ocr.area.zeilen}, keine Fußnoten ${d.ocr.area.ohne} · Randverweise auf ${d.ocr.area.rand} Seiten` : '') +
         (d.ocr.fracN ? ` · Ausschnitt Ø ${Math.round((100 * d.ocr.fracSum) / d.ocr.fracN)} % der Seite` : '') +
         (d.ocr.pages ? ` · reine Erkennung Ø ${Math.round(d.ocr.workerMs / d.ocr.pages)} ms · Bild ${d.ocr.img}` : '') +
         (d.ocr.hidden ? ` · ${d.ocr.hidden} Seiten im Hintergrund gelesen` : ''),
@@ -817,13 +817,13 @@
     if (!slow) return;
     const edge = /Edg\//.test(navigator.userAgent);
     el.innerHTML = '<b>Der Browser rechnet hier stark gebremst</b> – die Texterkennung dauert dadurch etwa 10- bis 60-mal länger als nötig.' +
-      (edge ? ' Ursache ist sehr wahrscheinlich die Edge-Einstellung <b>„Sicherheit im Web verbessern“</b>: Sie schaltet bei selten besuchten Seiten ' +
-        '(auch bei dieser lokalen Datei) die schnelle Ausführung von JavaScript und WebAssembly ab.' +
-        '<ol><li>Edge-Menü <b>…</b> → <b>Einstellungen</b> → <b>Datenschutz, Suche und Dienste</b> → Abschnitt <b>Sicherheit</b>.</li>' +
-        '<li><b>„Sicherheit im Web verbessern“</b> ausschalten <i>oder</i> unter <b>„Ausnahmen“</b> diese Datei hinzufügen.</li>' +
-        '<li>Diese Seite neu laden (F5) und die PDF erneut öffnen.</li></ol>' +
-        'Nach der Arbeit kann die Einstellung wieder eingeschaltet werden. Der Blatt-Verlinker bleibt in jedem Fall offline – er hat keinen Netzzugang.'
-        : ' Mögliche Ursachen: ein Sicherheits- oder Energiesparmodus des Browsers oder des Rechners. Ein anderer Browser (z. B. aktuelles Chrome oder Edge ohne Sicherheitsmodus) ist deutlich schneller.') +
+      (edge ? ' Ursache ist sehr wahrscheinlich die Edge-Einstellung <b>„Sicherheit im Web verbessern“</b>: Sie schaltet die schnelle Ausführung ' +
+        'von JavaScript und WebAssembly ab – bei dieser lokalen Datei auch dann, wenn sie unter „Ausnahmen“ eingetragen ist.' +
+        '<ol><li><b>Empfohlen:</b> den Blatt-Verlinker in <b>Firefox</b> öffnen (Datei per Rechtsklick → „Öffnen mit“ → Firefox). Dort läuft die Texterkennung in voller Geschwindigkeit.</li>' +
+        '<li>Oder in Edge: Menü <b>…</b> → <b>Einstellungen</b> → <b>Datenschutz, Suche und Dienste</b> → <b>„Sicherheit im Web verbessern“</b> ausschalten, ' +
+        'diese Seite neu laden (F5) und danach die Einstellung wieder einschalten.</li></ol>' +
+        'Der Blatt-Verlinker bleibt in jedem Fall offline – er hat keinen Netzzugang.'
+        : ' Mögliche Ursachen: ein Sicherheits- oder Energiesparmodus des Browsers oder des Rechners. Ein anderer Browser (z. B. Firefox) ist meist deutlich schneller.') +
       `<div class="muted small">Messung: ${speedText()}</div>`;
   }
 
@@ -867,6 +867,8 @@
   // foot = Fußnotenbereich wird im Worker automatisch gesucht (Rückfall: ganze Seite)
   const OCR_BOX = { foot: [0, 0, 1, 1], page: [0, 0, 1, 1], bottom: [0, 0.5, 1, 1] };
   const OCR_AREAS = ['foot', 'page', 'bottom'];
+  // Schlüssel im Zwischenspeicher; „foot2“: seit Fußnoten *und* Randverweise gelesen werden (ältere Einträge ohne Rand nicht verwenden)
+  const ocrKey = (p, region = state.ocrRegion) => `page:${p}:${region === 'foot' ? 'foot2' : region}`;
 
   // ---------- dauerhafter OCR-Zwischenspeicher (IndexedDB, bleibt auf diesem Rechner) ----------
   const idb = { db: null, ok: null };
@@ -909,7 +911,8 @@
       let s = words[i].str;
       const prev = i > 0 ? words[i - 1].str : '';
       s = s.replace(/^B[I1|](?=\.|$)/, 'Bl').replace(/B[I1|]\./g, 'Bl.');     // „BI.“ → „Bl.“ (auch „LABI.“)
-      if (/^(?:Bd\.?|SB|Band)$/.test(prev) && /^[Il1|]{1,4}[.,;:]?$/.test(s) && /[l|]/.test(s)) s = s.replace(/[Il1|]/g, 'I'); // „Bd. Il“ → „Bd. II“
+      // „Bd. Il“ / „Bad. I!“ → „Bd. II“ (Bandnummer in römischen Ziffern)
+      if (/^(?:B[ao]?d\.?|Ba\.|SB|Band)$/.test(prev) && /^[Il1|!]{1,4}[.,;:]?$/.test(s) && /[l|!]/.test(s)) s = s.replace(/[Il1|!]/g, 'I');
       s = s.replace(/^[\dOoIl|]+/, (m) => (/\d/.test(m) ? m.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1') : m)); // „1O“ → „10“
       words[i].str = s;
     }
@@ -955,7 +958,7 @@
   }
   /** OCR einer Seite (bzw. ihrer unteren Hälfte) – mit Zwischenspeicher */
   async function ocrPageStream(p, w, region = state.ocrRegion) {
-    const key = `page:${p}:${region}`;
+    const key = ocrKey(p, region);
     if (state.ocrCache.has(key)) return state.ocrCache.get(key);
     const box = OCR_BOX[region] || OCR_BOX.page;
     const hit = await cacheGet(key);
@@ -975,7 +978,7 @@
       const d = state.diag.ocr;
       Object.assign(d, { pages: d.pages + 1, renderMs: d.renderMs + img.ms, ocrMs: d.ocrMs + performance.now() - t1, workerMs: d.workerMs + (res.ms || 0) });
       d.img = `${img.w}×${img.h} px, ${img.dpi} dpi`;
-      if (foot) d.area[res.area ? res.area.how : 'ohne']++;
+      if (foot) { d.area[res.area ? res.area.how : 'ohne']++; if (res.area && res.area.rand) d.area.rand++; }
       if (res.area) { d.fracSum += res.area.frac; d.fracN++; }
       if (document.hidden) d.hidden++;
       stream = ocrStream(res.tsv, 0, img.vp);
@@ -992,7 +995,7 @@
   }
   /** OCR einer Seite als gemeinsamer Auftrag: Vorab-Erkennung und „Verweise suchen“ teilen sich dieselbe Arbeit */
   function ocrJob(p, prio, gen) {
-    const region = state.ocrRegion, key = `page:${p}:${region}`;
+    const region = state.ocrRegion, key = ocrKey(p, region);
     if (state.ocrCache.has(key)) return Promise.resolve(state.ocrCache.get(key));
     let j = ocr.jobs.get(key);
     if (j) { if (!prio) j.want = true; else j.gen = gen; return j.promise; }
@@ -1020,7 +1023,7 @@
     const gen = ++prefetch.gen;
     prefetch.pages = []; prefetch.total = 0; prefetch.done = 0;
     if (!state.pdf || !state.ocrOn || !ocrAvailable() || prefetch.off || window.__noPrefetch) { renderPrefetch(); return; }
-    const pages = ocrTargetPages().filter((p) => !state.ocrCache.has(`page:${p}:${state.ocrRegion}`));
+    const pages = ocrTargetPages().filter((p) => !state.ocrCache.has(ocrKey(p)));
     if (!pages.length || pages.length > 120) { renderPrefetch(); return; } // sehr großer Bereich: erst auf Klick (mit Rückfrage)
     prefetch.pages = pages; prefetch.total = pages.length;
     renderPrefetch();
@@ -1242,7 +1245,7 @@
       if ((p - from) % 5 === 4) await yieldToUi();
     }
     let ocrRes = null, ocrErr = null;
-    const uncached = ocrPages.filter((p) => !state.ocrCache.has(`page:${p}:${state.ocrRegion}`)).length;
+    const uncached = ocrPages.filter((p) => !state.ocrCache.has(ocrKey(p))).length;
     if (uncached > 40) {
       const per = state.diag.ocr.pages ? (state.diag.ocr.renderMs + state.diag.ocr.ocrMs) / state.diag.ocr.pages / 1000 : (state.ocrRegion === 'page' ? 3 : 0.6);
       const min = Math.ceil((uncached * per) / ocrWorkerCount() / 60);
@@ -1272,14 +1275,14 @@
     if (ocrRes && ocrRes.empty.length) msg += `<br><span class="warn">OCR fand keinen Text auf Seite(n): ${ocrRes.empty.join(', ')}</span>`;
     if (ocrRes && ocrRes.skipped.length) {
       ocrRes.skipped.sort((a, b) => a - b);
-      msg += `<br><span class="warn">Ohne erkennbaren Fußnotenbereich, daher nicht gelesen: Seite(n) ${ocrRes.skipped.join(', ')}</span>` +
+      msg += `<br><span class="warn">Ohne erkennbare Fußnoten oder Randverweise, daher nicht gelesen: Seite(n) ${ocrRes.skipped.join(', ')}</span>` +
         ' – stehen dort Verweise im Fließtext, „Bereich: ganze Seite“ wählen und erneut suchen.';
     }
     const secs = (performance.now() - tStart) / 1000;
     state.diag.ocr.runs.push(`${to - from + 1} S./${ocrPages.length} OCR/${state.ocrRegion}: ${secs.toFixed(1)} s`);
     if (state.diag.ocr.runs.length > 5) state.diag.ocr.runs.shift();
     msg += `<br><span class="muted small">fertig in ${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s` +
-      (ocrPages.length && state.ocrRegion === 'foot' ? ' · OCR liest nur den Fußnotenbereich – für Verweise im Fließtext „Bereich: ganze Seite“ wählen' : '') + '</span>';
+      (ocrPages.length && state.ocrRegion === 'foot' ? ' · OCR liest nur Fußnoten und Randverweise – für Verweise im Fließtext „Bereich: ganze Seite“ wählen' : '') + '</span>';
     renderDiag();
     if (noText.length) {
       msg += `<br><span class="warn">Seiten ohne Textebene (Verweise dort nicht erkennbar): ${noText.join(', ')}` +

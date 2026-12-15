@@ -159,11 +159,11 @@ pre.diag { white-space:pre-wrap; font-size:12px; background:#f7f7f5; border:1px 
   </div>
   <div class="row">
     <label><input type="checkbox" id="ocrOn"> Gescannte Seiten per Texterkennung (OCR) lesen</label>
-    <label>Bereich <select id="ocrRegion"><option value="foot">nur Fußnoten (automatisch erkannt, schnell)</option><option value="bottom">untere Seitenhälfte</option><option value="page">ganze Seite (langsam)</option></select></label>
+    <label>Bereich <select id="ocrRegion"><option value="foot">nur Fußnoten und Randverweise (automatisch erkannt, schnell)</option><option value="bottom">untere Seitenhälfte</option><option value="page">ganze Seite (langsam)</option></select></label>
     <label title="Hilft, wenn die vorhandene Textebene fehlerhaft ist"><input type="checkbox" id="ocrForce"> auch Seiten mit Textebene neu erkennen</label>
     <button id="ocrCancel" hidden>OCR abbrechen</button>
   </div>
-  <div id="ocrHint" class="help">Die Texterkennung läuft lokal (Tesseract, deutsches Sprachpaket eingebaut). Sie beginnt schon im Hintergrund, sobald der Seitenbereich des Schlussdokuments feststeht, und liest standardmäßig nur den Fußnotenbereich (unter dem Fußnotenstrich). Ergebnisse werden für diese Datei auf diesem Rechner gespeichert.</div>
+  <div id="ocrHint" class="help">Die Texterkennung läuft lokal (Tesseract, deutsches Sprachpaket eingebaut). Sie beginnt schon im Hintergrund, sobald der Seitenbereich des Schlussdokuments feststeht, und liest standardmäßig nur die Fußnoten (unter dem Fußnotenstrich) und Randverweise links neben dem Fließtext. Ergebnisse werden für diese Datei auf diesem Rechner gespeichert.</div>
   <div id="prefetchInfo" class="help"></div>
   <progress id="ocrProgress" hidden></progress>
   <div id="refsStatus" class="status"></div>
