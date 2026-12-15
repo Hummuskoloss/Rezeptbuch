@@ -744,6 +744,27 @@
 
   // ---------- OCR: Texterkennung für gescannte Seiten (Tesseract, lokal) ----------
   const OCR_DPI = 300, OCR_MIN_CONF = 80;
+  // Schlussdokument: 400 dpi – kleine Fußnotenschrift (Text als Kurven, z. B. „Print 2 PDF“) wird so zuverlässiger gelesen.
+  // Gescannte Seiten nicht über ihre eigene Auflösung hinaus hochrechnen (das verschlechtert die Erkennung): 300–400 dpi
+  const OCR_DPI_TEXT = 400;
+  async function textOcrDpi(p) {
+    try {
+      const page = await state.pdf.getPage(p);
+      const ops = await page.getOperatorList({ intent: 'print' });
+      const OPS = pdfjsLib.OPS;
+      let maxW = 0;
+      ops.fnArray.forEach((fn, i) => {
+        if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
+          const a = ops.argsArray[i];
+          const w = fn === OPS.paintImageXObject ? a[1] : a[0] && a[0].width;
+          if (w > maxW) maxW = w;
+        }
+      });
+      if (maxW < 600) return OCR_DPI_TEXT; // keine (große) Rastergrafik: Vektor-/Kurvenseite
+      const native = maxW / (page.view[2] - page.view[0]) * 72;
+      return Math.round(Math.max(OCR_DPI, Math.min(OCR_DPI_TEXT, native)));
+    } catch (_) { return OCR_DPI; }
+  }
   const ocr = { workers: [], ready: null, seq: 0, pending: new Map(), waiters: [], cancel: false, jobs: new Map() };
   const prefetch = { gen: 0, pages: [], total: 0, done: 0 };
   const ocrAvailable = () => !!window.__OCR_CORE_SRC__ && typeof WebAssembly === 'object' && typeof DecompressionStream === 'function';
@@ -894,7 +915,9 @@
   const OCR_AREAS = ['foot', 'page', 'bottom'];
   // Schlüssel im Zwischenspeicher; „foot2“: seit Fußnoten *und* Randverweise gelesen werden (ältere Einträge ohne Rand nicht verwenden)
   // „page2“: seit auch bei der ganzen Seite der Fußnotenbereich (für Vorschau/Diagnose) mitgespeichert wird
-  const ocrKey = (p, region = state.ocrRegion) => `page:${p}:${region === 'foot' ? 'foot2' : region === 'page' ? 'page2' : region}`;
+  // „…3“: seit Fußnoten- und Randbereich zusätzlich im Modus „verstreuter Text“ gelesen werden (ältere Einträge neu lesen)
+  const OCR_KEYS = { foot: 'foot3', page: 'page3', bottom: 'bottom2', full: 'full' };
+  const ocrKey = (p, region = state.ocrRegion) => `page:${p}:${OCR_KEYS[region] || region}`;
 
   // ---------- dauerhafter OCR-Zwischenspeicher (IndexedDB, bleibt auf diesem Rechner) ----------
   const idb = { db: null, ok: null };
@@ -987,6 +1010,15 @@
     }
     return { text, mi, mo, items, vp, ocr: true };
   }
+  /** dieselbe Stelle aus beiden OCR-Durchgängen (Layout + „verstreuter Text“) nur einmal */
+  function dedupeRefs(list) {
+    const out = [];
+    for (const f of list) {
+      if (!out.some((r) => r.blatt === f.blatt && r.side === f.side && r.rect && f.rect &&
+        Math.abs(r.rect[0] - f.rect[0]) < 4 && Math.abs(r.rect[1] - f.rect[1]) < 4)) out.push(f);
+    }
+    return out;
+  }
   /** Anzahl erkannter Wörter innerhalb der Bereiche einer Art (nur für Diagnose/Hinweise, kein Inhalt) */
   function wordsInArea(stream, kind) {
     const areas = (stream.areas || []).filter((a) => a.kind === kind);
@@ -1020,7 +1052,7 @@
     } else {
       if (ocr.cancel) return null;
       const full = region === 'full';
-      const img = await renderRegion(p, box, full ? 400 : OCR_DPI);
+      const img = await renderRegion(p, box, full ? OCR_DPI_TEXT : await textOcrDpi(p));
       const t1 = performance.now();
       const foot = region === 'foot';
       const res = await ocrCall(w, { type: 'ocr', rgba: img.rgba, w: img.w, h: img.h, dpi: img.dpi, psm: 3, foot, areas: region !== 'bottom', sparse: full }, [img.rgba]);
@@ -1119,7 +1151,7 @@
       setStatus('#refsStatus', `Texterkennung (OCR): ${done}/${pages.length} Seiten${etaText(done, pages.length, t0)}`);
       if (stream.skipped) result.skipped.push(p);
       else if (!stream.text.trim()) result.empty.push(p);
-      const found = parseRefs(stream, p, defaultKey);
+      const found = dedupeRefs(parseRefs(stream, p, defaultKey));
       refs.push(...found);
       // Diagnose (nur Zahlen): Verweise je Bereich und „Bl.“-ähnliche Wörter, aus denen kein Verweis wurde
       const d = state.diag.ocr;

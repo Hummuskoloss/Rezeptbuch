@@ -220,8 +220,9 @@ function tsvWords(tsv) {
   return out;
 }
 /** zweiter Durchgang „verstreuter Text“ (PSM 11): nur Zeilen übernehmen, in denen ein Wort neu ist (nicht vom ersten Durchgang überdeckt) */
-function sparseExtra(firstTsv) {
+function sparseExtra(firstTsv, rect = null, off = 5000) {
   api.SetPageSegMode(11);
+  if (rect) api.SetRectangle(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
   api.Recognize(null);
   const have = tsvWords(firstTsv);
   const covered = (x) => have.some((y) => {
@@ -239,7 +240,7 @@ function sparseExtra(firstTsv) {
   const out = [];
   for (const L of lines.values()) {
     if (!L.fresh) continue;
-    for (const x of L.words) { const c = [...x.c]; c[2] = String(+c[2] + 5000); out.push(c.join('\t')); }
+    for (const x of L.words) { const c = [...x.c]; c[2] = String(+c[2] + off); out.push(c.join('\t')); }
   }
   return out.join('\n');
 }
@@ -271,20 +272,29 @@ function recognize({ rgba, w, h, dpi, psm = 3, foot = false, boxes = false, area
     if (!areas.length) {
       api.Recognize(null);
       let tsv = api.GetTSVText(0);
-      if (sparse) { const extra = sparseExtra(tsv); if (extra) tsv += '\n' + extra; }
+      // zweiter Durchgang „verstreuter Text“: das automatische Seitenlayout (PSM 3) übergeht kleine, abgesetzte
+      // Zeilen wie Fußnoten gelegentlich ganz – daher für Fußnoten/Rand (ohne erkannten Strich: unteres Seitendrittel)
+      // bzw. bei „Seite vollständig lesen“ für die ganze Seite
+      const extraRects = sparse ? [null] : allAreas.length && found.foot ? allAreas
+        : [...allAreas, { left: 0, top: Math.floor(h * 0.65), right: w, bottom: h }];
+      extraRects.forEach((r, i) => { const extra = sparseExtra(tsv, r, 5000 + 1000 * i); if (extra) tsv += '\n' + extra; });
       return { tsv, boxTsv, area: rects.length ? { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac: 1, rects } : null, layoutMs, ms: Date.now() - t1 };
     }
     const parts = [];
     let frac = 0;
     areas.forEach((a, i) => {
+      api.SetPageSegMode(psm);
       api.SetRectangle(a.left, a.top, a.right - a.left, a.bottom - a.top); // Koordinaten im Ergebnis bleiben seitenbezogen
       api.Recognize(null);
       // Blocknummern je Ausschnitt versetzen, damit Zeilen verschiedener Ausschnitte getrennt bleiben
-      parts.push(api.GetTSVText(0).split('\n').map((l) => {
+      const tsv = api.GetTSVText(0).split('\n').map((l) => {
         const c = l.split('\t');
         if (c.length >= 12 && i) c[2] = String(+c[2] + 1000 * i);
         return c.join('\t');
-      }).join('\n'));
+      }).join('\n');
+      parts.push(tsv);
+      const extra = sparseExtra(tsv, a, 5000 + 1000 * i); // zweiter Durchgang „verstreuter Text“ im selben Ausschnitt
+      if (extra) parts.push(extra);
       frac += ((a.right - a.left) * (a.bottom - a.top)) / (w * h);
     });
     return { tsv: parts.join('\n'), area: { how: found.foot ? found.foot.how : 'ohne', rand: !!found.margin, frac, rects }, layoutMs, ms: Date.now() - t1 };
