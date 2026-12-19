@@ -291,7 +291,11 @@ try { const p = JSON.parse(localStorage.getItem('rezeptbuch.prefs') || '{}'); if
 const savePrefs = () => { try { localStorage.setItem('rezeptbuch.prefs', JSON.stringify({cat: S.cat, eff: S.eff, sort: S.sort})); } catch (e) {} };
 
 /* ---------- data ---------- */
+const asList = v => Array.isArray(v) ? v.filter(x => x != null && x !== '').map(String) : typeof v === 'string' && v.trim() ? v.split(/\n+/).map(x => x.trim()).filter(Boolean) : [];
 function prep(r) {
+  for (const k of ['ingredients', 'steps', 'notes']) if (r[k] != null) r[k] = asList(r[k]);
+  if (r.source && typeof r.source !== 'object') r.source = {url: String(r.source)};
+  r.title = String(r.title || 'Ohne Titel');
   r._e = effRank(r.effort);
   r._k = norm(r.title);
   const d = r.createdAt ? new Date(r.createdAt) : (r.added ? new Date(r.added + 'T12:00:00') : null);
@@ -456,6 +460,14 @@ function renderIdeas() {
 }
 
 function renderDetail(id, anim) {
+  try { renderDetailInner(id, anim); }
+  catch (e) {
+    console.error(e);
+    $('#v-detail').innerHTML = `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}Rezepte</button><div class="grp"></div></div>`
+      + `<div class="sheet"><h2 class="t1">Rezept lässt sich nicht anzeigen</h2><p>Im Eintrag „${esc(String(id))}“ stimmt etwas mit den Daten nicht. Sag Claude Bescheid, dann wird er repariert.</p><a class="btn pri" href="#rezepte">Zu allen Rezepten</a></div></div>`;
+  }
+}
+function renderDetailInner(id, anim) {
   const el = $('#v-detail');
   const r = S.base ? byId(id) : null;
   const bar = extra => `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}Rezepte</button><div class="grp">${extra || ''}</div></div>`;
