@@ -232,7 +232,7 @@ body.noTabs .toast{bottom:24px}
 </div>
 
 <div id="v-ideas" class="view" hidden>
-  <header class="top"><div class="wrap"><h1>Ideen</h1><p class="lead">Gerichte aus Deinen Favoriten, zu denen das Video kein Rezept nennt. Öffne das Video oder leg das Rezept selbst an.</p></div></header>
+  <header class="top"><div class="wrap"><h1>Ideen</h1><p class="lead">Gerichte ohne vollständiges Rezept. Öffne den Link oder leg das Rezept selbst an.</p></div></header>
   <main class="wrap"><div class="cards" id="idealist"></div></main>
 </div>
 
@@ -256,11 +256,11 @@ const EFF = ['Einfach','Mittel','Aufwendig'];
 const SORTS = [['kat', 'Kategorie'], ['neu', 'Neueste'], ['stern', 'Bewertung']];
 const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const PLURAL = {Portion:'Portionen',Person:'Personen',Glas:'Gläser',Kastenform:'Kastenformen',Bagel:'Bagels',Pizza:'Pizzen',Waffel:'Waffeln',Wrap:'Wraps',Bowl:'Bowls',Aubergine:'Auberginen',Blech:'Bleche',Dose:'Dosen',Toastie:'Toasties',Spirale:'Spiralen','großen Scone':'große Scones','kleine Form':'kleine Formen',Drink:'Drinks',Baguette:'Baguettes',Fladenbrot:'Fladenbrote',Salatportion:'Salatportionen'};
-const SINGULAR = {Portionen:'Portion',Personen:'Person',Bagels:'Bagel',Baguettes:'Baguette',Fladenbrote:'Fladenbrot','kleine Fladenbrote':'kleines Fladenbrot','Portionen Sauce':'Portion Sauce',Wraps:'Wrap',Salatportionen:'Salatportion','kleine Twists':'kleiner Twist','kleine Schnecken':'kleine Schnecke',Stücke:'Stück','große Cookies':'großer Cookie',Gläser:'Glas',Pizzen:'Pizza'};
+const SINGULAR = {Portionen:'Portion',Personen:'Person',Bagels:'Bagel',Baguettes:'Baguette',Fladenbrote:'Fladenbrot','kleine Fladenbrote':'kleines Fladenbrot','Portionen Sauce':'Portion Sauce',Wraps:'Wrap',Salatportionen:'Salatportion','kleine Twists':'kleiner Twist','kleine Schnecken':'kleine Schnecke',Stücke:'Stück','große Cookies':'großer Cookie',Gläser:'Glas','kleine Gläser':'kleines Glas','Gläser à 200 ml':'Glas à 200 ml',Brote:'Brot',Pizzen:'Pizza'};
 const FR = {'½':1/2,'⅓':1/3,'⅔':2/3,'¼':1/4,'¾':3/4,'⅕':1/5,'⅖':2/5,'⅗':3/5,'⅘':4/5,'⅙':1/6,'⅚':5/6,'⅛':1/8,'⅜':3/8,'⅝':5/8,'⅞':7/8};
 const FRS = Object.keys(FR).join('');
 const NUMS = `(?:\\d+\\s\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?(?:\\s?[${FRS}])?|[${FRS}])`;
-const QRE = new RegExp(`(^|:\\s|,\\s|\\splus\\s|\\sund\\s|\\soder\\s|\\()((?:ca\\.\\s|etwa\\s|je\\s|optional:?\\s|insgesamt\\s|zusätzlich\\s|(?:Saft|Schale|Abrieb)\\svon\\s)*)(${NUMS}(?:\\s?[–-]\\s?${NUMS})?)(?![\\d.,\\/–\\-${FRS}])(?!\\s?(?:%|°|Prozent|Min\\b|Minute|Sek\\b|Sekunde|Std\\b|Stunde|kcal|cm\\b|mm\\b|Grad\\b|Uhr\\b))`, 'gi');
+const QRE = new RegExp(`(^|:\\s|,\\s|\\splus\\s|\\sund\\s|\\soder\\s|\\snur\\s|\\smit\\s|\\sbzw\\.\\s|\\()((?:ca\\.\\s|etwa\\s|je\\s|oder\\s|nur\\s|optional:?\\s|insgesamt\\s|zusätzlich\\s|(?:Saft|Schale|Abrieb)\\svon\\s)*)(${NUMS}(?:\\s?[–-]\\s?${NUMS})?)(?![\\d.,\\/–\\-${FRS}])(?!\\s?(?:%|°|Prozent|Min\\b|Minute|Sek\\b|Sekunde|Std\\b|Stunde|Tag|Woche|Monat|Jahr|kcal|cm\\b|mm\\b|Grad\\b|Uhr\\b))`, 'gi');
 const FACTORS = [0.5, 1, 1.5, 2, 2.5, 3, 4];
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -277,7 +277,7 @@ const effRank = e => Math.max(0, EFF.indexOf(e));
 const catRank = c => { const i = CATS.indexOf(c); return i < 0 ? 99 : i; };
 
 const S = { qa: new Map(), base: null, baseIdeas: [], baseErr: false, over: new Map(), marks: new Map(), ideaOver: new Map(), got: new Set(), note: '', ro: false,
-  q: '', cat: 'Alle', eff: 'Alle', sort: 'kat', serv: new Map(), draft: null, view: '', arg: null, listY: 0, formErr: '' };
+  q: '', cat: 'Alle', eff: 'Alle', sort: 'kat', serv: new Map(), draft: null, view: '', arg: null, scroll: {}, origin: 'list', orig: '', formErr: '' };
 let db = null;
 const baseMarks = new Map();
 const LS_KEY = 'rezeptbuch.daten.v1';
@@ -349,6 +349,20 @@ function fmt(x) {
   }
   return String(Math.round(x * 10) / 10).replace('.', ',');
 }
+const NOUN = [['zwiebel','zwiebeln'],['zehe','zehen'],['dose','dosen'],['karotte','karotten'],['möhre','möhren'],['prise','prisen'],['gurke','gurken'],['limette','limetten'],['zitrone','zitronen'],['orange','orangen'],['banane','bananen'],['tomate','tomaten'],['kartoffel','kartoffeln'],['schalotte','schalotten'],['aubergine','auberginen'],['knolle','knollen'],['schote','schoten'],['scheibe','scheiben'],['stange','stangen'],['kugel','kugeln'],['flasche','flaschen'],['tasse','tassen'],['packung','packungen'],['rolle','rollen'],['tortilla','tortillas'],['avocado','avocados'],['chili','chilis'],['cup','cups'],['laib','laibe'],['zweig','zweige'],['glas','gläser'],['apfel','äpfel'],['blatt','blätter'],['kürbis','kürbisse'],['fladenbrot','fladenbrote'],['baguette','baguettes'],['würfel','würfel']];
+function noun(w, many) {
+  if (w === 'Ei' || w === 'Eier') return many ? 'Eier' : 'Ei';
+  const l = w.toLowerCase();
+  for (const [a, b] of NOUN) {
+    const from = many ? a : b, to = many ? b : a;
+    if (!l.endsWith(from)) continue;
+    const at = w.length - from.length;
+    return w.slice(0, at) + (w[at] !== l[at] ? to[0].toUpperCase() + to.slice(1) : to);
+  }
+  return w;
+}
+// numbers that are no amounts: "Hack (80/20)", "Mehl (Type 550, 405 …)"
+const noAmount = (s, at, q) => (/^\d+\/\d+$/.test(q) && val(q) > 1) || (/\bType\s\d+(?:,\s\d+)*,\s$/.test(s.slice(0, at)) && /^(?:,|\)|\soder\s)/.test(s.slice(at + q.length)));
 const scaleQty = (q, f) => q.split(/\s?[–-]\s?/).map(p => { const v = val(p); return isNaN(v) ? p : fmt(v * f); }).join('–');
 function hasQty(s) { QRE.lastIndex = 0; const r = QRE.test(s); QRE.lastIndex = 0; return r; }
 function scaleLine(s, f) {
@@ -356,8 +370,11 @@ function scaleLine(s, f) {
   QRE.lastIndex = 0;
   while ((m = QRE.exec(s))) {
     const at = m.index + m[1].length + m[2].length;
-    out += esc(s.slice(last, at)) + (f === 1 ? esc(m[3]) : `<b class="q">${esc(scaleQty(m[3], f))}</b>`);
+    const plain = f === 1 || noAmount(s, at, m[3]);
+    out += esc(s.slice(last, at)) + (plain ? esc(m[3]) : `<b class="q">${esc(scaleQty(m[3], f))}</b>`);
     last = at + m[3].length;
+    const w = plain ? null : s.slice(last).match(/^(\s(?:[a-zäöüß-]+e\s){0,2})([A-ZÄÖÜ][A-Za-zÄÖÜäöüß-]*)/);
+    if (w) { const n = val(m[3].split(/\s?[–-]\s?/).pop()) * f; out += esc(w[1] + noun(w[2], n > 1.04)); last += w[0].length; QRE.lastIndex = last; }
     if (!m[0].length) QRE.lastIndex++;
   }
   return out + esc(s.slice(last));
@@ -455,22 +472,23 @@ function renderIdeas() {
   const list = ideas();
   el.innerHTML = list.length ? list.map(i => {
     const u = httpsUrl(i.url);
-    return `<div class="idea"><span class="rt">${esc(i.title)}</span>${i.note ? `<p>${esc(i.note)}</p>` : ''}<div class="row">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${icon('play')}Video</a>` : ''}${S.ro ? '' : `<button type="button" class="btn" data-act="idea2r" data-id="${esc(i.id)}">${icon('pen')}Rezept anlegen</button><button type="button" class="btn ghost" data-act="ideadel" data-id="${esc(i.id)}" aria-label="${esc(i.title)} entfernen">${icon('trash')}</button>`}</div></div>`;
+    return `<div class="idea"><span class="rt">${esc(i.title)}</span>${i.note ? `<p>${esc(i.note)}</p>` : ''}<div class="row">${u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${/tiktok\.com/.test(u) ? icon('play') + 'Video' : icon('ext') + 'Webseite'}</a>` : ''}${S.ro ? '' : `<button type="button" class="btn" data-act="idea2r" data-id="${esc(i.id)}">${icon('pen')}Rezept anlegen</button><button type="button" class="btn ghost" data-act="ideadel" data-id="${esc(i.id)}" aria-label="${esc(i.title)} entfernen">${icon('trash')}</button>`}</div></div>`;
   }).join('') : `<div class="empty"><h2>Keine Ideen mehr</h2><p>Alles abgearbeitet.</p></div>`;
 }
 
+const backLabel = () => stack.length > 1 && S.origin === 'fav' ? 'Favoriten' : 'Rezepte';
 function renderDetail(id, anim) {
   try { renderDetailInner(id, anim); }
   catch (e) {
     console.error(e);
-    $('#v-detail').innerHTML = `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}Rezepte</button><div class="grp"></div></div>`
+    $('#v-detail').innerHTML = `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}${backLabel()}</button><div class="grp"></div></div>`
       + `<div class="sheet"><h2 class="t1">Rezept lässt sich nicht anzeigen</h2><p>Im Eintrag „${esc(String(id))}“ stimmt etwas mit den Daten nicht. Sag Claude Bescheid, dann wird er repariert.</p><a class="btn pri" href="#rezepte">Zu allen Rezepten</a></div></div>`;
   }
 }
 function renderDetailInner(id, anim) {
   const el = $('#v-detail');
   const r = S.base ? byId(id) : null;
-  const bar = extra => `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}Rezepte</button><div class="grp">${extra || ''}</div></div>`;
+  const bar = extra => `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}${backLabel()}</button><div class="grp">${extra || ''}</div></div>`;
   if (!r) {
     el.innerHTML = bar() + (S.base ? `<div class="sheet"><h2 class="t1">Rezept nicht gefunden</h2><p>Vielleicht wurde es gelöscht.</p><a class="btn pri" href="#rezepte">Zu allen Rezepten</a></div>` : `<div class="sheet"><div class="spin"></div></div>`) + '</div>';
     return;
@@ -632,12 +650,49 @@ function readForm() {
   return Object.assign({}, S.draft || {}, { title: g('f-title').trim(), category: g('f-cat'), effort: e ? e.dataset.v : 'Mittel', servings: g('f-serv'), unit: g('f-unit').trim(), info: g('f-info').trim(),
     ingredients: g('f-ing'), steps: g('f-steps'), notes: g('f-notes'), srcUrl: g('f-src').trim(), srcLabel: g('f-srcl').trim() });
 }
+const DRAFT_LS = 'rezeptbuch.entwurf';
+const FIELDS = ['title', 'category', 'effort', 'servings', 'unit', 'info', 'ingredients', 'steps', 'notes', 'srcUrl', 'srcLabel'];
+const sig = d => JSON.stringify(FIELDS.map(k => String(d[k] ?? '').trim()));
+const draftKey = d => d.id || (d.fromIdea ? 'neu:' + d.fromIdea : 'neu');
+const drafts = () => { try { return JSON.parse(localStorage.getItem(DRAFT_LS) || '{}') || {}; } catch (e) { return {}; } };
+function storeDraft(key, d) {
+  const all = drafts();
+  if (d) all[key] = d; else if (key in all) delete all[key]; else return;
+  try { localStorage.setItem(DRAFT_LS, JSON.stringify(all)); } catch (e) {}
+}
+function keepDraft() {
+  if (!S.draft || !$('#form')) return false;
+  const d = readForm(), dirty = sig(d) !== S.orig;
+  storeDraft(draftKey(d), dirty ? Object.fromEntries([...FIELDS, 'fromIdea'].filter(k => d[k] != null).map(k => [k, d[k]])) : null);
+  return dirty;
+}
+function useDraft(fresh) {
+  S.orig = sig(fresh);
+  const kept = drafts()[draftKey(fresh)];
+  S.draft = kept ? Object.assign({}, fresh, kept, {kept: true}) : fresh;
+}
+function leaveEditor() {
+  if (!keepDraft()) return;
+  const d = S.draft;
+  toast('Nicht gespeichert, Entwurf behalten', 'Weiter bearbeiten', () => {
+    if (d.id) nav('bearbeiten-' + d.id);
+    else { if (d.fromIdea) startIdea(d.fromIdea); else nav('neu'); }
+  });
+}
+function startIdea(id) {
+  const i = ideas().find(x => x.id === id);
+  if (!i) return;
+  const au = (String(i.url).match(/tiktok\.com\/@([^/]+)/) || [])[1];
+  useDraft(blankDraft({ title: i.title, srcUrl: httpsUrl(i.url), srcLabel: au ? 'TikTok @' + au : host(httpsUrl(i.url)), fromIdea: i.id, info: String(i.note || '').replace(/^\((.*)\)$/, '$1') }));
+  nav('neu');
+}
 function renderEditor() {
   const d = S.draft;
   document.body.classList.add('noTabs');
   $('#tabbar').hidden = true;
   $('#v-edit').innerHTML = `<div class="ebar wrap narrow"><button type="button" class="ib" data-act="ecancel" aria-label="Abbrechen">${icon('x')}</button><h1>${d.isNew ? 'Neues Rezept' : 'Bearbeiten'}</h1><button type="button" class="btn white" data-act="esave">Speichern</button></div>
   <div class="wrap narrow"><form class="sheet form" id="form" novalidate>
+    ${d.kept ? '<p class="ok">Dein nicht gespeicherter Entwurf ist wieder da. <button type="button" class="linkbtn" data-act="edrop">Entwurf verwerfen</button></p>' : ''}
     ${d.aiNote ? `<p class="ok">${esc(d.aiNote)}</p>` : ''}
     <div class="fld"><label for="f-title">Titel</label><input id="f-title" value="${esc(d.title)}" maxlength="140" autocomplete="off" required></div>
     <div class="fld"><label for="f-cat">Kategorie</label><select id="f-cat">${d.category ? '' : '<option value="">Bitte wählen</option>'}${CATS.map(c => `<option ${c === d.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
@@ -685,15 +740,24 @@ async function saveForm() {
     await put('recipes/' + rec.id, rec);
     if (d.fromIdea) { S.ideaOver.set(d.fromIdea, {deleted: true, recipe: rec.id}); mergedIdeas = null; await put('ideas/' + d.fromIdea, {deleted: true, recipe: rec.id}).catch(() => {}); }
   } catch (e) { btns.forEach(b => b.disabled = false); const el = $('#f-err'); if (el) el.textContent = wErr(e); return; }
+  storeDraft(draftKey(d), null);
   S.over.set(rec.id, rec); merged = null;
   S.draft = null; S.formErr = '';
   toast('Gespeichert');
   if (d.isNew) nav('r-' + rec.id, true); else goBackOr('r-' + rec.id);
 }
 
+async function cancelEdit() {
+  const d = S.draft;
+  if (d && keepDraft() && !await ask({title: 'Änderungen verwerfen?', text: 'Was Du eingegeben hast, ist noch nicht gespeichert.', ok: 'Verwerfen', danger: true})) return;
+  if (d) storeDraft(draftKey(d), null);
+  S.draft = null; S.formErr = '';
+  goBackOr(d && d.id ? 'r-' + d.id : 'rezepte');
+}
+
 /* ---------- new ---------- */
 function renderNew() {
-  if (!S.draft) S.draft = blankDraft({ aiNote: 'Foto, Webseiten-Link oder TikTok? Schick es Claude im Chat, dann landet das Rezept hier.' });
+  if (!S.draft) useDraft(blankDraft({ aiNote: 'Foto, Webseiten-Link oder TikTok? Schick es Claude im Chat, dann landet das Rezept hier.' }));
   if (S.ro) { $('#v-edit').innerHTML = `<header class="top"><div class="wrap narrow"><h1>Neues Rezept</h1></div></header><div class="wrap narrow"><div class="sheet"><p>${esc(S.note)}</p></div></div>`; return; }
   renderEditor();
 }
@@ -758,7 +822,7 @@ async function delIdea(id) {
   });
 }
 function backup() {
-  const data = { app: 'Rezeptbuch', exportedAt: new Date().toISOString(), recipes: all().map(clean), marks: Object.fromEntries(all().map(r => [r.id, mark(r.id)]).filter(([, m]) => m.fav || m.rating)), ideas: ideas() };
+  const data = { app: 'Rezeptbuch', exportedAt: new Date().toISOString(), recipes: all().map(clean), marks: Object.fromEntries(all().map(r => [r.id, mark(r.id)]).filter(([, m]) => m.fav || m.rating)), ideas: ideas(), local: db ? db._dump() : undefined };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}));
   const a = document.createElement('a');
   a.href = url; a.download = `rezeptbuch-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
@@ -766,29 +830,33 @@ function backup() {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   toast('Sicherung wird gespeichert');
 }
-const same = (a, b) => { const n = r => JSON.stringify(Object.keys(r).filter(k => k[0] !== '_' && !['updatedAt', 'fav', 'rating'].includes(k)).sort().map(k => [k, r[k]])); return n(a) === n(b); };
+function restoreData(data) {
+  const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (isObj(data.local)) return Object.fromEntries(Object.entries(data.local).filter(([k, v]) => /^(recipes|marks|ideas)\/./.test(k) && isObj(v)));
+  // older backups hold the whole book: take over own edits only, and never touch recipes that joined the book later
+  const next = {}, ids = new Set(), base = new Map((S.base || []).map(b => [b.id, b]));
+  const day = String(data.exportedAt || '').slice(0, 10), newer = b => !day || String(b.added || '') >= day;
+  for (const r of data.recipes) {
+    if (!r || typeof r.id !== 'string' || !r.title) continue;
+    ids.add(r.id);
+    if (!base.has(r.id) || r.updatedAt) next['recipes/' + r.id] = clean(r);
+  }
+  for (const [id, b] of base) if (!ids.has(id) && !newer(b)) next['recipes/' + id] = {deleted: true};
+  for (const [id, m] of Object.entries(data.marks || {})) next['marks/' + id] = {fav: !!(m && m.fav), rating: Math.max(0, Math.min(5, Number(m && m.rating) || 0))};
+  for (const [id] of baseMarks) if (!next['marks/' + id] && ids.has(id)) next['marks/' + id] = {fav: false, rating: 0};
+  for (const i of data.ideas || []) if (i && typeof i.id === 'string' && !S.baseIdeas.some(b => b.id === i.id)) next['ideas/' + i.id] = i;
+  return next;
+}
 async function restore(file) {
   let data = null;
   try { data = JSON.parse(await file.text()); } catch (e) {}
   if (!data || data.app !== 'Rezeptbuch' || !Array.isArray(data.recipes)) { toast('Das ist keine Sicherung des Rezeptbuchs.'); return; }
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString('de-DE') : 'unbekannt';
-  const ok = await ask({title: 'Sicherung einspielen?', text: `Die Sicherung vom ${when} ersetzt alle Sterne, Favoriten und Änderungen auf diesem Gerät.`, ok: 'Einspielen'});
+  const ok = await ask({title: 'Sicherung einspielen?', text: `Die Sicherung vom ${when} ersetzt Sterne, Favoriten, eigene Rezepte und Änderungen auf diesem Gerät. Rezepte, die seitdem neu ins Buch kamen, bleiben.`, ok: 'Einspielen'});
   if (!ok) return;
-  const next = {}, ids = new Set(), base = new Map((S.base || []).map(b => [b.id, b]));
-  for (const r of data.recipes) {
-    if (!r || typeof r.id !== 'string' || !r.title) continue;
-    ids.add(r.id);
-    if (!base.has(r.id) || !same(r, base.get(r.id))) next['recipes/' + r.id] = clean(r);
-  }
-  for (const id of base.keys()) if (!ids.has(id)) next['recipes/' + id] = {deleted: true};
-  for (const [id, m] of Object.entries(data.marks || {})) next['marks/' + id] = {fav: !!(m && m.fav), rating: Math.max(0, Math.min(5, Number(m && m.rating) || 0))};
-  for (const [id] of baseMarks) if (!next['marks/' + id]) next['marks/' + id] = {fav: false, rating: 0};
-  const iids = new Set();
-  for (const i of data.ideas || []) { if (!i || typeof i.id !== 'string') continue; iids.add(i.id); if (!S.baseIdeas.some(b => b.id === i.id)) next['ideas/' + i.id] = i; }
-  for (const b of S.baseIdeas) if (!iids.has(b.id)) next['ideas/' + b.id] = {deleted: true};
-  try { db._replace(next); } catch (e) { toast(wErr(e)); return; }
-  merged = null; mergedIdeas = null; rerender();
-  toast('Sicherung eingespielt');
+  const before = db._dump(), put = d => { db._replace(d); merged = null; mergedIdeas = null; rerender(); };
+  try { put(restoreData(data)); } catch (e) { toast(wErr(e)); return; }
+  toast('Sicherung eingespielt', 'Rückgängig', () => { try { put(before); } catch (e) { toast(wErr(e)); } });
 }
 
 /* ---------- ui helpers ---------- */
@@ -840,25 +908,28 @@ function route() {
   else if (h.startsWith('r-')) { v = 'detail'; arg = h.slice(2); }
   else if (h.startsWith('bearbeiten-')) { v = 'edit'; arg = h.slice(11); }
   const prev = S.view;
-  if (prev === 'list' && v !== 'list') S.listY = window.scrollY;
-  if ((prev === 'edit' || prev === 'new') && v !== prev) { S.draft = null; S.formErr = ''; }
+  const isTab = x => x === 'list' || x === 'fav' || x === 'ideas';
+  if (isTab(prev) && v !== prev) { S.scroll[prev] = window.scrollY; S.origin = prev; }
+  if ((prev === 'edit' || prev === 'new') && v !== prev) { leaveEditor(); S.draft = null; S.formErr = ''; }
+  const y = !isTab(prev) && S.origin === v ? S.scroll[v] || 0 : 0;
   S.view = v; S.arg = arg;
   for (const id of ['list', 'fav', 'ideas', 'detail', 'edit']) $('#v-' + id).hidden = !(id === v || (id === 'edit' && v === 'new'));
-  document.querySelectorAll('#tabbar a').forEach(a => { if (a.dataset.tab === v || (v === 'detail' && a.dataset.tab === 'list')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('#tabbar a').forEach(a => { if (a.dataset.tab === v || (v === 'detail' && a.dataset.tab === (S.origin === 'fav' ? 'fav' : 'list'))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (v !== 'edit' && v !== 'new') { document.body.classList.remove('noTabs'); $('#tabbar').hidden = false; }
-  if (v === 'list') { renderList(); window.scrollTo(0, prev === 'detail' ? S.listY : 0); }
-  else if (v === 'fav') { renderFav(); window.scrollTo(0, 0); }
-  else if (v === 'ideas') { renderIdeas(); window.scrollTo(0, 0); }
+  if (v === 'list') { renderList(); window.scrollTo(0, y); }
+  else if (v === 'fav') { renderFav(); window.scrollTo(0, y); }
+  else if (v === 'ideas') { renderIdeas(); window.scrollTo(0, y); }
   else if (v === 'detail') { renderDetail(arg, true); window.scrollTo(0, 0); }
   else if (v === 'new') { renderNew(); window.scrollTo(0, 0); }
   else if (v === 'edit') { openEdit(arg); window.scrollTo(0, 0); }
+  touched = Date.now(); screenOn();
 }
 function openEdit(id) {
   if (S.ro) { nav('r-' + id, true); return; }
   if (!S.draft || S.draft.id !== id) {
     const r = S.base ? byId(id) : null;
     if (!r) { $('#v-edit').innerHTML = `<div class="wrap narrow"><div class="bar"><button type="button" class="ib" data-act="back">${icon('back')}Zurück</button></div><div class="sheet">${S.base ? 'Rezept nicht gefunden.' : '<div class="spin"></div>'}</div></div>`; return; }
-    S.draft = draftFrom(r);
+    useDraft(draftFrom(r));
   }
   renderEditor();
 }
@@ -907,15 +978,12 @@ document.addEventListener('click', e => {
   else if (a === 'del' && r) delRecipe(r.id);
   else if (a === 'keydlg') keyDialog();
   else if (a === 'askclear' && r) { S.qa.delete(r.id); renderDetail(r.id, false); }
-  else if (a === 'feff') { document.querySelectorAll('#f-eff button').forEach(b => b.setAttribute('aria-pressed', b === t)); }
+  else if (a === 'feff') { document.querySelectorAll('#f-eff button').forEach(b => b.setAttribute('aria-pressed', b === t)); keepDraft(); }
   else if (a === 'esave') saveForm();
-  else if (a === 'ecancel') { const d = S.draft; S.draft = null; S.formErr = ''; goBackOr(d && d.id ? 'r-' + d.id : 'rezepte'); }
+  else if (a === 'ecancel') cancelEdit();
+  else if (a === 'edrop') { storeDraft(draftKey(S.draft), null); const d = S.draft; S.draft = null; if (d.fromIdea) startIdea(d.fromIdea); else rerender(); }
   else if (a === 'idea2r') {
-    const i = ideas().find(x => x.id === t.dataset.id);
-    if (!i) return;
-    const au = (String(i.url).match(/tiktok\.com\/@([^/]+)/) || [])[1];
-    S.draft = blankDraft({ title: i.title, srcUrl: httpsUrl(i.url), srcLabel: au ? 'TikTok @' + au : '', fromIdea: i.id, info: String(i.note || '').replace(/^\((.*)\)$/, '$1') });
-    nav('neu');
+    startIdea(t.dataset.id);
   }
   else if (a === 'ideadel') delIdea(t.dataset.id);
 });
@@ -928,6 +996,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { S.q = t.value; $('#qx').hidden = !t.value; renderList(); }
   else if (t.id === 'ask-in' && S.arg) qaState(S.arg).draft = t.value;
+  else if (t.closest('#form')) keepDraft();
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -936,15 +1005,19 @@ document.addEventListener('change', e => {
 $('#qx').addEventListener('click', () => { S.q = ''; $('#q').value = ''; $('#qx').hidden = true; renderList(); $('#q').focus(); });
 
 /* ---------- boot ---------- */
-async function loadBase() {
-  S.baseErr = false; rerender();
+let loadedAt = 0, rawBase = null, rawIdeas = null;
+async function loadBase(quiet) {
+  if (!quiet) { S.baseErr = false; rerender(); }
   try {
     const get = p => fetch(p, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(p); return r.json(); });
     const [rs, is] = await Promise.all([get('rezepte.json'), get('ideen.json').catch(() => [])]);
+    loadedAt = Date.now();
+    if (quiet && JSON.stringify([rs, is]) === JSON.stringify([rawBase, rawIdeas])) return;
+    rawBase = JSON.parse(JSON.stringify(rs)); rawIdeas = JSON.parse(JSON.stringify(is));
     S.base = Array.isArray(rs) ? rs : []; S.baseIdeas = Array.isArray(is) ? is : [];
     baseMarks.clear();
     for (const b of S.base) if (b.fav || b.rating) baseMarks.set(b.id, {fav: !!b.fav, rating: Math.max(0, Math.min(5, Number(b.rating) || 0))});
-  } catch (e) { S.baseErr = true; }
+  } catch (e) { if (quiet) return; S.baseErr = true; }
   merged = null; mergedIdeas = null;
   if (S.view === 'edit' && !S.draft) openEdit(S.arg); else rerender();
 }
@@ -979,6 +1052,7 @@ function localDb() {
       delete: async () => { const old = data[path]; delete data[path]; try { save(); } catch (e) { if (old !== undefined) data[path] = old; throw e; } emit(colOf(path)); },
     }),
     collection: col => ({ onSnapshot: next => { if (!subs.has(col)) subs.set(col, []); subs.get(col).push(next); next(snap(col)); return () => {}; } }),
+    _dump: () => JSON.parse(JSON.stringify(data)),
     _replace: next => { const old = data; data = JSON.parse(JSON.stringify(next)); try { save(); } catch (e) { data = old; throw e; } ['recipes', 'marks', 'ideas'].forEach(emit); },
   };
 }
@@ -989,6 +1063,24 @@ function connect() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   rerender();
 }
+/* the screen stays on while a recipe is open, for up to an hour without a touch */
+let lock = null, lockWait = false, touched = Date.now();
+async function screenOn() {
+  const want = S.view === 'detail' && document.visibilityState === 'visible' && Date.now() - touched < 36e5;
+  if (!want) { if (lock) { const l = lock; lock = null; l.release().catch(() => {}); } return; }
+  if (lock || lockWait || !navigator.wakeLock) return;
+  lockWait = true;
+  try { const l = await navigator.wakeLock.request('screen'); lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); } catch (e) {}
+  lockWait = false;
+  if (lock && S.view !== 'detail') screenOn();
+}
+document.addEventListener('pointerdown', () => { touched = Date.now(); if (S.view === 'detail' && !lock) screenOn(); }, {passive: true});
+setInterval(screenOn, 6e4);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  touched = Date.now(); screenOn();
+  if (S.base && navigator.onLine && Date.now() - loadedAt > 3e5) loadBase(true);
+});
 try { history.scrollRestoration = 'manual'; } catch (e) {}
 renderFilters();
 connect();
