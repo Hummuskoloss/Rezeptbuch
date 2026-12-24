@@ -68,15 +68,22 @@ export class Raum {
     this.pult = [w / 2, h * (hoch ? .868 : .905), this.P(0, 0, -.6)[2] * this.fig * (hoch ? 1.02 : .95)]; this.fw = { x: .5 * w, y: h * (hoch ? .355 : .40) }; // Fluchtpunkt des Saals
     this.wand = hoch ? { b: mix(.33, .40, k) * w, o: mix(.12, .135, k) * h, u: .43 * h } : { b: clamp(.44 * h, .2 * w, .30 * w), o: .125 * h, u: .47 * h };
     const b = this.wand; this.bogen = { x: this.fw.x, b: b.b * (hoch ? .70 : .60), o: mix(b.o, b.u, .07), u: b.u }; this.horizont = mix(b.o, b.u, hoch ? .60 : .56); this.sonne = { x: this.fw.x + b.b * .2, y: this.horizont - (b.u - b.o) * .2 };
+    for (const id in this.gruppen) this._lichtplatz(id);
   }
   P(x, y, z) { const Y = y - this.cam.y, Z = z - this.cam.z, d = Z * this.cp - Y * this.sp, u = Y * this.cp + Z * this.sp, s = this.F / d; return [x * s + this.ox, -u * s * (this.sy || 1) + this.oy, s]; }
+  // Wo sitzen goldenes und silbernes Licht auf dem Kranz einer Gruppe? Dort, wo sie niemand anderen verdecken.
+  _lichtplatz(id) {
+    const g = this.gruppen[id], rand = 34, weit = (x, y, eigene) => { let m = 1e9; for (const t of this.sitze) if ((t.id === id) === eigene) m = Math.min(m, Math.hypot(x - t.sx, y - (t.sy - t.s * .7))); return m; }, orte = [];
+    for (let a = 0; a < 360; a += 10) for (const f of [1.02, 1.12]) { const x = g.x + Math.cos(a * Math.PI / 180) * g.rx * f, y = g.y + Math.sin(a * Math.PI / 180) * g.ry * f; if (x < rand || x > this.w - rand || y < rand) continue; const fremd = Math.min(weit(x, y, false), Math.hypot(x - this.pult[0], y - this.pult[1] + this.pult[2] * .9) * .8), eigen = weit(x, y, true); orte.push([x, y, Math.min(fremd, g.s) + Math.min(eigen, g.s * .5) * .8 - Math.max(0, eigen - g.s * .9) * 1.5 + (g.y - y) / g.s * 11]); }
+    const bester = wert => orte.reduce((b, o) => (wert(o) > wert(b) ? o : b)); const L = g.licht = bester(o => o[2]); g.licht2 = bester(o => o[2] + Math.min(Math.hypot(o[0] - L[0], o[1] - L[1]), g.s * 1.1) * 1.2);
+  }
   // Seitenwand: seite ±1, q Höhe 0..1, k Tiefe (1 = Rückwand, größer = näher)
   W(seite, q, k) { const w = this.wand; return [this.fw.x + seite * w.b * k, this.fw.y + (mix(w.u, w.o, q) - this.fw.y) * k]; }
   D(u, k) { const w = this.wand; return [this.fw.x + u * w.b * k, this.fw.y + (w.o - this.fw.y) * k]; }
   // Welche Gruppe liegt unter dem Zeiger?
-  treffer(x, y, grob = 0) {
+  treffer(x, y, grob = 0, nah = 1.05) {
     let best = null, d0 = 1e9; for (const s of this.sitze) { const br = s.id === 'pauken' ? .5 : s.id === 'harfe' ? .75 : 1, dx = (x - s.sx) * br, dy = (y - (s.sy - s.s * .7)) * .82, d = Math.hypot(dx, dy) / s.s; if (d < d0) { d0 = d; best = s; } }
-    const grenze = 1.05 + grob / best.s; return d0 < grenze ? best.id : null;
+    const grenze = nah + grob / best.s; return d0 < grenze ? best.id : null;
   }
 }
 

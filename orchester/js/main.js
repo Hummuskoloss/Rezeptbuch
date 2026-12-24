@@ -71,7 +71,7 @@ function zeigeEnde() {
 }
 $('nochmal').onclick = () => { blatt?.frei(); blatt = null; $('ende').hidden = true; jubelSoll = jubel = 0; dirigat = null; bild.a = bild.b = STIMMUNG.nebel; bild.wechsel = 0; soll.offen = 0; spuren.p = []; spuren.klang = []; licht.mel.an = licht.geg.an = 0; klang.stille(ctx.currentTime, .3); bereit(); };
 let downloads = null; (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch {} $('speichern').hidden = !downloads; })();
-$('speichern').onclick = async () => { const m = $('meldung'); try { m.textContent = 'Einen Moment …'; const b = await blatt.datei(); await downloads.save({ filename: blatt.name.replace(/\s+/g, '-') + '.png', data: b }); m.textContent = 'Gespeichert.'; } catch { m.textContent = 'Das Speichern hat nicht geklappt.'; } };
+$('speichern').onclick = async () => { const m = $('meldung'); try { m.textContent = 'Einen Moment …'; const b = await blatt.datei(); await downloads.save({ filename: blatt.name.replace(/\s+/g, '-') + '.jpg', data: b }); m.textContent = 'Gespeichert.'; } catch { m.textContent = 'Das Speichern hat nicht geklappt.'; } };
 const spick = auf => { $('spickzettel').hidden = !auf; $('hilfe').setAttribute('aria-expanded', auf); if (auf) $('hilfezu').focus(); }; $('hilfe').onclick = () => spick($('spickzettel').hidden); $('hilfezu').onclick = () => spick(false);
 
 // ---------------------------------------------------------------- Hinweise beim ersten Dirigat
@@ -88,27 +88,30 @@ function lehre() {
 
 // ---------------------------------------------------------------- Zeiger
 const cv = $('bild'); const nahe = (q, x, y, r) => q.an > .3 && Math.hypot(q.x - x, q.y - y) < r;
-function unterZeiger(x, y, grob) { if (phase !== 'spiel') return { art: null }; const r = grob ? 40 : 30; if (nahe(licht.mel, x, y, r)) return { art: 'mel' }; if (licht.geg.da && nahe(licht.geg, x, y, r)) return { art: 'geg' }; const id = raum.treffer(x, y, grob ? 14 : 4); return id ? { art: 'gruppe', id } : { art: 'alle' }; }
+function unterZeiger(x, y, grob) { // im Strahlenkranz eines Lichts hat eine Figur Vorrang, in seiner Mitte das Licht
+  if (phase !== 'spiel') return { art: null }; const id = raum.treffer(x, y, grob ? 14 : 4), figur = raum.treffer(x, y, 0, .5); for (const art of ['mel', 'geg']) if ((art === 'mel' || licht.geg.da) && nahe(licht[art], x, y, figur ? (grob ? 24 : 17) : (grob ? 40 : 30))) return { art, id: figur || dirigat.lichter[art].soll || id }; return id ? { art: 'gruppe', id } : { art: 'alle' };
+}
 cv.addEventListener('pointerdown', e => {
-  if (zeiger.unten) return; const x = e.clientX, y = e.clientY, grob = e.pointerType !== 'mouse'; Object.assign(zeiger, { x, y, unten: true, id: e.pointerId, x0: x, y0: y, lx: x, ly: y, t0: performance.now(), weit: 0, grob, zuletzt: uhr }); try { cv.setPointerCapture(e.pointerId); } catch {} arm.druck = true; if (ctx?.state === 'suspended' && phase !== 'laden' && phase !== 'titel') ctx.resume();
+  if (zeiger.unten) return; const x = e.clientX, y = e.clientY, grob = e.pointerType !== 'mouse'; Object.assign(zeiger, { x, y, unten: true, id: e.pointerId, x0: x, y0: y, lx: x, ly: y, t0: performance.now(), weit: 0, grob, zuletzt: uhr }); try { cv.setPointerCapture(e.pointerId); } catch {} arm.druck = true; if (ctx && ctx.state !== 'running' && phase !== 'laden' && phase !== 'titel') ctx.resume();
   if (phase === 'gewusel') { if (uhr - seit > 1.2) klopfe(); return; } if (phase === 'bereit') { for (const id in buehne.v) buehne.v[id].soll = 1; hinweis('Loslassen, dann beginnt die Musik.'); return; } if (phase === 'fermate') { winkAb(); return; } if (phase === 'stimmen') { zeiger.art = 'stimmen'; return; }
   const u = unterZeiger(x, y, grob); zeiger.art = u.art; zeiger.ziel = u.id; if (u.art === 'mel' || u.art === 'geg') { licht[u.art].hand = true; cv.classList.add('zieht'); } else if (u.id) { const g = dirigat.g[u.id]; zeiger.war = g.on; zeiger.l = g.on ? g.level : 0; zeiger.m = g.motion; }
 });
 cv.addEventListener('pointermove', e => {
   if (zeiger.unten && e.pointerId !== zeiger.id) return; const x = e.clientX, y = e.clientY, dx = x - (zeiger.lx ?? x), dy = y - (zeiger.ly ?? y); Object.assign(zeiger, { x, y, lx: x, ly: y, zuletzt: uhr, grob: e.pointerType !== 'mouse' }); arm.wiege = clamp(arm.wiege + dx * .01, -1, 1);
-  if (!zeiger.unten) { if (e.pointerType === 'mouse') { const u = unterZeiger(x, y, false); zeiger.gruppe = u.id || null; cv.classList.toggle('greif', !!u.art && u.art !== 'alle'); } return; }
+  if (!zeiger.unten) { if (e.pointerType === 'mouse') { const u = unterZeiger(x, y, false); zeiger.gruppe = u.art === 'gruppe' ? u.id : null; cv.classList.toggle('greif', !!u.art && u.art !== 'alle'); } return; }
   zeiger.weit = Math.max(zeiger.weit, Math.hypot(x - zeiger.x0, y - zeiger.y0)); if (phase === 'stimmen' && zeiger.art === 'stimmen') { stimmung.zieh(-dy / stimmung.jeCent()); return; } if (phase !== 'spiel') return;
   const hh = Math.min(300, raum.h * .34), ww = Math.min(300, raum.w * .42);
-  if (zeiger.art === 'mel' || zeiger.art === 'geg') { const id = raum.treffer(x, y - (zeiger.grob ? 26 : 0), 6), alt = dirigat.lichter[zeiger.art].soll; if (id !== alt) { dirigat.leuchte(id, zeiger.art); if (id && alt !== id) { zeiger.art === 'mel' ? stat.uebergaben++ : stat.silber++; } if (alt) beschrifte(alt); if (id) beschrifte(id); } }
+  if (zeiger.art === 'mel' || zeiger.art === 'geg') { if (zeiger.weit <= 9) return; const id = raum.treffer(x, y - (zeiger.grob ? 26 : 0), 6), alt = dirigat.lichter[zeiger.art].soll; if (id !== alt) { dirigat.leuchte(id, zeiger.art); if (id && alt !== id) { zeiger.art === 'mel' ? stat.uebergaben++ : stat.silber++; } if (alt) beschrifte(alt); if (id) beschrifte(id); } }
   else if (zeiger.art === 'gruppe' && zeiger.weit > 9) { if (!zeiger.gezogen) { zeiger.gezogen = true; zeiger.y0 = y; zeiger.x0 = x; if (!zeiger.war) { zeiger.l = .3; stat.einsaetze++; } } const l = clamp(zeiger.l + (zeiger.y0 - y) / hh), m = clamp(zeiger.m + (x - zeiger.x0) / ww); dirigat.setze(zeiger.ziel, { level: l, motion: m, on: l > .025 }); stat.gezogen += (Math.abs(dx) + Math.abs(dy)) / 260; if (wunsch?.id === zeiger.ziel) wunsch = null; }
   else if (zeiger.art === 'alle' && zeiger.weit > 9) { for (const g of dirigat.gruppen) if (g.on) dirigat.setze(g.id, { level: Math.max(.05, g.level - dy / hh), motion: g.motion + dx / ww, on: true }); }
 });
 function los(e) {
   if (!zeiger.unten || (e && e.pointerId !== zeiger.id)) return; const kurz = zeiger.weit <= 9, art = zeiger.art; Object.assign(zeiger, { unten: false, art: null, gezogen: false, zuletzt: uhr }); arm.druck = false; cv.classList.remove('zieht'); if (phase === 'bereit') { if (e?.type === 'pointerup') beginne(); return; } if (phase !== 'spiel') return;
-  if (art === 'mel' || art === 'geg') { const q = licht[art]; q.hand = false; q.frei = dirigat.lichter[art].soll ? null : [clamp(zeiger.x, 24, raum.w - 24), clamp(zeiger.y - (zeiger.grob ? 26 : 0), 30, raum.h - 60)]; if (art === 'mel' && !dirigat.lichter.mel.soll) hinweis('Ohne Gruppe unter dem Licht schweigt die Melodie.', 4); }
-  else if (art === 'gruppe') { const id = zeiger.ziel; if (kurz) schalte(id); beschrifte(id); zeiger.nach = { id, bis: uhr + 1.3 }; } if (zeiger.grob) zeiger.gruppe = null;
+  if (art === 'mel' || art === 'geg') { const q = licht[art]; q.hand = false; if (kurz) { if (zeiger.ziel) tippe(zeiger.ziel); if (zeiger.grob) zeiger.gruppe = null; return; } q.frei = dirigat.lichter[art].soll ? null : [clamp(zeiger.x, 24, raum.w - 24), clamp(zeiger.y - (zeiger.grob ? 26 : 0), 30, raum.h - 60)]; if (art === 'mel' && !dirigat.lichter.mel.soll) hinweis('Ohne Gruppe unter dem Licht schweigt die Melodie.', 4); }
+  else if (art === 'gruppe') { if (kurz) tippe(zeiger.ziel); else { beschrifte(zeiger.ziel); zeiger.nach = { id: zeiger.ziel, bis: uhr + 1.3 }; } } if (zeiger.grob) zeiger.gruppe = null;
 }
 cv.addEventListener('pointerup', los); cv.addEventListener('pointercancel', los); cv.addEventListener('lostpointercapture', los); cv.addEventListener('pointerleave', () => { if (!zeiger.unten) zeiger.gruppe = null; }); cv.addEventListener('contextmenu', e => e.preventDefault());
+const tippe = id => { schalte(id); beschrifte(id); zeiger.nach = { id, bis: uhr + 1.3 }; }; // ein kurzer Tipp gilt immer der Gruppe, auch wenn gerade ein Licht davor schwebt
 function schalte(id) { const g = dirigat.g[id], an = !g.on; dirigat.setze(id, { on: an }); if (an) { stat.einsaetze++; const q = raum.gruppen[id]; for (let i = 0; i < 16; i++) spuren.funke(q.x + (Math.random() - .5) * q.r, q.y, misch(buehne.v[id].farbe, WEISS, Math.random() * .5), 1.1, 1.1, 90); if (wunsch?.id === id) wunsch = null; } }
 
 // Tastatur: Gruppen sind Knöpfe an ihren Plätzen
@@ -123,7 +126,7 @@ addEventListener('keydown', e => {
   if (phase === 'gewusel' && leer) klopfe(); else if (phase === 'stimmen' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) stimmung.zieh(e.key === 'ArrowUp' ? 2 : -2); else if (phase === 'bereit' && leer) { for (const id in buehne.v) buehne.v[id].soll = 1; taste = true; arm.druck = true; hinweis('Loslassen, dann beginnt die Musik.'); } else if (phase === 'fermate' && leer) winkAb(); else return; e.preventDefault();
 }); let taste = false; addEventListener('keyup', () => { if (taste) { taste = false; arm.druck = false; if (phase === 'bereit') beginne(); } });
 document.addEventListener('visibilitychange', () => { if (!ctx || phase === 'laden' || phase === 'titel') return; if (document.hidden) ctx.suspend(); else { ctx.resume(); letzte = performance.now(); } });
-setInterval(() => { if (dirigat && ctx.state === 'running') dirigat.advance(ctx.currentTime + .24); }, 45);
+let bremse = 0; setInterval(() => { if (dirigat && ctx.state === 'running') dirigat.advance(ctx.currentTime + clamp(bremse * 1.9, .24, .9)); }, 45); // stockt das Bild, plant die Musik weiter voraus
 
 // ---------------------------------------------------------------- Einstimmen, Schritt für Schritt
 function stimme(dt) {
@@ -141,11 +144,11 @@ function klinge(e, t) { buehne.ereignis(e, t); if (e.id === 'orgel') return; con
 
 // ---------------------------------------------------------------- Jedes Bild
 function lichter(dt) {
-  for (const k of ['mel', 'geg']) { const q = licht[k], id = dirigat?.lichter[k].soll, da = dirigat && (phase === 'spiel') && (k === 'mel' || q.da); q.an += ((da ? 1 : 0) - q.an) * Math.min(1, dt * 2.2); q.schlag = (q.schlag || 0) * Math.exp(-dt * 3.2); let x = q.x, y = q.y; if (q.hand) { x = zeiger.x; y = zeiger.y - (zeiger.grob ? 26 : 0); } else if (id) { const g = raum.gruppen[id]; x = g.x + (k === 'geg' ? g.r * .5 : 0) + Math.sin(uhr * .7) * 4; y = g.y - g.s * .95 + Math.cos(uhr * .9) * 3; } else if (q.frei) { [x, y] = q.frei; y += Math.sin(uhr) * 5; }
+  for (const k of ['mel', 'geg']) { const q = licht[k], id = dirigat?.lichter[k].soll, da = dirigat && (phase === 'spiel') && (k === 'mel' || q.da); q.an += ((da ? 1 : 0) - q.an) * Math.min(1, dt * 2.2); q.schlag = (q.schlag || 0) * Math.exp(-dt * 3.2); let x = q.x, y = q.y; if (q.hand) { x = zeiger.x; y = zeiger.y - (zeiger.grob ? 26 : 0); } else if (id) { const p = raum.gruppen[id][k === 'mel' ? 'licht' : 'licht2']; x = p[0] + Math.sin(uhr * .7) * 4; y = p[1] + Math.cos(uhr * .9) * 3; } else if (q.frei) { [x, y] = q.frei; y += Math.sin(uhr) * 5; }
     const f = 1 - Math.exp(-dt * (q.hand ? 22 : 5)), ox = q.x, oy = q.y; q.x += (x - q.x) * f; q.y += (y - q.y) * f; const weg = Math.hypot(q.x - ox, q.y - oy); if (weg > 3 && q.an > .4) for (let i = 0; i < Math.min(4, weg / 5); i++) spuren.funke(mix(ox, q.x, Math.random()), mix(oy, q.y, Math.random()), misch(k === 'mel' ? GOLD : SILBER, WEISS, Math.random() * .5), .9, .9, 18); }
 }
 function bildAuf(now) {
-  requestAnimationFrame(bildAuf); if (document.hidden || now - letzte < 12) return; const dt = probe.dt || Math.min(.07, (now - letzte) / 1000); letzte = now; uhr += dt; guete(dt); if (phase === 'ende') { if (blatt && !blatt.voll) blatt.voll = blatt.weiter(clamp((now - blatt.start) / (ruhig ? 1200 : 9000)) ** 1.3); if (blatt?.voll || uhr - seit > 2.5) return; }
+  requestAnimationFrame(bildAuf); if (document.hidden || now - letzte < 12) return; const echt = (now - letzte) / 1000, dt = probe.dt || Math.min(.4, echt); letzte = now; uhr += dt; bremse = Math.max(Math.min(echt, .5), bremse * .96); guete(echt); if (phase === 'ende') { if (blatt && !blatt.voll) blatt.voll = blatt.weiter(clamp((now - blatt.start) / (ruhig ? 1200 : 9000)) ** 1.3); if (blatt?.voll || uhr - seit > 2.5) return; }
   const t = ctx ? ctx.currentTime : 0, tv = t - (ctx?.outputLatency || 0) * .8; laut += (clamp(klang?.laut() * 4.5 || 0) - laut) * Math.min(1, dt * 8);
   if (dirigat) { const E = dirigat.ereignisse; for (let i = E.length - 1; i >= 0; i--) if (E[i].t <= tv + .015) { const e = E[i]; E[i] = E[E.length - 1]; E.pop(); klinge(e, tv); } if (phase === 'spiel' && dirigat.phase === 'fermate' && tv > dirigat.schlussZeit) { wechsle('fermate'); hinweis('Halt den Klang, so lange du willst. Tippen zum Abwinken.'); for (let i = 0; i < 90; i++) { const g = raum.gruppen[SECTIONS[i % 14].id]; if (dirigat.g[SECTIONS[i % 14].id].on) spuren.funke(g.x, g.y, misch(buehne.v[SECTIONS[i % 14].id].farbe, WEISS, Math.random() * .5), 1.6, 2.4, 200); } } if (phase === 'fermate' && uhr - seit > 14) winkAb(); }
   if (phase !== 'laden' && phase !== 'titel') stimme(dt); lehre(); lichter(dt);
@@ -165,6 +168,7 @@ function bildAuf(now) {
   bild.mitte = () => spuren.male(tv, dt, laut);
   bild.oben = () => {
     if (wer && phase === 'spiel') spuren.kranz(raum.gruppen[wer], buehne.v[wer].farbe, uhr, .9); if (wunsch && phase === 'spiel') spuren.kranz(raum.gruppen[wunsch.id], misch(buehne.v[wunsch.id].farbe, GOLD, .4), uhr * 1.6, .55 + .4 * Math.sin(uhr * 3.2)); if (stimmung) stimmung.male(L, farben);
+    for (const k of ['geg', 'mel']) { const q = licht[k], id = phase === 'spiel' && dirigat.lichter[k].soll; q.kranz = id && q.kranzId === id ? Math.min(1, (q.kranz || 0) + dt * 2.5) : 0; q.kranzId = id; if (id && q.an > .05) spuren.saum(raum.gruppen[id], [q.x, q.y], k === 'geg', uhr, q.an * q.kranz * (.75 + .25 * (q.schlag || 0)), k === 'geg' ? 1.2 : 1.1); }
     if (licht.geg.an > .05) spuren.licht(licht.geg.x, licht.geg.y, uhr, licht.geg.schlag || 0, true, licht.geg.an * .8); if (licht.mel.an > .05) spuren.licht(licht.mel.x, licht.mel.y, uhr, licht.mel.schlag || 0, false, licht.mel.an);
     const raus = phase !== 'laden' && phase !== 'titel'; schriftAn = clamp(schriftAn + (raus ? -dt * 1.5 : bild.werden > .35 ? dt * .5 : 0)); if (schriftAn > .01) schrift.male(L, (raum.w - schrift.w) / 2, raum.h * (raum.hoch ? .25 : .30) - schrift.h * .5, raus ? schriftAn * .75 : schriftAn, uhr, ruhig);
   };
@@ -177,11 +181,14 @@ function beschildere(wer) { // Namensschild an der Gruppe, auf die man zeigt
 }
 
 // Bildgüte an das Gerät anpassen. Bringt weniger Auflösung nichts, bremst nicht die Grafik, sondern z. B. der Stromsparmodus.
-const G = { n: 0, t: 0, vor: 0, umsonst: 0, start: 1, ruhig: 0, fertig: false };
+// Ohne Grafikkarte wird mager gemalt: gröber und ohne den letzten Wisch, dafür noch flüssig genug zum Dirigieren.
+const G = { z: [], t: 0, vor: 0, umsonst: 0, start: 1, ruhig: 0, fertig: false };
 function guete(dt) {
-  if (probe.fest || G.fertig || dt > .25 || phase === 'ende') return; G.n++; G.t += dt; if (G.n < 45) return; const m = G.t / G.n; G.n = G.t = 0; const setze = (g, d) => { L.guete = g; L.dichte = d; L.groesse(raum.w, raum.h, Math.min(devicePixelRatio || 1, 2)); };
-  if (G.vor) { if (m > G.vor * .86) G.umsonst++; else { G.umsonst = 0; G.start = L.guete; } } if (m > .0245 && L.guete > .3 && G.umsonst < 4) { G.vor = m; setze(L.guete * .78, Math.max(.55, L.dichte * .92)); return; }
-  if (G.umsonst >= 3) { setze(Math.min(1, G.start * .9), 1); G.fertig = true; return; } G.vor = 0; if (m < .0175 && L.guete < 1 && ++G.ruhig > 16) { G.ruhig = 0; if (G.hoch) G.fertig = true; else { G.hoch = true; setze(Math.min(1, L.guete * 1.25), Math.min(1, L.dichte * 1.1)); } }
+  if (probe.fest || G.fertig || dt > 1.5 || uhr < .8 || phase === 'ende') return; G.z.push(dt); G.t += dt; if (G.z.length < 45 && (G.t < 1.6 || G.z.length < 4)) return;
+  const z = G.z.sort((a, b) => a - b), k = Math.max(1, Math.floor(z.length * .85)); let m = 0; for (let i = 0; i < k; i++) m += z[i] / k; G.z = []; G.t = 0; const setze = (g, d) => { L.guete = g; L.dichte = d; L.groesse(raum.w, raum.h, Math.min(devicePixelRatio || 1, 2)); };
+  if (G.vor) { if (m > G.vor * .86 && m < .045) G.umsonst++; else { G.umsonst = 0; G.start = L.guete; } }
+  if (m > .0245 && L.guete > (m > .05 ? .1 : .3) && G.umsonst < 4) { G.vor = m; const g = Math.max(.1, L.guete * (m > .07 ? .5 : .78)); if (m > .05 && g < .32) L.mager = true; setze(g, Math.max(L.mager ? .4 : .55, L.dichte * (m > .07 ? .78 : .92))); return; }
+  if (G.umsonst >= 3) { L.mager = false; setze(Math.min(1, G.start * .9), 1); G.fertig = true; return; } G.vor = 0; if (m < .0175 && L.guete < 1 && ++G.ruhig > 16) { G.ruhig = 0; if (G.hoch) G.fertig = true; else { G.hoch = true; L.mager = false; setze(Math.min(1, L.guete * 1.25), Math.min(1, L.dichte * 1.1)); } }
 }
 
 const probe = { dt: +frage.get('dt') || 0, fest: frage.has('fest') };

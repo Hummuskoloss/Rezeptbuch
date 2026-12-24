@@ -298,7 +298,7 @@ export class Dirigat {
     else if (n === 7) { const z = this._waehle(); if (z !== this.bild.id) { this.ziel = z; this.ch = SCENES[z].pivotCh; this.nx = SCENES[z].ch[0]; this._uebergang(t); } }
     this.takte.push({ t, b: this.bild.id, i, E: this.E, B: this.B, mel: this.lichter.mel.soll, geg: this.lichter.geg.soll, l: this.gruppen.map(g => g.eff), m: this.gruppen.map(g => g.motion) });
     // die Gruppen atmen unabhängig voneinander; Begleitung lässt der Melodie Platz
-    const solo = !!this.lichter.mel.soll; for (const g of this.gruppen) this.klang.duck(g.id, (solo && this.lichter.mel.soll !== g.id ? .8 : 1) * (1 + .09 * Math.sin(this.takte.length * .9 + g.sec.i * 1.7)), t);
+    const solo = !!this.lichter.mel.soll; this.voll = clamp((this.gruppen.filter(g => g.eff > .05).length - 6) / 7); /* im Tutti macht das Orchester der Melodie Platz */ for (const g of this.gruppen) this.klang.duck(g.id, (solo && this.lichter.mel.soll !== g.id ? .8 - .15 * this.voll : 1) * (1 + .09 * Math.sin(this.takte.length * .9 + g.sec.i * 1.7)), t);
     this.onTakt(this.takte.at(-1));
   }
 
@@ -340,16 +340,16 @@ export class Dirigat {
   }
   _singe(g, w, ton, k) {
     const teil = this.takt % 16 < 8 ? 0 : 8, key = w + g.id + teil, o = (this.oktav[key] ??= octaveFor(g.sec, this.bild[w].slice(teil, teil + 8))), s = Math.min(3, Math.floor(g.motion * 4)), out = [];
-    this.lichter[w].letzt = ton.m; let m = ton.m + o; const r = w === 'mel' ? 1 : 2, d = ton.rest, v0 = w === 'mel' ? 1.05 : .85, P = (art, mm, x) => out.push(g.ton(k, art, mm, { r, ...x })), lang = d >= 4;
+    this.lichter[w].letzt = ton.m; let m = ton.m + o; const r = w === 'mel' ? 1 : 2, d = ton.rest, v0 = (w === 'mel' ? 1.05 : .85) * (1 + .28 * (this.voll || 0)), P = (art, mm, x) => out.push(g.ton(k, art, mm, { r, ...x })), lang = d >= 4;
     const sing = (art, mm, v, x = {}) => P(art, mm, { d: d + .15, v, leg: !ton.frisch, a: ton.frisch ? .07 : .035, rel: .16, swell: lang ? .18 : 0, ...x });
     const wdh = (art, mm, v, n) => { for (let i = 0; i < d * n; i++) P(art, mm, { at: i / n, v: v * (i ? .72 : 1), d: 1 / n }); };
     const voll = s >= 2 || g.eff > .7;
     switch (g.id) {
       case 'violinen': case 'bratschen': case 'celli': if (s === 3) { sing('trem', m, v0 * .95, { a: .05 }); sing('sus', m, v0 * .5, { pult: 2 }); } else sing('sus', m, v0, { pult: 2 }); if (voll) sing('sus', g.id === 'celli' ? m - 12 : m + (m > 81 ? -12 : 12), v0 * .5, { pult: 2 }); break;
-      case 'kontrabass': s >= 2 ? P('pizz', m, { v: 1.1 }) : sing('sus', m, v0 * 1.15, { pult: 2 }); break;
-      case 'harfe': P('pluck', m, { v: 1 }); P('pluck', m - 12, { v: .62 }); if (s && d >= 3) for (let i = 2; i < d; i += 2 / Math.min(s, 2)) P('pluck', i % 2 ? m - 12 : m, { at: i, v: .42 }); if (s < 3) break; for (const [i, x] of leiter(k.ch.run, m - 14, m - 1).entries()) if (lang) P('pluck', x, { at: -.01 + i * .3, v: .25 }); break;
+      case 'kontrabass': s >= 2 ? P('pizz', m, { v: v0 * 1.05 }) : sing('sus', m, v0 * 1.15, { pult: 2 }); break;
+      case 'harfe': P('pluck', m, { v: v0 * .95 }); P('pluck', m - 12, { v: v0 * .6 }); if (s && d >= 3) for (let i = 2; i < d; i += 2 / Math.min(s, 2)) P('pluck', i % 2 ? m - 12 : m, { at: i, v: .42 }); if (s < 3) break; for (const [i, x] of leiter(k.ch.run, m - 14, m - 1).entries()) if (lang) P('pluck', x, { at: -.01 + i * .3, v: .25 }); break;
       case 'glocken': P('glock', m, { v: .9 }); if (s) P('glock', m + (m > 96 ? -12 : 12), { v: .4 }); if (s === 3 && d >= 2) for (let i = 1; i < d; i++) P('glock', m, { at: i, v: .4 }); break;
-      case 'pauken': P('hit', g.fell(k, ton.m < 70), { v: ton.frisch || d > 3 ? .95 : .7 }); break;
+      case 'pauken': P('hit', g.fell(k, ton.m < 70), { v: v0 * (ton.frisch || d > 3 ? .65 : .48) }); break;
       case 'trompeten': if (s === 3 && d >= 2) wdh('stac', m, v0 * .8, 1); else sing(g.eff < .42 ? 'mute' : 'sus', m, v0 * .95); if (voll && s < 3) sing('sus', this._zweite(k.ch, m), v0 * .5); break;
       case 'hoerner': case 'posaunen': if (s === 3 && d >= 2) wdh('stac', m, v0 * .7, 1); else sing('sus', m, v0); if (voll) sing('sus', this._zweite(k.ch, m), v0 * .55); break;
       default: if (s === 3 && d >= 2) wdh('stac', m, v0 * STAC[g.id], 1); else sing('sus', m, v0); if (voll) (s === 3 ? wdh('stac', this._oktave(g, m), v0 * STAC[g.id] * .6, 1) : sing('sus', this._oktave(g, m), v0 * .5));

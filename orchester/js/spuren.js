@@ -37,4 +37,9 @@ export class Spuren {
   }
   // Umriss einer Gruppe als Kranz aus Strichen
   kranz(g, f, t, a = 1, voll = 1) { const L = this.L, rx = g.rx * 1.04, ry = g.ry * 1.06, n = Math.round(12 + (rx + ry) / 14), e = Math.sqrt(this.raum.w * this.raum.h) / 930; for (let i = 0; i < n * voll; i++) { const w = i / n * 6.283 - 1.571, q = 1 + .03 * Math.sin(i * 5.1 + t * 2), x = g.x + Math.cos(w) * rx * q, y = g.y + Math.sin(w) * ry * q; L.strich(x, y, Math.atan2(Math.cos(w) * ry, -Math.sin(w) * rx), Math.hypot(Math.sin(w) * rx, Math.cos(w) * ry) * 6.283 / n * .82, 4.6 * e, .35, (i * .173) % 1, 1, ...misch(f, WEISS, .25 + .25 * Math.sin(i * 3.7)), a); } }
+  // Feiner Lichtkranz um die Gruppe, die ein Licht trägt: am Licht hell, rundherum verklingend
+  saum(g, ort, silber, t, a = 1, weite = 1.1) {
+    const L = this.L, F = silber ? SILBER : GOLD, T = silber ? hex('#7ea4f4') : hex('#ff9326'), rx = g.rx * weite, ry = g.ry * weite, e = Math.max(.62, Math.sqrt(this.raum.w * this.raum.h) / 930), n = Math.max(14, Math.round((rx + ry) / (8.5 * e))), w0 = Math.atan2((ort[1] - g.y) / ry, (ort[0] - g.x) / rx);
+    for (let i = 0; i < n; i++) { const w = i / n * 6.283 + t * .11, h = (.5 + .5 * Math.cos(w - w0)) ** 1.6, q = 1 + .025 * Math.sin(i * 4.3 + t * 1.7), l = Math.hypot(Math.sin(w) * rx, Math.cos(w) * ry) * 6.283 / n * (.55 + .3 * h); L.strich(g.x + Math.cos(w) * rx * q, g.y + Math.sin(w) * ry * q, Math.atan2(Math.cos(w) * ry, -Math.sin(w) * rx), l, (3.3 + 2.5 * h) * e, .3, (i * .211) % 1, 1, ...misch(T, misch(F, WEISS, .35), Math.min(1, .35 + h)), a * (.62 + .36 * h)); }
+  }
 }
