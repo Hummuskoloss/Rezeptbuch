@@ -1,4 +1,4 @@
-// Besetzung: die Gruppen des Orchesters, die fünf Gefühle und die sechs Komponisten, zwischen denen sie liegen.
+// Besetzung: die Gruppen des Orchesters, die fünf Gefühle und die sechs Komponisten. Beides ist frei kombinierbar.
 
 export const SECTIONS = [
   { id: 'violinen', name: 'Violinen', eine: 'die Violinen', wem: 'den Violinen', farbe: '#f4a73c', lage: [62, 91, 76] },
@@ -29,15 +29,16 @@ export const GEFUEHLE = [
   { id: 'sehn', name: 'Sehnsucht', von: 'streng', bis: 'schwärmend', farbe: '#f08a9c' },
 ];
 
-// Wo in den fünf Gefühlen jeder Komponist zu Hause ist
 export const KOMPONISTEN = [
-  { id: 'vivaldi', name: 'Vivaldi', jahre: '1678 bis 1741', zusatz: 'Concerto, allegro', heim: { glut: .5, wind: .95, licht: .55, dampf: .08, sehn: .3 } },
-  { id: 'beethoven', name: 'Beethoven', jahre: '1770 bis 1827', zusatz: 'Sinfonie, con brio', heim: { glut: .92, wind: .65, licht: .35, dampf: .15, sehn: .5 } },
-  { id: 'chopin', name: 'Chopin', jahre: '1810 bis 1849', zusatz: 'Nocturne, cantabile', heim: { glut: .2, wind: .35, licht: .4, dampf: .6, sehn: .9 } },
-  { id: 'tschaikowski', name: 'Tschaikowski', jahre: '1840 bis 1893', zusatz: 'Walzer, con anima', heim: { glut: .75, wind: .5, licht: .5, dampf: .4, sehn: .97 } },
-  { id: 'debussy', name: 'Debussy', jahre: '1862 bis 1918', zusatz: 'Prélude, dans la brume', heim: { glut: .35, wind: .4, licht: .8, dampf: .95, sehn: .5 } },
-  { id: 'glass', name: 'Philip Glass', jahre: 'geboren 1937', zusatz: 'Ostinato, senza rubato', heim: { glut: .5, wind: .75, licht: .35, dampf: .6, sehn: .08 } },
+  { id: 'vivaldi', name: 'Vivaldi', jahre: '1678 bis 1741', ab: [.42, .75], satz: ['Largo, cantabile', 'Concerto, allegro', 'Tempesta, presto'] },
+  { id: 'beethoven', name: 'Beethoven', jahre: '1770 bis 1827', ab: [.36, .75], satz: ['Adagio, sostenuto', 'Sinfonie, con brio', 'Sinfonie, con fuoco'] },
+  { id: 'chopin', name: 'Chopin', jahre: '1810 bis 1849', ab: [.5, .72], satz: ['Nocturne, cantabile', 'Ballade, con moto', 'Etüde, con fuoco'] },
+  { id: 'tschaikowski', name: 'Tschaikowski', jahre: '1840 bis 1893', ab: [.28, .72], satz: ['Walzer, malinconico', 'Walzer, con anima', 'Walzer, con fuoco'] },
+  { id: 'debussy', name: 'Debussy', jahre: '1862 bis 1918', ab: [.45, .72], satz: ['Prélude, dans la brume', 'Arabesque, animé', 'Marine, tumultueux'] },
+  { id: 'glass', name: 'Philip Glass', jahre: 'geboren 1937', ab: [.3, .72], satz: ['Ostinato, sospeso', 'Ostinato, perpetuo', 'Ostinato, vorticoso'] },
 ];
 export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i })]));
-const GEWICHT = { glut: 1, wind: 1.1, licht: .85, dampf: 1, sehn: 1.1 };
-export const abstand = (f, id) => { let s = 0; for (const g of GEFUEHLE) s += GEWICHT[g.id] * (f[g.id] - KOMP[id].heim[g.id]) ** 2; return Math.sqrt(s); };
+// Unter dem Namen steht, was der Wind gerade aus ihm macht
+export const satz = (id, wind) => { const k = KOMP[id]; return k.satz[wind < k.ab[0] ? 0 : wind < k.ab[1] ? 1 : 2]; };
+// So stehen die Flammen, wenn man das Einstimmen überspringt
+export const ANFANG = { glut: .3, wind: .35, licht: .4, dampf: .45, sehn: .7 };

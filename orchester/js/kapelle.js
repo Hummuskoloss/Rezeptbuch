@@ -1,6 +1,6 @@
-// Kapelle: spielt Schlag für Schlag, was die fünf Gefühle verlangen, und wandert dabei von einem Komponisten zum nächsten.
+// Kapelle: spielt Schlag für Schlag in der Handschrift des gewählten Komponisten. Die fünf Gefühle bestimmen nur, wie er klingt.
 
-import { SECTIONS, SEC, PLATZ, GEFUEHLE, KOMPONISTEN, KOMP, abstand } from './besetzung.js';
+import { SECTIONS, SEC, PLATZ, GEFUEHLE, ANFANG } from './besetzung.js';
 import { STILE, NOTEN, AKK, leiter } from './stile.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mod = (a, n) => ((a % n) + n) % n, rnd = a => (Math.random() * 2 - 1) * a, ab = (p, lo) => lo + mod(p - lo, 12);
@@ -9,7 +9,7 @@ const GIPFEL = 1.05; // so lange schwillt das kurze Beckenrollen an
 
 // Akkordlage mit wenig Bewegung zur vorigen; Terz und Septime sind wichtiger als der Grundton
 const GEWICHT = [1.2, 0, 1, .3, .6, 1.1];
-function lage(prev, pcs, lo, hi, n) {
+function lage(prev, pcs, lo, hi, n, neben = []) {
   const p = leiter(pcs, lo, hi), mitte = (lo + hi) / 2; let best = null, cost = 1e9; const c = [];
   const go = (i, k, s) => {
     if (s >= cost) return;
@@ -18,7 +18,7 @@ function lage(prev, pcs, lo, hi, n) {
       q += Math.abs(sum / n - mitte) * .16; if (q < cost) { cost = q; best = c.slice(); } return;
     }
     for (let j = i; j < p.length; j++) {
-      const m = p[j], gap = k ? m - c[k - 1] : 9; let e = GEWICHT[pcs.indexOf(m % 12)] ?? 1;
+      const m = p[j], gap = k ? m - c[k - 1] : 9; let e = GEWICHT[pcs.indexOf(m % 12)] ?? 1; for (const x of neben) { const w = Math.abs(m - x); if (w === 1 || w === 13) e += 4; }
       if (k) { if (gap < 2) e += 5; if (gap === 2) e += .5; if (gap > 12) e += 3; if (c[k - 1] < 53 && gap < 5) e += 3; for (let q = 0; q < k; q++) { if (c[q] % 12 === m % 12) e += 3; if (m - c[q] === 13) e += 4; } }
       c[k] = m; go(j + 1, k + 1, s + e);
     }
@@ -29,13 +29,13 @@ function lage(prev, pcs, lo, hi, n) {
 export class Kapelle {
   constructor(klang, { onStil = () => {} } = {}) {
     Object.assign(this, { klang, onStil, phase: 'aus', stil: null, naechst: null, takt: 0, b: 0, runde: 0, seit: 0, modus: 'moll', t: 0, uhr: null, welle_: 0, stimme: 'floeten', ereignisse: [], noten: [], takte: [], held: {}, lagen: {}, zuletztBei: {}, extra: {}, gegenTon: {}, besucht: [], schlaege: [], wellen: 0 });
-    this.soll = { ...KOMP.chopin.heim }; this.f = { ...this.soll }; this.g = {}; for (const s of SECTIONS) this.g[s.id] = { id: s.id, eff: 0, motion: .3, bis: -1 }; this.wuerfel = Math.random;
+    this.soll = { ...ANFANG }; this.f = { ...this.soll }; this.g = {}; for (const s of SECTIONS) this.g[s.id] = { id: s.id, eff: 0, motion: .3, bis: -1 }; this.wuerfel = Math.random;
   }
   fuehle(id, v) { this.soll[id] = clamp(v); }
-  // Wie nah liegt das Gefühl an jedem Komponisten? 1 = zu Hause
-  naehe(id, f = this.soll) { return Math.exp(-((abstand(f, id) / .34) ** 2)); }
+  // Der Komponist wird gewählt, nicht erfühlt: er bleibt, bis ein anderer an der Reihe ist
+  waehle(id) { this.wunsch = id; }
   spielbar(id) { return (BRAUCHT[id] || []).every(x => this.klang.has(x)); }
-  naechster() { let b = null; for (const k of KOMPONISTEN) if (this.spielbar(k.id)) { const d = abstand(this.soll, k.id) - (k.id === this.stil ? .07 : 0); if (!b || d < b[1]) b = [k.id, d]; } return b[0]; }
+  naechster() { return this.wunsch && this.spielbar(this.wunsch) ? this.wunsch : this.stil || 'debussy'; }
 
   beginne(t, stil = this.naechster()) { this.phase = 'spielt'; this.beginn = t; this.t = t; this.f = { ...this.soll }; this.uhr = null; this._pegel(t, .1); this._uebergang(stil); }
 
@@ -47,16 +47,17 @@ export class Kapelle {
   }
 
   _schlag() {
-    const halb = this.b === 2 && NOTEN[this.stil].n === 4 && STILE[this.stil].tempo(this.f) < 80; // langsame Stile dürfen auch in der Taktmitte weiterwandern
-    if (this.b === 0 || halb) { if (this.phase === 'schluss') { this._schluss(); return; } if (this.naechst && this.takte.length - this.seit >= 2 && this.uhr - this.naechst.seit > .35) { this._uebergang(this.naechst.id); return; } if (!halb) this._taktbeginn(); }
-    const S = STILE[this.stil], N = NOTEN[this.stil], f = this.f, M = N[this.modus], takt = this.takt, b = this.b, n = N.n, d = this._dauer(S, n), H = M.h[takt], je = n / H.length, hi = Math.min(H.length - 1, Math.floor(b / je + 1e-6)), ch = H[hi], T = M.m[takt];
+    const tempo = STILE[this.stil].tempo(this.f), halb = this.b > 0 && NOTEN[this.stil].n === 4 && (tempo < 96 || this.b === 2 && tempo < 140); // langsame Musik darf auch mitten im Takt weiterwandern
+    if (this.b === 0 || halb) { if (this.phase === 'schluss') { this._schluss(); return; } if (this.naechst && this.takte.length > this.seit) { this._uebergang(this.naechst.id); return; } if (!halb) this._taktbeginn(); }
+    const S = STILE[this.stil], N = NOTEN[this.stil], f = this.f, M = N[this.modus], takt = this.takt, b = this.b, n = N.n, d = this._dauer(S, n), H = M.h[takt], je = n / H.length, hi = Math.min(H.length - 1, Math.floor(b / je + 1e-6)), ch = H[hi], T = b === 0 ? (this.T = S.linie ? S.linie(M.m[takt], f, takt) : M.m[takt]) : this.T;
     const mel = T.filter(q => q[0] >= b - 1e-6 && q[0] < b + 1 - 1e-6).map(q => { const i = T.indexOf(q), z = T[i + 1] || M.m[(takt + 1) % N.takte][0]; return { at: q[0] - b, d: q[1], m: q[2], danach: z?.[2] }; });
-    const k = { K: this, t: this.t, d, b, n, takt, f, ch, runde: this.runde, vor: hi ? H[hi - 1] : M.h[mod(takt - 1, N.takte)].at(-1), nach: H[hi + 1] || M.h[(takt + 1) % N.takte][0], neu: Math.abs(b - hi * je) < 1e-6, rest: (hi + 1) * je - b, mel, pause: !T.some(q => q[0] < b + 1 && q[0] + q[1] > b + .01), stimme: this.stimme, zuletzt: this.zuletzt };
-    this.schlaege.push({ t: this.t, d, b, n }); this.k = k; S.spiele(this, k); if (mel.length) this.zuletzt = mel.at(-1).m;
+    const k = { K: this, t: this.t, d, b, n, takt, f, ch, runde: this.runde, vor: hi ? H[hi - 1] : M.h[mod(takt - 1, N.takte)].at(-1), nach: H[hi + 1] || M.h[(takt + 1) % N.takte][0], neu: Math.abs(b - hi * je) < 1e-6, rest: (hi + 1) * je - b, mel, fremd: [], fremdLang: [], pause: !T.some(q => q[0] < b + 1 && q[0] + q[1] > b + .01), stimme: this.stimme, zuletzt: this.zuletzt };
+    for (const q of T) if (!ch.pcs.includes(q[2] % 12)) { const von = q[0] - b, bis = von + q[1]; if (von < 1 && bis > 0 && q[1] > .3) k.fremd.push({ m: q[2], von, bis }); if (q[1] >= .9 && bis > 0 && von < k.rest) k.fremdLang.push(q[2]); }
+    if (k.neu) this.neben = {}; this.schlaege.push({ t: this.t, d, b, n }); this.k = k; S.spiele(this, k); if (mel.length) this.zuletzt = mel.at(-1).m;
     this.t += d; if (++this.b >= n) { this.b = 0; if (++this.takt >= N.takte) { this.takt = 0; this.runde++; } }
   }
   _dauer(S, n) { // Zeitmaß mit Atem: Phrasen drängen in der Mitte und lassen sich am Ende Zeit
-    const f = this.f, r = S.rubato * f.sehn, p = (this.takt % 8 + this.b / n) / 8, q = (this.takt % 4 + this.b / n) / 4; let x = 1 + r * (.05 - .11 * Math.sin(Math.PI * p)); if (p > .955) x += r * .24; else if (q > .93) x += r * .1; if (n === 3) x *= 1 + r * [-.07, .08, -.01][this.b]; return 60 / S.tempo(f) * x;
+    const f = this.f, r = S.rubato * f.sehn * (1 - .55 * f.wind), p = (this.takt % 8 + this.b / n) / 8, q = (this.takt % 4 + this.b / n) / 4; let x = 1 + r * (.05 - .11 * Math.sin(Math.PI * p)); if (p > .955) x += r * .24; else if (q > .93) x += r * .1; if (n === 3) x *= 1 + r * [-.07, .08, -.01][this.b]; return 60 / S.tempo(f) * x;
   }
   _taktbeginn() {
     const will = this.f.licht > (this.modus === 'moll' ? .53 : .47) ? 'dur' : 'moll'; if (will !== this.modus && this.takt % 2 === 0) this.modus = will;
@@ -65,7 +66,7 @@ export class Kapelle {
 
   // Lautstärken: Glut gibt den Grund, Sehnsucht lässt die Phrasen schwellen, Berührungen schlagen Wellen
   _pegel(t, tau) {
-    const f = this.f, mx = this.stil ? STILE[this.stil].mix : {}, n = this.stil ? NOTEN[this.stil].n : 4, p = (this.takt % 8 + this.b / n) / 8, bogen = this.phase === 'fermate' ? 0 : f.sehn * .11 * (Math.sin(Math.PI * p) - .35), P = this.pegel_ = .36 + .43 * f.glut ** .9 + bogen + this.welle_ * .13 + (this.anlauf || 0);
+    const f = this.f, mx = this.stil ? STILE[this.stil].mix : {}, n = this.stil ? NOTEN[this.stil].n : 4, p = (this.takt % 8 + this.b / n) / 8, bogen = this.phase === 'fermate' ? 0 : f.sehn * .11 * (Math.sin(Math.PI * p) - .35), P = this.pegel_ = .37 + .42 * f.glut ** .9 - (this.stil ? STILE[this.stil].dick || 0 : 0) * f.glut * f.wind + bogen + this.welle_ * .13 + (this.anlauf || 0);
     for (const id in this.klang.bus) { const v = clamp(P + (mx[id] || 0) + (this.extra[PLATZ[id] || id] || 0) * .2, .05, 1), b = this.klang.bus[id]; if (Math.abs(b.level - v) > .008) this.klang.level(id, v, t, tau); }
     const d = f.dampf; if (this._d == null || Math.abs(this._d - d) > .01) { this._d = d; this.klang.dampf(d, t); }
     for (const s of SECTIONS) { const g = this.g[s.id]; g.eff = g.bis > t - .12 ? this.klang.bus[s.id].level : 0; g.motion = f.wind; }
@@ -75,13 +76,19 @@ export class Kapelle {
   // ---- Bausteine für die Handschriften
   // Ton im laufenden Schlag: at und d in Schlägen, ohne d klingt er natürlich aus
   ton(id, art, m, { at = 0, d = 0, v = .6, r = 0, t0 = this.k.t, je = this.k.d, ...o } = {}) {
-    if (!Number.isFinite(m) || !this.klang.has(id)) return null; const t = Math.max(t0, t0 + at * je + rnd(d && d < .4 ? .004 : .009)), dur = d ? d * je : 0, vv = Math.max(.02, v * (1 + rnd(.06))), h = this.klang.note(id, art, m, t, { ...o, v: vv, dur: dur || undefined });
+    if (!Number.isFinite(m) || !this.klang.has(id)) return null; if (!r && !o.lang) m = this._rein(m, at, d); if (!d && (id === 'harfe' || id === 'celesta' || id === 'cembalo') && this.k.rest) { d = Math.max(.3, this.k.rest - at) + .08; o = { rel: id === 'cembalo' ? .2 : .45, ...o, choke: true }; } // wechselt der Akkord, dämpft die Hand die Saiten
+    const t = Math.max(t0, t0 + at * je + rnd(d && d < .4 ? .004 : .009)), dur = d ? d * je : 0, vv = Math.max(.02, v * (1 + rnd(.06))), h = this.klang.note(id, art, m, t, { ...o, v: vv, dur: dur || undefined });
     return this._melde({ t, id: PLATZ[id] || id, m, v: vv, bis: dur ? t + dur : o.lang ? Infinity : t + .8, art, r, h, solo: id === 'solovioline' });
   }
   _melde(e) { this.ereignisse.push(e); if (e.m) this.noten.push(e); const g = this.g[e.id]; if (g) g.bis = Math.max(g.bis, e.bis); return e; }
-  lage(name, pcs, lo, hi, n) { const q = name + n; return (this.lagen[q] = lage(this.lagen[q], pcs, lo, hi, n)); }
-  halte(id, art, ms, { v = .5, a = .3, rel = .7 } = {}) { // liegender Klang: gleiche Töne bleiben, nur was sich ändert, wird neu angestrichen
-    const k = this.k, alt = this.held[id] || [], treu = h => h.art === art && ms.includes(h.m) && h.alter < 3, bleibt = alt.filter(treu); for (const h of alt) if (treu(h)) h.alter++; else this._ende(h, k.t + (h.alter >= 3 ? .25 : .08), rel);
+  // Liegt in der Melodie ein Durchgang oder Vorhalt, weicht die Begleitung dem Halbton daneben aus
+  _rein(m, at, d) {
+    const k = this.k; if (!k.fremd?.length || m < 50) return m; const bis = at + clamp(d || .5, .12, 1), nah = k.fremd.filter(n => at < n.bis - .05 && bis > n.von + .05), beisst = x => nah.some(n => { const q = mod(x - n.m, 12); return q === 1 || q === 11; }); if (!beisst(m)) return m;
+    for (const w of [-2, 2, -3, 3, -4, 4, -5, 5]) if (k.ch.pcs.includes(mod(m + w, 12)) && !beisst(m + w)) return m + w; return m;
+  }
+  lage(name, pcs, lo, hi, n) { const q = name + n; return (this.neben[q] = this.lagen[q] = lage(this.lagen[q], pcs, lo, hi, n, Object.entries(this.neben).flatMap(([x, y]) => (x === q ? [] : y)))); }
+  halte(id, art, ms, { v = .5, a = .3, rel = .42 } = {}) { // liegender Klang: gleiche Töne bleiben, nur was sich ändert, wird neu angestrichen
+    const k = this.k, sauber = ms.filter(m => m < 50 || !k.fremdLang?.some(n => [1, 11].includes(mod(m - n, 12)))); if (sauber.length) ms = sauber; const alt = this.held[id] || [], treu = h => h.art === art && ms.includes(h.m) && h.alter < 3, bleibt = alt.filter(treu); for (const h of alt) if (treu(h)) h.alter++; else this._ende(h, k.t + (ms.includes(h.m) ? .25 : .06), rel);
     for (const m of ms) if (!bleibt.some(h => h.m === m)) { const h = this.ton(id, art, m, { v, a, lang: true, leg: a < .2 }); if (h) { h.alter = 1; bleibt.push(h); } } this.held[id] = bleibt;
   }
   los(id, t = this.k.t, rel = .5) { for (const h of this.held[id] || []) this._ende(h, t, rel); this.held[id] = []; }
@@ -91,7 +98,7 @@ export class Kapelle {
   sing(id, k, { okt = 0, v = .8, schwung = 0, still = false, art, kurz = false } = {}) {
     if (!this.klang.has(id)) { if (still) return; id = ['violinen', 'floeten', 'oboen'].find(x => this.klang.has(x)); if (!id) return; okt = 0; }
     const Z = this.zuletztBei[id + okt] ||= { t: 0, m: 0 }, lagen = SEC[PLATZ[id] || id].lage; for (const n of k.mel) {
-      let m = n.m + okt; while (m > lagen[1] + 3) m -= 12; while (m < lagen[0] - 5) m += 12; const t = k.t + n.at * k.d, lang = n.d * k.d, bindet = !art && Math.abs(t - Z.t) < .09, sprung = m - Z.m, hoehe = clamp((m - lagen[2]) / 24, -.5, .5) * .16, a = art || 'sus', gl = schwung > .5 && bindet && STREICHER.has(id) && lang > .7 && Math.abs(sprung) > 2 ? -Math.sign(sprung) * Math.min(1.6, Math.abs(sprung) * .35) * schwung : 0;
+      let m = n.m + okt; while (m > lagen[1] + 3) m -= 12; while (m < lagen[0] - 5) m += 12; const t = k.t + n.at * k.d, lang = n.d * k.d, bindet = !art && Math.abs(t - Z.t) < .09, sprung = m - Z.m, hoehe = clamp((m - lagen[2]) / 24, -.5, .5) * .16, a = art || 'sus', gl = schwung > .5 && bindet && STREICHER.has(id) && lang > .7 && Math.abs(sprung) > 2 ? -Math.sign(sprung) * Math.min(.8, Math.abs(sprung) * .2) * schwung : 0;
       this.ton(id, a, m, { at: n.at, d: a === 'spic' ? 0 : n.d * (kurz && n.d < .6 ? .7 : 1) + (kurz ? 0 : .07), v: v * (1 + hoehe) * (n.at === 0 && k.b === 0 ? 1.05 : 1), r: still ? 0 : 1, leg: bindet, a: bindet ? .045 : .07, rel: kurz ? .1 : .2, swell: lang > .9 ? .12 + .42 * schwung : 0, gliss: gl || undefined }); Z.t = t + lang; Z.m = m;
     }
   }
@@ -104,7 +111,7 @@ export class Kapelle {
 
   // Übergang: alles sammelt sich auf dem A, die Harfe rauscht hinauf, dann beginnt die neue Handschrift
   _uebergang(neu) {
-    const f = this.f, erst = !this.stil, t = this.t, T = erst ? 1.9 : 2.1 + .5 * f.sehn, ch = AKK('A7', 'dur'), O = { t0: t, je: 1 }; this.k = { t, d: 1 }; this.losAlle(t + .1, 1.2); const s = (id, art, m, o) => this.ton(id, art, m, { ...O, ...o });
+    const f = this.f, erst = !this.stil, t = this.t, T = erst ? 1.9 : 1.8 + .5 * f.sehn, ch = AKK('A7', 'dur'), O = { t0: t, je: 1 }; this.k = { t, d: 1 }; this.losAlle(t + .06, .6); const s = (id, art, m, o) => this.ton(id, art, m, { ...O, ...o });
     const G = f.glut, beb = f.wind > .5 ? 'trem' : 'sus'; for (const [m, v] of [[57, .5], [69, .45]]) s(m === 57 ? 'bratschen' : 'violinen', beb, m, { d: T - .06, v, a: .5, swell: .5, rel: .3 }); s('celli', 'sus', 45, { d: T - .06, v: .55, a: .4, swell: .5, rel: .3 }); s('kontrabass', 'sus', 33, { d: T - .06, v: .5, a: .4, swell: .5, rel: .3 }); s('violinen', beb, 73, { at: T * .45, d: T * .55 - .06, v: .42, a: .3, swell: .5, rel: .25 }); s('klarinetten', 'sus', 64, { at: T * .3, d: T * .7 - .08, v: .45, a: .4, rel: .25 });
     if (G > .3) { s('pauken', 'roll', 45, { d: T - .04, v: .3 + .4 * G, a: .3, swell: .9, choke: true, rel: .25 }); s('hoerner', 'sus', 57, { d: T - .05, v: .5, a: .5, swell: .5, rel: .3 }); s('glocken', 'swells', 0, { at: Math.max(0, T - GIPFEL), v: .22 + .45 * G }); }
     const L = leiter([9, 11, 1, 2, 4, 7], 45, 93); L.forEach((m, i) => s('harfe', 'pluck', m, { at: T - 1.15 + 1.1 * i / L.length, v: .25 + .3 * i / L.length })); const auf = AUFTAKT[neu]; if (auf) s(auf, auf === 'fluegel' ? 'ton' : 'sus', 69 + (auf === 'floeten' && f.licht > .7 ? 12 : 0), { at: T - .52, d: .56, v: .8, r: 1, a: .06, choke: true, rel: .2 });

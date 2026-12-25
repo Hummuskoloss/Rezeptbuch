@@ -1,6 +1,6 @@
 // Klangfarben: Ablauf des Abends vom Einspielen im dunklen Saal bis zum fertigen Gemälde.
 
-import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE } from './besetzung.js';
+import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE, ANFANG, satz } from './besetzung.js';
 import { Klang } from './audio.js';
 import { Kapelle } from './kapelle.js';
 import { Raum, maleSaal, maleLandschaft, STIMMUNG, hex, misch } from './saal.js';
@@ -19,12 +19,12 @@ let ctx, klang, L, raum, buehne, spuren, kapelle = null, stimmung = null, schrif
 // Das Bild und wohin es sich bewegt. gl, wi, li, da, se sind die fünf Gefühle
 const bild = { a: STIMMUNG.chopin, b: STIMMUNG.chopin, wechsel: 0, offen: .1, bunt: 0, saallicht: .8, puls: .2, nebel: 1, herd: [.5, .15], zug: .3, kraft: 0, trift: .4, lebhaft: ruhig ? .45 : 1, werden: 0, dunkel: 0, rand: 0, gl: .25, wi: .2, li: .55, da: .5, se: .5, quelle: [.45, .75, .45, .55] }, soll = { offen: .2, bunt: .9, saallicht: .85, dunkel: 0, gl: .3, wi: .25, li: .62, da: .5, se: .5 };
 const zeiger = { x: 0, y: 0, unten: false, gruppe: null, zuletzt: 0 }, arm = { x: 0, y: 0, heb: 0, druck: false, links: 0, wiege: 0 };
-const stat = { gelernt: {} }; let jubel = 0, jubelSoll = 0, jubelAb = 0, tasteGruppe = null, schriftAn = 0, rampe = 0, nachWelle = 0, stilWarten = [], klopfWunsch = false, schlag = null, lehrlampe = -1, ansage = 0;
+const stat = { gelernt: {} }; let jubel = 0, jubelSoll = 0, jubelAb = 0, tasteGruppe = null, schriftAn = 0, rampe = 0, nachWelle = 0, stilWarten = [], klopfWunsch = false, schlag = null, lehrlampe = -1, wahl = 'chopin', kuer = 0;
 
 // ---------------------------------------------------------------- Oberfläche
 const hin = $('hinweis'); let hinText = '', hinBis = 0;
 function hinweis(text, dauer = 0) { if (text !== hinText) { hinText = text; if (text) { hin.style.width = ''; hin.textContent = text; const r = document.createRange(); r.selectNodeContents(hin); hin.style.width = Math.ceil(r.getBoundingClientRect().width) + 38 + 'px'; } hin.classList.toggle('da', !!text); } hinBis = text && dauer ? uhr + dauer : 0; }
-function szene(id) { const s = KOMP[id], e = $('szene'); e.querySelector('.name').textContent = s.name; e.querySelector('.zusatz').textContent = s.zusatz; e.classList.add('da'); clearTimeout(szene.t); szene.t = setTimeout(() => e.classList.remove('da'), 6500); }
+function szene(id) { const s = KOMP[id], e = $('szene'); szene.id = id; szene.satz = satz(id, lampen.werte.wind); szene.neu = 0; e.querySelector('.name').textContent = s.name; e.querySelector('.zusatz').textContent = szene.satz; e.classList.add('da'); clearTimeout(szene.t); szene.t = setTimeout(() => e.classList.remove('da'), 6500); }
 const schild = $('schild'); let schildText = '';
 function zeigeSchild(x, y, text, zusatz = '') { const t = text + '|' + zusatz; if (t !== schildText) { schildText = t; schild.firstElementChild.textContent = text; schild.lastElementChild.textContent = zusatz; zeigeSchild.b = schild.offsetWidth; } const b = zeigeSchild.b || 100; schild.style.transform = `translate(${Math.round(clamp(x - b / 2, 8, raum.w - b - 8))}px, ${Math.round(Math.max(8, y - 38))}px)`; schild.classList.add('da'); }
 const ohneSchild = () => { schild.classList.remove('da'); };
@@ -35,7 +35,12 @@ const lampen = new Lampen($('lampen'), {
   zieh: q => { zeiger.zuletzt = uhr; q.ruf = 0; if (kapelle) kapelle.fuehle(q.id, q.v); stat.gezogen = true; },
   los: q => { if (phase === 'lampen' && q.i === lehrlampe && q.v > .1) naechsteLampe(); },
 });
-const fries = new Fries($('fries'), id => { if (phase !== 'spiel') return; lampen.gleite(KOMP[id].heim); stat.gewaehlt = true; zeiger.zuletzt = uhr; if (hinText && stat.friesHinweis) hinweis(''); });
+// Ein Name am Fries: ab jetzt spielt das Orchester in dieser Handschrift. Die Flammen bleiben, wie sie sind
+const fries = new Fries($('fries'), id => {
+  zeiger.zuletzt = uhr; if (phase === 'spiel') { if (kapelle.phase !== 'spielt') return; kapelle.waehle(id); wahl = id; stat.gewaehlt = true; if (hinText && stat.friesHinweis) hinweis(''); }
+  else if (phase === 'lampen' && lehrlampe === 9) { wahl = id; beginne(); } else if (phase === 'bereit') { wahl = id; zeigeAussicht(id); }
+});
+function zeigeAussicht(id) { if (offeneAussichten.includes(id)) maleAussicht(id); szene(id); if (bild.a !== bild.b) bild.a = bild.b; bild.b = STIMMUNG[id]; bild.wechsel = 0; if (bild.a === bild.b) bild.a = bild.b; }
 
 const plaetze = $('plaetze'); for (const s of SECTIONS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = s.id; b.onclick = () => beruehre(s.id, 1); plaetze.append(b); }
 function plaetzeSetzen() { for (const b of plaetze.children) { const g = raum.gruppen[b.dataset.id]; Object.assign(b.style, { left: g.x - g.rx + 'px', top: g.y - g.ry + 'px', width: g.rx * 2 + 'px', height: g.ry * 2 + 'px' }); } }
@@ -72,13 +77,14 @@ function klopfe() {
 }
 function lampenprobe() { const t = ctx.currentTime; stimmung.lampen(t - .1); fries.alle(); lehrlampe = -1; wechsle('lampen'); naechsteLampe(); }
 const LEHRE = ['Fünf Lampen, fünf Gefühle. Zieh die erste Flamme hoch: die Glut.', 'Der Wind treibt die Musik an.', 'Das Licht hellt alles auf, auch die Tonart.', 'Dampf hüllt den Klang in den Raum.', 'Und die Sehnsucht lässt die Melodien schwärmen.'];
-function naechsteLampe() { const a = lampen.l[lehrlampe]; if (a) a.ruf = 0; lehrlampe++; if (lehrlampe >= 5) { hinweis(''); lehrlampe = 9; ansage = uhr + 1.5; return; } const q = lampen.l[lehrlampe]; lampen.entzuende(q.id, .05); q.ruf = 1; hinweis(LEHRE[lehrlampe]); }
+function naechsteLampe() { const a = lampen.l[lehrlampe]; if (a) a.ruf = 0; lehrlampe++; if (lehrlampe >= 5) { lehrlampe = 9; kuer = uhr; fries.frei(true); hinweis('Und wen spielen wir? Tipp oben am Fries einen Namen an.'); return; } const q = lampen.l[lehrlampe]; lampen.entzuende(q.id, .05); q.ruf = 1; hinweis(LEHRE[lehrlampe]); }
+const BEREIT = 'Wähl oben einen Komponisten, dann heb den Taktstock: drücken und halten.', WARTE = 'Die Letzten nehmen noch Platz.';
 function bereit() {
-  $('ueberspringen').hidden = $('klopfen').hidden = true; plaetzeZeigen(false); lehrlampe = 9; Object.assign(soll, { bunt: 1, saallicht: .62, offen: .06, gl: .2, wi: .25, li: .4, da: .4, se: .6 }); for (const id in buehne.v) { buehne.v[id].bunt = 1; buehne.v[id].soll = 0; } fries.alle(); for (const g of GEFUEHLE) if (!lampen.id[g.id].brennt) lampen.entzuende(g.id, KOMP.chopin.heim[g.id]); klang.dampf(.3); wechsle('bereit'); hinweis(allesDa ? 'Heb den Taktstock: drücken und halten.' : 'Die Letzten nehmen noch Platz.');
+  $('ueberspringen').hidden = $('klopfen').hidden = true; plaetzeZeigen(false); lehrlampe = 9; Object.assign(soll, { bunt: 1, saallicht: .62, offen: .06, gl: .2, wi: .25, li: .4, da: .4, se: .6 }); for (const id in buehne.v) { buehne.v[id].bunt = 1; buehne.v[id].soll = 0; } fries.alle(); for (const g of GEFUEHLE) if (!lampen.id[g.id].brennt) lampen.entzuende(g.id, ANFANG[g.id]); fries.frei(true); klang.dampf(.3); wechsle('bereit'); hinweis(allesDa ? BEREIT : WARTE);
 }
 function beginne() {
-  const t = ctx.currentTime + .30; if (stimmung) { stimmung.ausklingen(t + .7); stimmung = null; } hinweis(''); schlag = null; stilWarten = []; kapelle = new Kapelle(klang, { onStil: (id, ab) => stilWarten.push([id, ab]) }); Object.assign(kapelle.soll, lampen.werte); kapelle.beginne(t); kapelle.advance(ctx.currentTime + .8);
-  Object.assign(stat, { gewaehlt: false, friesHinweis: false, wellen: 0, gelernt: gelernt ? { fries: 1, welle: 1 } : {} }); bild.a = bild.b = STIMMUNG[kapelle.stil]; bild.wechsel = 0; $('hilfe').hidden = false; $('ueberspringen').hidden = $('klopfen').hidden = true; fries.alle(); fries.frei(true); plaetzeZeigen('welle'); soll.bunt = 1; for (const id in buehne.v) buehne.v[id].bunt = 1; wechsle('spiel');
+  const t = ctx.currentTime + .30; if (stimmung) { stimmung.ausklingen(t + .7); stimmung = null; } hinweis(''); schlag = null; stilWarten = []; kapelle = new Kapelle(klang, { onStil: (id, ab) => stilWarten.push([id, ab]) }); Object.assign(kapelle.soll, lampen.werte); kapelle.waehle(wahl); kapelle.beginne(t); kapelle.advance(ctx.currentTime + .8);
+  Object.assign(stat, { gewaehlt: false, friesHinweis: false, wellen: 0, gelernt: gelernt ? { fries: 1, welle: 1 } : {} }); $('hilfe').hidden = false; $('ueberspringen').hidden = $('klopfen').hidden = true; fries.alle(); fries.frei(true); plaetzeZeigen('welle'); soll.bunt = 1; for (const id in buehne.v) buehne.v[id].bunt = 1; wechsle('spiel');
 }
 $('schluss').onclick = () => { if (phase !== 'spiel') return; kapelle.schliesse(); $('schluss').hidden = true; hinweis('Gleich kommt der letzte Akkord.', 6); };
 function winkAb() {
@@ -89,15 +95,15 @@ function zeigeEnde() {
   if (phase !== 'applaus') return; const a = auswertung(kapelle, stat.fermate), n = titel(a); $('ende').hidden = false; $('werk').textContent = n; $('angaben').textContent = `${new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}, ${minuten(a.dauer)}`; $('kritik').textContent = kritik(a); $('blatt').setAttribute('aria-label', `Gemälde deiner Aufführung: ${n}`); $('meldung').textContent = '';
   const c = $('blatt'), neu = c.cloneNode(); c.replaceWith(neu); try { blatt = new Blatt(neu, kapelle, a, Math.min(2, Math.max(1.35, devicePixelRatio || 1))); blatt.name = n; blatt.start = performance.now(); } catch (e) { console.error(e); blatt = null; } wechsle('ende'); gelernt = true; try { localStorage.setItem('klangfarben', '2'); } catch {}
 }
-$('nochmal').onclick = () => { blatt?.frei(); blatt = null; $('ende').hidden = true; jubelSoll = jubel = 0; kapelle = null; bild.a = bild.b = STIMMUNG.chopin; bild.wechsel = 0; spuren.p = []; spuren.klang = []; klang.stille(ctx.currentTime, .3); bereit(); };
+$('nochmal').onclick = () => { blatt?.frei(); blatt = null; $('ende').hidden = true; jubelSoll = jubel = 0; kapelle = null; bild.a = bild.b = STIMMUNG[wahl]; bild.wechsel = 0; spuren.p = []; spuren.klang = []; klang.stille(ctx.currentTime, .3); bereit(); };
 let downloads = null; (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch {} $('speichern').hidden = !downloads; })();
 $('speichern').onclick = async () => { const m = $('meldung'); try { m.textContent = 'Einen Moment …'; const b = await blatt.datei(); await downloads.save({ filename: blatt.name.replace(/\s+/g, '-') + '.jpg', data: b }); m.textContent = 'Gespeichert.'; } catch { m.textContent = 'Das Speichern hat nicht geklappt.'; } };
 const spick = auf => { $('spickzettel').hidden = !auf; $('hilfe').setAttribute('aria-expanded', auf); if (auf) $('hilfezu').focus(); }; $('hilfe').onclick = () => spick($('spickzettel').hidden); $('hilfezu').onclick = () => spick(false);
 
 // Hinweise beim ersten Dirigat: die Namen am Fries, das Streichen über das Orchester, der Schluss
 function lehre() {
-  if (hinBis && uhr > hinBis) hinweis(''); if (phase !== 'spiel') return; const g = stat.gelernt, p = uhr - seit;
-  if (!g.fries && p > 9 && !hinText) { g.fries = 1; stat.friesHinweis = true; hinweis(stat.gewaehlt ? 'Jeder Name hat seine eigene Mischung. Dazwischen liegt deine.' : 'Oben am Fries glüht, wem dein Klang ähnelt. Tipp einen Namen an, dann wandern die Flammen dorthin.', 9); }
+  if (hinBis && uhr > hinBis) hinweis(''); if (phase === 'bereit' && allesDa && hinText === WARTE) hinweis(BEREIT); if (phase !== 'spiel') return; const g = stat.gelernt, p = uhr - seit;
+  if (!g.fries && p > 9 && !hinText) { g.fries = 1; stat.friesHinweis = true; hinweis(stat.gewaehlt ? 'Die Flammen gelten für jeden Komponisten. Probier Chopin im Sturm oder Vivaldi ganz still.' : 'Tipp oben einen anderen Namen an: neue Handschrift, gleiche Flammen.', 9); }
   else if (!g.welle && p > 27 && !hinText) { g.welle = 1; hinweis('Streich über das Orchester, dann blüht es auf.', 7); }
   if ($('schluss').hidden && p > (gelernt ? 20 : 45) && kapelle.phase === 'spielt') { $('schluss').hidden = false; if (!g.schluss) stat.schlussHinweis = uhr + 20; g.schluss = 1; } if (stat.schlussHinweis && uhr > stat.schlussHinweis && !hinText) { stat.schlussHinweis = 0; hinweis('Wenn es am schönsten ist: Oben rechts wartet der Schlussakkord.', 7); }
 }
@@ -128,7 +134,7 @@ let taste = false; addEventListener('keydown', e => {
   if (phase === 'gewusel' && leer) klopfe(); else if (phase === 'stimmen' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) stimmung.zieh(e.key === 'ArrowUp' ? 2 : -2); else if (phase === 'bereit' && leer && allesDa) { for (const id in buehne.v) buehne.v[id].soll = 1; taste = true; arm.druck = true; hinweis('Loslassen, dann beginnt die Musik.'); } else if (phase === 'fermate' && leer) winkAb(); else if (phase === 'spiel' && leer) beruehre(null, 1); else return; e.preventDefault();
 }); addEventListener('keyup', () => { if (taste) { taste = false; arm.druck = false; if (phase === 'bereit') beginne(); } });
 document.addEventListener('visibilitychange', () => { if (!ctx || phase === 'laden' || phase === 'titel') return; if (document.hidden) ctx.suspend(); else { ctx.resume(); letzte = performance.now(); } });
-let bremse = 0; setInterval(() => { if (kapelle && ctx.state === 'running') { if (lampen.fahrt || phase === 'spiel') Object.assign(kapelle.soll, lampen.werte); kapelle.advance(ctx.currentTime + clamp(bremse * 1.9, .24, .9)); } }, 45); // stockt das Bild, plant die Musik weiter voraus
+let bremse = 0; setInterval(() => { if (kapelle && ctx.state === 'running') { if (phase === 'spiel') Object.assign(kapelle.soll, lampen.werte); kapelle.advance(ctx.currentTime + clamp(bremse * 1.9, .24, .9)); } }, 45); // stockt das Bild, plant die Musik weiter voraus
 
 // ---------------------------------------------------------------- Einspielen und Einstimmen, Schritt für Schritt
 function stimme(dt) {
@@ -143,7 +149,7 @@ function stimme(dt) {
     if (s === 'sitzt' && !stimmung.gesagt) { stimmung.gesagt = 1; for (const id of stimmung.G.ids) V[id].hell = 1; const f = (stimmung.n + 1) / GRUPPEN.length; Object.assign(soll, { bunt: .3 + .6 * f, li: .16 + .26 * f, saallicht: .42 + .2 * f, se: .5 + .2 * f }); hinweis(stimmung.G.fertig); for (const id of stimmung.G.ids) { const q = raum.gruppen[id]; for (let i = 0; i < 22; i++) spuren.funke(q.x + (Math.random() - .5) * q.r * 1.4, q.y + (Math.random() - .5) * q.r * .6, misch(misch(V[id].farbe, GOLD, .3), WEISS, Math.random() * .4), 1.3, 1.8, 90); } }
     if (s === 'sitzt' && t - stimmung.seit > 1.7) { stimmung.gesagt = 0; if (stimmung.n < GRUPPEN.length - 1) { stimmung.gruppe(t); for (const id of stimmung.G.ids) V[id].soll = 1; hinweis(`Jetzt ${stimmung.G.name}.`); } else { stimmung.quinten(t + .15); Object.assign(soll, { bunt: 1, li: .5, offen: .05, da: .35 }); hinweis(''); for (const id in V) V[id].soll = 1; wechsle('quinten'); } }
   } else if (phase === 'quinten') { if (p > 4.7) { if (!gelernt) lampenprobe(); else { for (const id in V) V[id].soll = 0; if (p > 6.6) { stimmung = null; bereit(); } } } }
-  else if (phase === 'lampen') { const w = Object.fromEntries(lampen.l.map(q => [q.id, q.brennt ? q.z : 0])); stimmung.klangbild(t, w); for (const id in V) V[id].soll = klang.bus[id].level > .16 && id !== 'glocken' && id !== 'harfe' && id !== 'fluegel' ? 1 : 0; Object.assign(soll, { gl: w.glut, wi: .05 + w.wind * .95, li: .22 + w.licht * .75, da: w.dampf, se: .2 + .8 * w.sehn, saallicht: .5 + .4 * w.licht, offen: .04 + .1 * w.licht }); if (lehrlampe === 9 && uhr > ansage) beginne(); }
+  else if (phase === 'lampen') { const w = Object.fromEntries(lampen.l.map(q => [q.id, q.brennt ? q.z : 0])); stimmung.klangbild(t, w); for (const id in V) V[id].soll = klang.bus[id].level > .16 && id !== 'glocken' && id !== 'harfe' && id !== 'fluegel' ? 1 : 0; Object.assign(soll, { gl: w.glut, wi: .05 + w.wind * .95, li: .22 + w.licht * .75, da: w.dampf, se: .2 + .8 * w.sehn, saallicht: .5 + .4 * w.licht, offen: .04 + .1 * w.licht }); if (lehrlampe === 9 && uhr - kuer > 25) beginne(); }
 }
 function klinge(e, t) { if (e.m == null) return; buehne.ereignis(e, t); if (e.id === 'orgel') return; const q = raum.gruppen[e.id]; if (!q) return; const s = q.sitze[e.r === 1 ? 0 : Math.floor(Math.random() * q.sitze.length)]; spuren.ton(e, [s.sx + s.blick * s.s * .3, s.sy - s.s * .95, s.s], t); }
 
@@ -160,11 +166,12 @@ function bildAuf(now) {
   requestAnimationFrame(bildAuf); if (document.hidden || now - letzte < 12) return; const echt = (now - letzte) / 1000, dt = probe.dt || Math.min(.4, echt); letzte = now; uhr += dt; bremse = Math.max(Math.min(echt, .5), bremse * .96); guete(echt); if (phase === 'ende') { if (blatt && !blatt.voll) blatt.voll = blatt.weiter(clamp((now - blatt.start) / (ruhig ? 1200 : 9000)) ** 1.3); if (blatt?.voll || uhr - seit > 2.5) return; }
   const t = ctx ? ctx.currentTime : 0, tv = t - (ctx?.outputLatency || 0) * .8; laut += (clamp(klang?.laut() * 5 || 0) - laut) * Math.min(1, dt * 8);
   if (kapelle) {
-    const E = kapelle.ereignisse; for (let i = E.length - 1; i >= 0; i--) if (E[i].t <= tv + .015) { const e = E[i]; E[i] = E[E.length - 1]; E.pop(); klinge(e, tv); } while (stilWarten.length && stilWarten[0][1] - 1.2 <= tv) { const [id] = stilWarten.shift(); if (offeneAussichten.includes(id)) maleAussicht(id); szene(id); if (bild.a !== bild.b) { bild.a = bild.b; } bild.b = STIMMUNG[id]; bild.wechsel = 0; if (bild.a === bild.b) bild.a = bild.b; }
+    const E = kapelle.ereignisse; for (let i = E.length - 1; i >= 0; i--) if (E[i].t <= tv + .015) { const e = E[i]; E[i] = E[E.length - 1]; E.pop(); klinge(e, tv); } while (stilWarten.length && stilWarten[0][1] - 1.2 <= tv) { zeigeAussicht(stilWarten.shift()[0]); }
     if (phase === 'spiel' && kapelle.phase === 'fermate' && tv > kapelle.schlussZeit) { wechsle('fermate'); hinweis('Halt den Klang, so lange du willst. Tippen zum Abwinken.'); for (let i = 0; i < 90; i++) { const id = SECTIONS[i % 15].id, g = raum.gruppen[id]; if (kapelle.g[id].eff) spuren.funke(g.x, g.y, misch(misch(buehne.v[id].farbe, GOLD, .4), WEISS, Math.random() * .5), 1.6, 2.4, 200); } } if (phase === 'fermate' && uhr - seit > 14) winkAb();
     if (phase === 'spiel' && zeiger.unten && zeiger.gruppe && uhr > nachWelle) { nachWelle = uhr + .3; kapelle.welle(zeiger.gruppe, .22); }
   }
-  lampen.tick(dt, uhr); if (phase !== 'laden' && phase !== 'titel') stimme(dt); lehre(); const spielt = phase === 'spiel' || phase === 'fermate'; fries.tick(dt, spielt ? id => kapelle.naehe(id) : null, spielt ? kapelle.stil : null);
+  if (szene.id && (phase === 'spiel' || phase === 'bereit')) { if (satz(szene.id, lampen.werte.wind) === szene.satz) szene.neu = 0; else if ((szene.neu += dt) > 1.4) szene(szene.id); }
+  lampen.tick(dt, uhr); if (phase !== 'laden' && phase !== 'titel') stimme(dt); lehre(); const spielt = phase === 'spiel' || phase === 'fermate'; fries.tick(dt, spielt ? kapelle.stil : phase === 'bereit' ? wahl : null, spielt && kapelle.phase === 'spielt' ? kapelle.naechst?.id : null, uhr);
 
   // Die Gefühle färben das Bild
   if (spielt) { const f = kapelle.f, W = kapelle.welle_; Object.assign(soll, { gl: clamp(f.glut + .15 * W), wi: f.wind, li: clamp(.10 + .9 * f.licht + .08 * W), da: f.dampf, se: f.sehn, saallicht: .55 + .4 * f.licht + STIMMUNG[kapelle.stil].hell, offen: clamp(.04 + .22 * f.licht + .10 * f.dampf + .06 * f.glut + (phase === 'fermate' ? .14 : 0)) }); }

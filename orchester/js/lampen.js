@@ -1,5 +1,5 @@
 // Lampen an der Rampe: fünf Flammen, fünf Gefühle. Wer eine Flamme höher zieht, zieht das ganze Orchester mit.
-// Darüber der Fries mit den Komponisten: Ein Name glüht, wenn der Klang ihm nahekommt.
+// Darüber der Fries mit den Komponisten: Wer angetippt wird, glüht, und das Orchester spielt in seiner Handschrift weiter.
 
 import { GEFUEHLE, KOMPONISTEN } from './besetzung.js';
 import { hex, misch } from './saal.js';
@@ -22,18 +22,15 @@ export class Lampen {
       e.addEventListener('keydown', ev => { const s = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05, PageUp: .2, PageDown: -.2 }[ev.key], v = ev.key === 'Home' ? 0 : ev.key === 'End' ? 1 : s ? q.v + s : null; if (v == null || !q.brennt) return; ev.preventDefault(); this.setze(q.id, v); zieh(q); clearTimeout(q.zeit); q.zeit = setTimeout(() => los(q), 700); });
       return q;
     });
-    this.id = Object.fromEntries(this.l.map(q => [q.id, q])); this.fahrt = null;
+    this.id = Object.fromEntries(this.l.map(q => [q.id, q]));
   }
   ordne(R) { this.R = R; this.hub = R.lampen[0].hub; for (const q of this.l) { const p = R.lampen[q.i], o = Math.max(0, p.y - p.hub - 34); Object.assign(q.e.style, { left: p.x - p.b / 2 + 'px', width: p.b + 'px', top: o + 'px', height: R.h - o + 'px' }); } }
   entzuende(id, v) { const q = this.id[id]; q.brennt = true; q.e.tabIndex = 0; q.e.classList.add('an'); this.setze(id, v); }
-  loesche() { this.fahrt = null; for (const q of this.l) { q.brennt = false; q.hand = false; q.ruf = 0; q.e.tabIndex = -1; q.e.classList.remove('an', 'hand'); } }
-  setze(id, v) { const q = this.id[id]; q.v = clamp(v); if (this.fahrt) delete this.fahrt.ziel[id]; this._sage(q); }
+  loesche() { for (const q of this.l) { q.brennt = false; q.hand = false; q.ruf = 0; q.e.tabIndex = -1; q.e.classList.remove('an', 'hand'); } }
+  setze(id, v) { const q = this.id[id]; q.v = clamp(v); this._sage(q); }
   _sage(q) { const w = wort(q.id, q.v), n = Math.round(q.v * 100); if (q.w !== w) { q.w = w; q.e.lastChild.textContent = w; q.e.setAttribute('aria-valuetext', w); } if (q.n !== n) { q.n = n; q.e.setAttribute('aria-valuenow', n); } }
-  // Alle Flammen gleiten gemeinsam zu einem Gefühl
-  gleite(ziel, sek = 2.4) { this.fahrt = { ziel: { ...ziel }, von: this.werte, t: 0, sek }; }
   get werte() { return Object.fromEntries(this.l.map(q => [q.id, q.v])); }
   tick(dt, uhr) {
-    const F = this.fahrt; if (F) { F.t += dt / F.sek; const u = clamp(F.t), s = u * u * (3 - 2 * u); for (const id in F.ziel) { const q = this.id[id]; if (q.hand) { delete F.ziel[id]; continue; } q.v = mix(F.von[id], F.ziel[id], s); this._sage(q); } if (F.t >= 1) this.fahrt = null; }
     for (const q of this.l) { q.z += (q.v - q.z) * (1 - Math.exp(-dt * (q.hand ? 20 : 9))); q.an += ((q.brennt ? 1 : 0) - q.an) * Math.min(1, dt * 2.4); q.ueber += ((q.hand ? 1 : q.maus || q.e === document.activeElement ? .55 : 0) - q.ueber) * Math.min(1, dt * 8); q.ph += dt * (2.2 + 3.4 * q.z); }
   }
   // sicht 0..1 blendet die ganze Rampe ein und aus
@@ -67,7 +64,7 @@ export class Fries {
   entdecke(id) { const k = this.id[id]; if (k.da) return false; k.da = true; k.blitz = 1; k.e.classList.add('da'); return true; }
   alle() { for (const k of this.k) { k.da = true; k.e.classList.add('da'); } }
   frei(an) { for (const k of this.k) k.e.disabled = !an; }
-  // naehe: 0..1 je Komponist; jetzt: wer gerade spielt
-  tick(dt, naehe, jetzt) { for (const k of this.k) { k.soll = k.id === jetzt ? 1 : k.da ? (naehe ? naehe(k.id) * .75 : .12) : 0; k.n += (k.soll - k.n) * Math.min(1, dt * 3); k.blitz *= Math.exp(-dt * .9); const g = Math.round(clamp(k.n + k.blitz) * 20) / 20; if (g !== k.g) { k.g = g; k.e.style.setProperty('--n', g); } const c = k.id === jetzt; if (c !== k.c) { k.c = c; c ? k.e.setAttribute('aria-current', 'true') : k.e.removeAttribute('aria-current'); } } }
+  // jetzt: wer gerade spielt; gleich: wer als Nächster gewünscht ist, sein Name flackert schon
+  tick(dt, jetzt, gleich, uhr = 0) { for (const k of this.k) { const c = k.id === jetzt; k.soll = c ? 1 : k.id === gleich ? .55 + .3 * Math.sin(uhr * 7) : k.da ? .14 : 0; k.n += (k.soll - k.n) * Math.min(1, dt * (k.id === gleich ? 9 : 3)); k.blitz *= Math.exp(-dt * .9); const g = Math.round(clamp(k.n + k.blitz) * 20) / 20; if (g !== k.g) { k.g = g; k.e.style.setProperty('--n', g); } if (c !== k.c) { k.c = c; k.e.setAttribute('aria-pressed', c); } } }
   male(L, uhr) { const e = Math.sqrt(this.R.w * this.R.h) / 930; for (const k of this.k) { const g = clamp(k.n + k.blitz), f = this.R.fries.felder[k.i]; if (g < .05) continue; const n = Math.round(f.b / (9 * e)); for (let i = 0; i < n; i++) { const q = (Math.sin(i * 12.9 + k.i * 3) * .5 + .5), x = f.x - f.b / 2 + f.b * (i + .5) / n, u = 1 - Math.abs(x - f.x) / f.b * 1.5; for (const s of [-1, 1]) L.strich(x, f.y + s * f.h * .5, Math.sin(i * 3.3 + uhr) * .1, (14 + 10 * q) * e, (2.2 + 3.6 * q * g) * e, 0, (i * .37) % 1, 1, ...misch(hex('#ff8a2e'), hex('#fff0b4'), clamp(g * .8 + .3 * Math.sin(i * 2.1 + uhr * 1.6))), clamp(g * u * 1.5)); } } }
 }

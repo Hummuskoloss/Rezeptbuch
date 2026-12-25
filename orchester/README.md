@@ -1,6 +1,6 @@
 # Klangfarben
 
-Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein, dann formen fünf Lampen den Klang. Die Musik wandert dabei zwischen Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy und Philip Glass. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal. Am Ende entsteht aus der eigenen Aufführung ein Gemälde.
+Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass) und formt mit fünf Lampen, wie er klingt. Beides ist unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal. Am Ende entsteht aus der eigenen Aufführung ein Gemälde.
 
 ## Spielen
 
@@ -17,7 +17,7 @@ Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich b
 | Dampf | klar und nah | verhangen und fern |
 | Sehnsucht | streng im Takt | schwärmend |
 
-Jeder Komponist hat seine eigene Mischung. Die Namen am Fries glühen, wenn der Klang ihnen nahekommt, ein Tipp auf den Namen führt die Flammen dorthin. Wo man das Orchester berührt, blüht es auf. Zum Schluss den letzten Akkord halten und abwinken.
+Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf. Zum Schluss den letzten Akkord halten und abwinken.
 
 **Tastatur:** Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme, die Leertaste lässt alle aufblühen.
 
@@ -36,9 +36,9 @@ Dann `http://localhost:8000` öffnen. Nötig ist ein Browser mit WebGL 2 und Web
 
 | Datei | Aufgabe |
 | --- | --- |
-| `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten und ihre Mischungen |
+| `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten |
 | `js/stile.js` | ein Thema in sechs Stilen, je in Moll und Dur, mit Satz und Instrumentierung |
-| `js/kapelle.js` | übersetzt die Gefühle live in Stil, Tempo, Tonart, Dynamik und Schluss |
+| `js/kapelle.js` | spielt den gewählten Komponisten und übersetzt die Gefühle live in Tempo, Tonart, Dynamik und Besetzung |
 | `js/audio.js` | Sampler, Saalhall und Mischung |
 | `js/einstimmen.js` | Einspielen, Stimmen und Lampenprobe |
 | `js/lampen.js` | die fünf Lampen und der Fries mit den Namen |

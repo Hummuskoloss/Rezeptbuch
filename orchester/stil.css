@@ -45,8 +45,8 @@ button:active:not(:disabled) { transform: translateY(1px); }
 #leiste button { pointer-events: auto; animation: herein .7s both; }
 
 /* Fries: Namen in Messing auf dunklem Holz, --n lässt sie glühen */
-#fries button { --n: 0; position: fixed; min-height: 0; padding: 0; border-radius: 2px; box-shadow: none; background: rgba(38, 24, 16, .52); color: color-mix(in srgb, #fff0c2 calc(var(--n) * 100%), #d0ab72); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity 1.2s; text-shadow: 0 1px 2px rgba(20, 10, 4, .95), 0 0 calc(4px + 16px * var(--n)) rgba(255, 150, 50, calc(var(--n) * .95)); }
-#fries button.da { opacity: 1; } #fries button:hover:not(:disabled) { background: rgba(64, 40, 24, .72); } #fries button:disabled { cursor: default; } #fries button::before { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+#fries button { --n: 0; position: fixed; min-height: 0; padding: 0; border-radius: 2px; box-shadow: none; background: rgba(34, 21, 14, .72); color: color-mix(in srgb, #fff0c2 calc(var(--n) * 100%), #e2c38f); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity 1.2s; text-shadow: 0 1px 2px rgba(20, 10, 4, .95), 0 0 calc(4px + 16px * var(--n)) rgba(255, 150, 50, calc(var(--n) * .95)); }
+#fries button.da { opacity: 1; } #fries button:hover:not(:disabled) { background: rgba(70, 44, 26, .86); } #fries button:disabled { cursor: default; } #fries button::before { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
 
 /* Lampen: die Flammen sind gemalt, hier liegen Beschriftung und Griff */
 .lampe { position: fixed; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: max(5px, calc(env(safe-area-inset-bottom) * .5)); line-height: 1.12; text-align: center; touch-action: none; pointer-events: none; opacity: 0; transition: opacity .9s; text-shadow: 0 1px 2px rgba(18, 9, 4, 1), 0 0 8px rgba(18, 9, 4, .9); }
