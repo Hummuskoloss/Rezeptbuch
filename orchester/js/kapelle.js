@@ -1,7 +1,7 @@
 // Kapelle: spielt Schlag für Schlag, was der gewählte Komponist geschrieben hat. Die fünf Gefühle färben es und rufen in seiner Mappe das passende Stück auf.
 
 import { SECTIONS, SEC, PLATZ, GEFUEHLE, ANFANG } from './besetzung.js';
-import { waehleWerk, triller, AKK, leiter, gesang } from './stile.js';
+import { WERKE, waehleWerk, triller, AKK, leiter, gesang } from './stile.js';
 import { Momente, FLINK } from './momente.js';
 import { gegenstimme } from './gegenstimme.js';
 import { Chor } from './chor.js';
@@ -13,6 +13,12 @@ const VERTRITT = ['violinen', 'celli', 'klarinetten', 'floeten', 'oboen', 'brats
 const BLAESER = ['klarinetten', 'floeten', 'oboen', 'hoerner', 'fagotte', ...VERTRITT]; // schweigt der Flügel von Chopin oder Debussy, singen die Bläser für ihn, denn die Streicher haben ihre eigene Stimme
 // Unter dem Flügel von Chopin und Debussy singen die Streicher nicht mit, sondern etwas Eigenes, und der Chor in vielen Stücken auch: tiefster und höchster Ton, Mitte, wie ruhig es geht
 const EIGEN = { violinen: [59, 82, 69, 1], celli: [45, 65, 55, 1.5], bratschen: [50, 72, 61, 1.2], kontrabass: [28, 48, 38, 2.4], chor: [60, 79, 69, 1.6] };
+// Die eigenen Stimmen zu suchen kostet ein paar tausendstel Sekunden je Stück. Das geschieht vorab, in den Pausen beim Einspielen, damit später kein Takt darauf wartet
+const amFluegel = W => W.stil === 'chopin' || W.stil === 'debussy';
+function eigeneStimme(W, id) { const A = W.eigene ||= {}, [von, bis, mitte, ruhig] = EIGEN[id]; return (A[id] ||= gegenstimme(W, { von, bis, mitte, ruhig, dazu: (amFluegel(W) ? ['violinen', 'celli'] : []).filter(x => x !== id && (A[x] || id !== 'violinen')).map(x => eigeneStimme(W, x)) })); }
+export function bereiteVor() {
+  const L = Object.values(WERKE).flatMap(W => (amFluegel(W) ? ['violinen', 'celli', 'chor'] : ['chor']).map(id => [W, id])), ruhe = window.requestIdleCallback || (f => setTimeout(f, 60)), weiter = () => { const q = L.shift(); if (!q) return; eigeneStimme(...q); ruhe(weiter); }; ruhe(weiter);
+}
 const GIPFEL = 1.05; // so lange schwillt das kurze Beckenrollen an
 
 // Akkordlage mit wenig Bewegung zur vorigen; Terz und Septime sind wichtiger als der Grundton
@@ -63,6 +69,7 @@ export class Kapelle {
   advance(bis) {
     const jetzt = this.klang.ctx.currentTime, dt = this.uhr == null ? 0 : jetzt - this.uhr; this.uhr = jetzt; const q = 1 - Math.exp(-dt / .45); for (const g of GEFUEHLE) this.f[g.id] += (this.soll[g.id] - this.f[g.id]) * q; this.welle_ *= Math.exp(-dt / 1.6); for (const k in this.extra) this.extra[k] *= Math.exp(-dt / 1.8);
     if (this.phase === 'aus') return; this._pegel(jetzt, .16); const w = this.phase === 'spielt' ? this.naechster() : this.stil; if (w === this.stil) this.naechst = null; else if (this.naechst?.id !== w) this.naechst = { id: w, seit: jetzt }; this.m.tick(jetzt, dt);
+    if (this.t < jetzt && !this.m.halt && (this.phase === 'spielt' || this.phase === 'schluss')) this.t = jetzt + .06; // Kam der Rechner nicht nach, holt niemand hastig Takte auf: Das Orchester atmet kurz und spielt weiter
     let n = 0; while ((this.phase === 'spielt' || this.phase === 'schluss') && !this.m.halt && this.t < bis && n++ < 40) this._schlag();
   }
 
@@ -163,7 +170,7 @@ export class Kapelle {
   // Chopin und Debussy: Der Flügel hat die Melodie für sich. Nach vier Takten setzen die Violinen mit ihrer eigenen Stimme ein, mit Glut und Sehnsucht auch die Celli
   get fluegelsingt() { return this.stil === 'chopin' || this.stil === 'debussy'; }
   eigen(k) { return this.fluegelsingt && !k.begleitet && (k.takt >= this.werk.lied + 4 || this.runde > 0 || this.f.glut > .45); }
-  _stimme(id) { const W = this.werk, A = W.eigene ||= {}, [von, bis, mitte, ruhig] = EIGEN[id]; return (A[id] ||= gegenstimme(W, { von, bis, mitte, ruhig, dazu: (this.fluegelsingt ? ['violinen', 'celli'] : []).filter(x => x !== id && (A[x] || id !== 'violinen')).map(x => this._stimme(x)) })); }
+  _stimme(id) { return eigeneStimme(this.werk, id); }
   _antwortet(k) {
     if (!this.eigen(k)) return; const { glut: G, sehn: S } = this.f; this.eigenes('violinen', k, { v: .3 + .36 * G + .14 * S }); if (S > .5 || G > .5) this.eigenes('celli', k, { v: .2 + .3 * G + .24 * clamp((S - .4) / .6) });
   }

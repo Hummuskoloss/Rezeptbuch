@@ -7,10 +7,10 @@ import { goldlinie, schwebelinie } from './linien.js';
 
 // c: so viele Cent zu tief beginnt die Gruppe. Von ganz unten steigt ihre Linie durch den Saal hinauf zur goldenen
 export const GRUPPEN = [
-  { name: 'das Holz', fertig: 'Das Holz stimmt.', ids: ['floeten', 'oboen', 'klarinetten', 'fagotte'], toene: { floeten: [81], klarinetten: [69], fagotte: [57] }, c: 94 },
-  { name: 'das Blech', fertig: 'Das Blech stimmt.', ids: ['hoerner', 'trompeten', 'posaunen'], toene: { hoerner: [57], trompeten: [69], posaunen: [45, 57] }, c: 103 },
-  { name: 'die tiefen Streicher', fertig: 'Celli und Bässe stimmen.', ids: ['celli', 'kontrabass', 'pauken', 'fluegel'], toene: { celli: [45, 57], kontrabass: [33] }, c: 112 },
-  { name: 'die hohen Streicher', fertig: 'Jetzt stimmt das ganze Orchester.', ids: ['violinen', 'bratschen', 'harfe', 'glocken', 'chor'], toene: { violinen: [69, 81], bratschen: [57] }, c: 98 },
+  { name: 'the woodwinds', fertig: 'The woodwinds are in tune.', ids: ['floeten', 'oboen', 'klarinetten', 'fagotte'], toene: { floeten: [81], klarinetten: [69], fagotte: [57] }, c: 94 },
+  { name: 'the brass', fertig: 'The brass is in tune.', ids: ['hoerner', 'trompeten', 'posaunen'], toene: { hoerner: [57], trompeten: [69], posaunen: [45, 57] }, c: 103 },
+  { name: 'the low strings', fertig: 'Cellos and basses are in tune.', ids: ['celli', 'kontrabass', 'pauken', 'fluegel'], toene: { celli: [45, 57], kontrabass: [33] }, c: 112 },
+  { name: 'the high strings', fertig: 'Now the whole orchestra is in tune.', ids: ['violinen', 'bratschen', 'harfe', 'glocken', 'chor'], toene: { violinen: [69, 81], bratschen: [57] }, c: 98 },
 ];
 const TIEF = 124, HOCH = 56; // so weit lässt sich eine Gruppe verstimmen, in Cent
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rnd = a => (Math.random() * 2 - 1) * a, wahl = a => a[Math.floor(Math.random() * a.length)];

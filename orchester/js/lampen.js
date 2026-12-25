@@ -6,7 +6,7 @@ import { hex, misch } from './saal.js';
 import { fenster, punkt } from './fenster.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
-const MESSING = hex('#c18a3a'), MHELL = hex('#ffe3a0'), MTIEF = hex('#4a2c16'), HELL = [1, .97, .86], STUFE = { glut: ['zart', 'warm', 'lodernd', 'gewaltig'], wind: ['ruhig', 'bewegt', 'stürmisch'], licht: ['dunkel', 'dämmrig', 'hell', 'strahlend'], dampf: ['klar', 'dunstig', 'verhangen', 'entrückt'], sehn: ['streng', 'gefasst', 'innig', 'schwärmend'] };
+const MESSING = hex('#c18a3a'), MHELL = hex('#ffe3a0'), MTIEF = hex('#4a2c16'), HELL = [1, .97, .86], STUFE = { glut: ['tender', 'warm', 'blazing', 'mighty'], wind: ['calm', 'lively', 'stormy'], licht: ['dark', 'dusky', 'bright', 'radiant'], dampf: ['clear', 'hazy', 'veiled', 'dreamlike'], sehn: ['strict', 'composed', 'heartfelt', 'rapturous'] };
 // Beim Wind sind es drei Stufen, beim Licht liegt die Mitte zwischen dämmrig und hell: Genau dort wechselt auch das Stück
 export const wort = (id, v) => { const S = STUFE[id]; return S[Math.min(S.length - 1, Math.floor(v * S.length))]; };
 // Mantel und Spitze jeder Flamme
@@ -15,7 +15,7 @@ const FLAMME = { glut: ['#ff6a1f', '#c92c12', '#ffb03a'], wind: ['#8fb7cf', '#5f
 export class Lampen {
   constructor(ort, { zieh = () => {}, fass = () => {}, los = () => {} } = {}) {
     this.l = GEFUEHLE.map((g, i) => {
-      const e = document.createElement('div'); e.className = 'lampe'; e.tabIndex = -1; e.dataset.id = g.id; for (const [k, v] of Object.entries({ role: 'slider', 'aria-label': `${g.name}, von ${g.von} bis ${g.bis}`, 'aria-orientation': 'vertical', 'aria-valuemin': 0, 'aria-valuemax': 100 })) e.setAttribute(k, v);
+      const e = document.createElement('div'); e.className = 'lampe'; e.tabIndex = -1; e.dataset.id = g.id; for (const [k, v] of Object.entries({ role: 'slider', 'aria-label': `${g.name}, from ${g.von} to ${g.bis}`, 'aria-orientation': 'vertical', 'aria-valuemin': 0, 'aria-valuemax': 100 })) e.setAttribute(k, v);
       e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = g.name; ort.append(e); const q = { ...g, i, e, v: 0, z: 0, an: 0, brennt: false, hand: false, ueber: 0, F: FLAMME[g.id].map(hex), ph: i * 1.7, ruf: 0 };
       e.addEventListener('pointerdown', ev => { if (!q.brennt || q.hand) return; ev.preventDefault(); e.focus({ preventScroll: true }); try { e.setPointerCapture(ev.pointerId); } catch {} Object.assign(q, { hand: true, pid: ev.pointerId, y0: ev.clientY, v0: q.v, weit: 0 }); e.classList.add('hand'); fass(q); });
       e.addEventListener('pointermove', ev => { if (!q.hand || ev.pointerId !== q.pid) return; q.weit = Math.max(q.weit, Math.abs(ev.clientY - q.y0)); if (q.weit < 5) return; this.setze(q.id, q.v0 + (q.y0 - ev.clientY) / fenster.s / (this.hub * .92)); zieh(q); });

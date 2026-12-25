@@ -1,40 +1,40 @@
 // Besetzung: die Gruppen des Orchesters mit dem Chor, die fünf Gefühle und die sechs Komponisten. Alles ist frei kombinierbar.
 
 export const SECTIONS = [
-  { id: 'violinen', name: 'Violinen', eine: 'die Violinen', wem: 'den Violinen', farbe: '#f4a73c', lage: [62, 91, 76] },
-  { id: 'bratschen', name: 'Bratschen', eine: 'die Bratschen', wem: 'den Bratschen', farbe: '#d86a3d', lage: [52, 76, 63] },
-  { id: 'celli', name: 'Celli', eine: 'die Celli', wem: 'den Celli', farbe: '#c33a55', lage: [45, 67, 58] },
-  { id: 'kontrabass', name: 'Kontrabässe', eine: 'die Kontrabässe', wem: 'den Kontrabässen', farbe: '#6a4fc0', lage: [28, 50, 38] },
-  { id: 'harfe', name: 'Harfe', eine: 'die Harfe', wem: 'der Harfe', farbe: '#f6c3d6', lage: [50, 92, 70] },
-  { id: 'fluegel', name: 'Flügel', eine: 'der Flügel', wem: 'dem Flügel', farbe: '#e9dcc0', lage: [48, 88, 70] },
-  { id: 'floeten', name: 'Flöten', eine: 'die Flöten', wem: 'den Flöten', farbe: '#8ed4f5', lage: [67, 94, 79] },
-  { id: 'oboen', name: 'Oboen', eine: 'die Oboen', wem: 'den Oboen', farbe: '#d3d94f', lage: [62, 86, 74] },
-  { id: 'klarinetten', name: 'Klarinetten', eine: 'die Klarinetten', wem: 'den Klarinetten', farbe: '#36b3a0', lage: [52, 82, 68] },
-  { id: 'fagotte', name: 'Fagotte', eine: 'die Fagotte', wem: 'den Fagotten', farbe: '#b08a3e', lage: [38, 67, 53] },
-  { id: 'hoerner', name: 'Hörner', eine: 'die Hörner', wem: 'den Hörnern', farbe: '#3f9a63', lage: [48, 73, 60] },
-  { id: 'trompeten', name: 'Trompeten', eine: 'die Trompeten', wem: 'den Trompeten', farbe: '#ff5a3c', lage: [57, 82, 71] },
-  { id: 'posaunen', name: 'Posaunen', eine: 'die Posaunen', wem: 'den Posaunen', farbe: '#b0458f', lage: [43, 67, 55] },
-  { id: 'pauken', name: 'Pauken', eine: 'die Pauken', wem: 'den Pauken', farbe: '#3f63c9', lage: [41, 54, 47] },
-  { id: 'glocken', name: 'Glockenspiel', eine: 'das Glockenspiel', wem: 'dem Glockenspiel', farbe: '#fff0a8', lage: [79, 100, 90] },
-  { id: 'chor', name: 'Chor', eine: 'der Chor', wem: 'dem Chor', farbe: '#c9b1f5', lage: [58, 81, 69] },
+  { id: 'violinen', name: 'Violins', eine: 'the violins', farbe: '#f4a73c', lage: [62, 91, 76] },
+  { id: 'bratschen', name: 'Violas', eine: 'the violas', farbe: '#d86a3d', lage: [52, 76, 63] },
+  { id: 'celli', name: 'Cellos', eine: 'the cellos', farbe: '#c33a55', lage: [45, 67, 58] },
+  { id: 'kontrabass', name: 'Double basses', eine: 'the double basses', farbe: '#6a4fc0', lage: [28, 50, 38] },
+  { id: 'harfe', name: 'Harp', eine: 'the harp', einzeln: true, farbe: '#f6c3d6', lage: [50, 92, 70] },
+  { id: 'fluegel', name: 'Piano', eine: 'the piano', einzeln: true, farbe: '#e9dcc0', lage: [48, 88, 70] },
+  { id: 'floeten', name: 'Flutes', eine: 'the flutes', farbe: '#8ed4f5', lage: [67, 94, 79] },
+  { id: 'oboen', name: 'Oboes', eine: 'the oboes', farbe: '#d3d94f', lage: [62, 86, 74] },
+  { id: 'klarinetten', name: 'Clarinets', eine: 'the clarinets', farbe: '#36b3a0', lage: [52, 82, 68] },
+  { id: 'fagotte', name: 'Bassoons', eine: 'the bassoons', farbe: '#b08a3e', lage: [38, 67, 53] },
+  { id: 'hoerner', name: 'Horns', eine: 'the horns', farbe: '#3f9a63', lage: [48, 73, 60] },
+  { id: 'trompeten', name: 'Trumpets', eine: 'the trumpets', farbe: '#ff5a3c', lage: [57, 82, 71] },
+  { id: 'posaunen', name: 'Trombones', eine: 'the trombones', farbe: '#b0458f', lage: [43, 67, 55] },
+  { id: 'pauken', name: 'Timpani', eine: 'the timpani', farbe: '#3f63c9', lage: [41, 54, 47] },
+  { id: 'glocken', name: 'Glockenspiel', eine: 'the glockenspiel', einzeln: true, farbe: '#fff0a8', lage: [79, 100, 90] },
+  { id: 'chor', name: 'Choir', eine: 'the choir', einzeln: true, farbe: '#c9b1f5', lage: [58, 81, 69] },
 ];
 export const SEC = Object.fromEntries(SECTIONS.map((s, i) => [s.id, Object.assign(s, { i })]));
 // Wer mitspielt, aber keinen eigenen Platz auf dem Bild hat
 export const PLATZ = { solovioline: 'violinen', solocello: 'celli', cembalo: 'fluegel', celesta: 'glocken' };
 
 export const GEFUEHLE = [
-  { id: 'glut', name: 'Glut', von: 'zart', bis: 'gewaltig', farbe: '#ff7a2e' },
-  { id: 'wind', name: 'Wind', von: 'ruhend', bis: 'stürmisch', farbe: '#9fc4d8' },
-  { id: 'licht', name: 'Licht', von: 'dunkel', bis: 'strahlend', farbe: '#ffd95e' },
-  { id: 'dampf', name: 'Dampf', von: 'klar', bis: 'entrückt', farbe: '#e6e2da' },
-  { id: 'sehn', name: 'Sehnsucht', von: 'streng', bis: 'schwärmend', farbe: '#f08a9c' },
+  { id: 'glut', name: 'Fire', von: 'tender', bis: 'mighty', farbe: '#ff7a2e' },
+  { id: 'wind', name: 'Wind', von: 'calm', bis: 'stormy', farbe: '#9fc4d8' },
+  { id: 'licht', name: 'Light', von: 'dark', bis: 'radiant', farbe: '#ffd95e' },
+  { id: 'dampf', name: 'Steam', von: 'clear', bis: 'dreamlike', farbe: '#e6e2da' },
+  { id: 'sehn', name: 'Longing', von: 'strict', bis: 'rapturous', farbe: '#f08a9c' },
 ];
 
 export const KOMPONISTEN = [
   { id: 'vivaldi', name: 'Vivaldi' },
   { id: 'beethoven', name: 'Beethoven' },
   { id: 'chopin', name: 'Chopin' },
-  { id: 'tschaikowski', name: 'Tschaikowski' },
+  { id: 'tschaikowski', name: 'Tchaikovsky' },
   { id: 'debussy', name: 'Debussy' },
   { id: 'glass', name: 'Philip Glass' },
 ];

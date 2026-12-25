@@ -25,7 +25,7 @@ const PLACES = {
   chor: { pan: 0, tiefe: .84, breite: .34, teilt: 62, g: 1, hz: [850, 15000], hall: 1.25 }, // Frauen links, Männer rechts. Leise schließt der Filter den Mund zum Summen
   orgel: { pan: 0, tiefe: .95, breite: .4, g: .7, hz: [1800, 10000] },
 };
-// Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher
+// Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher. Der Browser rechnet sie schon beim Entpacken um, nebenher, ohne das Spiel aufzuhalten
 const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal', 'chor']);
 const MAXV = { harfe: 26, chor: 24, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5, solocello: 5, schwebe: 9 };
 const REIHUM = new Set(['spic', 'pizz']); // bei kurzen Tönen sind die beiden Lagen zwei verschiedene Bogenstriche, keine Lautstärken
@@ -33,15 +33,10 @@ const REIHUM = new Set(['spic', 'pizz']); // bei kurzen Tönen sind die beiden L
 const ORDNER = new URL('../samples/', import.meta.url);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+// Ein Filter, der seine Kurve nur einmal je Block neu berechnet (375-mal in der Sekunde) statt für jeden Abtastwert: nicht zu hören, aber viel billiger
+const sparsam = f => { for (const p of [f.frequency, f.detune, f.Q, f.gain]) try { p.automationRate = 'k-rate'; } catch {} return f; };
 export const levelGain = v => (v <= .004 ? 0 : 10 ** ((-25 + 25 * Math.pow(v, .8)) / 20));
 
-// Halbe Abtastrate für Instrumente ohne Höhen: ein Filter mit acht Gewichten je Seite, ausgeschrieben, weil es über Millionen Punkte läuft
-const [H1, H3, H5, H7, H9, H11, H13, H15] = [1, 3, 5, 7, 9, 11, 13, 15].map(k => Math.sin(Math.PI * k / 2) / (Math.PI * k) * (.54 + .46 * Math.cos(Math.PI * k / 16)));
-function halfband(x) {
-  const n = x.length >> 1, out = new Float32Array(n);
-  for (let i = 15, c = 30; i < n - 15; i++, c += 2) out[i] = x[c] * .5 + H1 * (x[c - 1] + x[c + 1]) + H3 * (x[c - 3] + x[c + 3]) + H5 * (x[c - 5] + x[c + 5]) + H7 * (x[c - 7] + x[c + 7]) + H9 * (x[c - 9] + x[c + 9]) + H11 * (x[c - 11] + x[c + 11]) + H13 * (x[c - 13] + x[c + 13]) + H15 * (x[c - 15] + x[c + 15]);
-  return out;
-}
 // Fouriertransformation an Ort und Stelle, Winkel und Reihenfolge aus Tabellen
 function fourier(N) {
   const C = new Float64Array(N / 2), S = new Float64Array(N / 2), U = new Uint32Array(N); for (let i = 0; i < N / 2; i++) { C[i] = Math.cos(2 * Math.PI * i / N); S[i] = -Math.sin(2 * Math.PI * i / N); } for (let i = 1; i < N; i++) U[i] = U[i >> 1] >> 1 | (i & 1 ? N >> 1 : 0);
@@ -53,34 +48,34 @@ function fourier(N) {
 
 // Der Nachhall eines großen Saals: dichtes Rauschen, das in jeder Tonlage anders lange ausklingt, links und rechts unabhängig.
 // Bewusst ohne einzelne Echos: die färben Streicher metallisch.
-function saalantwort(ctx, { sek, vor, auf, rt, ton }) {
-  const sr = ctx.sampleRate, n = Math.round(sek * sr), b = ctx.createBuffer(2, n, sr), HZ = [90, 180, 355, 710, 1400, 2800, 5600, 11000], GLEICH = [.7, .5, .25, .1, 0, 0, 0, 0]; let s = 20260;
-  const r = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; }, i0 = Math.round(vor * sr), aus = [b.getChannelData(0), b.getChannelData(1)];
+function saalantwort(ctx, { sek, bis, vor, auf, rt, ton }) { // bis: danach ist der Hall zu leise, um ihn noch zu rechnen
+  const sr = ctx.sampleRate, n = Math.round(sek * sr), m = Math.round(bis * sr), b = ctx.createBuffer(2, m, sr), HZ = [90, 180, 355, 710, 1400, 2800, 5600, 11000], GLEICH = [.7, .5, .25, .1, 0, 0, 0, 0]; let s = 20260;
+  const r = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; }, i0 = Math.round(vor * sr), aus = [new Float32Array(n), new Float32Array(n)];
   HZ.forEach((hz, k) => {
     if (hz > sr * .45) return; const w = 2 * Math.PI * hz / sr, al = Math.sin(w) / (2 * 1.41), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0, g = 10 ** (ton[k] / 20), ab = Math.exp(-6.91 / (rt[k] * sr)), au = Math.exp(-1 / (auf * sr)), ge = GLEICH[k], u = Math.sqrt(1 - ge * ge);
     const X1 = [0, 0], X2 = [0, 0], Y1 = [0, 0], Y2 = [0, 0]; let e = g, h = 1;
     for (let i = i0; i < n; i++) { const m = r(), ein = e * (1 - h); e *= ab; h *= au; for (let c = 0; c < 2; c++) { const x = m * ge + r() * u, y = b0 * (x - X2[c]) - a1 * Y1[c] - a2 * Y2[c]; X2[c] = X1[c]; X1[c] = x; Y2[c] = Y1[c]; Y1[c] = y; aus[c][i] += y * ein; } }
   });
-  let q = 0; for (const a of aus) for (let i = 0; i < n; i++) q += a[i] * a[i]; q = 1 / Math.sqrt(q / 2); for (const a of aus) for (let i = 0; i < n; i++) a[i] *= q * Math.min(1, (n - i) / (sr * .08)); return b;
+  let q = 0; for (const a of aus) for (let i = 0; i < n; i++) q += a[i] * a[i]; q = 1 / Math.sqrt(q / 2); aus.forEach((a, c) => { const z = b.getChannelData(c); for (let i = 0; i < m; i++) z[i] = a[i] * q * Math.min(1, (m - i) / (sr * .3)); }); return b;
 }
 
 export class Klang {
   constructor(ctx) {
     this.ctx = ctx; this.inst = {}; this.voices = {}; this.bus = {}; this.rr = 0;
-    const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, tief = (typ, hz, db) => { const f = ctx.createBiquadFilter(); f.type = typ; f.frequency.value = hz; if (db != null) f.gain.value = db; else f.Q.value = .4; return f; };
+    const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, tief = (typ, hz, db) => { const f = ctx.createBiquadFilter(); f.type = typ; f.frequency.value = hz; if (db != null) f.gain.value = db; else f.Q.value = .4; return sparsam(f); };
     this.musik = g(.5); this.hallIn = g(1); this.hallOut = g(1); this.fernOut = g(0); this.trocken = g(1); this.raum = g(1); this.schleier = tief('lowpass', 18000); this.luft = tief('highshelf', 6500, -.5); this.glut = tief('peaking', 330, 0); this.glut.Q.value = .5; this.hallTon = tief('lowpass', 16000);
     const c = this.comp = ctx.createDynamicsCompressor(); c.threshold.value = -17; c.knee.value = 20; c.ratio.value = 1.9; c.attack.value = .03; c.release.value = .4;
     const l = this.limit = ctx.createDynamicsCompressor(); l.threshold.value = -4; l.knee.value = 2; l.ratio.value = 18; l.attack.value = .002; l.release.value = .14;
     this.master = g(.9); this.aus = g(1);
     this.trocken.connect(this.schleier); this.schleier.connect(this.luft); this.hallOut.connect(this.hallTon); this.fernOut.connect(this.hallTon); this.hallTon.connect(this.luft); this.luft.connect(this.glut); this.glut.connect(this.musik);
     // Dampf: Der Klang läuft zweimal, ganz langsam gegeneinander wandernd, durch den Nebel. So verliert er seine Umrisse, ohne in Hall zu versinken
-    const lfo = (hz, tiefe, ziel) => { const o = ctx.createOscillator(), w = g(tiefe); o.frequency.value = hz; o.connect(w); w.connect(ziel); o.start(); return w; }; this.wolke = g(0); const fern = tief('lowpass', 3000), hoch = tief('highpass', 170); this.trocken.connect(hoch); hoch.connect(this.wolke); for (const [seite, zeit, hz, weg] of [[-.8, .023, .109, .0034], [.8, .037, .079, .0046]]) { const d = ctx.createDelay(.1), q = ctx.createStereoPanner(); d.delayTime.value = zeit; q.pan.value = seite; lfo(hz, weg, d.delayTime); this.wolke.connect(d); d.connect(q); q.connect(fern); } fern.connect(this.luft); this.ziehen = lfo(.063, 0, this.schleier.detune); this._enger(this.musik, c, .86, .14); c.connect(l); this.raum.connect(l); l.connect(this.master); this.master.connect(this.aus); this.aus.connect(ctx.destination);
+    const lfo = (hz, tiefe, ziel) => { const o = ctx.createOscillator(), w = g(tiefe); o.frequency.value = hz; o.connect(w); w.connect(ziel); o.start(); return w; }; this.wolke = g(0); this.neblig = g(1); const fern = tief('lowpass', 3000), hoch = tief('highpass', 170); this.nebelEin = hoch; hoch.connect(this.wolke); for (const [seite, zeit, hz, weg] of [[-.8, .023, .109, .0034], [.8, .037, .079, .0046]]) { const d = ctx.createDelay(.1), q = ctx.createStereoPanner(); d.delayTime.value = zeit; q.pan.value = seite; lfo(hz, weg, d.delayTime); this.wolke.connect(d); d.connect(q); q.connect(fern); } fern.connect(this.neblig); this.ziehen = lfo(.063, 0, this.schleier.detune); this.ziehen.disconnect(); this._enger(this.musik, c, .86, .14); c.connect(l); this.raum.connect(l); l.connect(this.master); this.master.connect(this.aus); this.aus.connect(ctx.destination);
     this.pegel = ctx.createAnalyser(); this.pegel.fftSize = 1024; this.pegel.smoothingTimeConstant = .6; this.master.connect(this.pegel); this._buf = new Float32Array(1024);
     // Der Hall füllt den ganzen Raum: jede Seite bekommt auch einen Teil der anderen
     const sp = ctx.createChannelSplitter(2), me = this.hallMix = ctx.createChannelMerger(2); this.hallIn.channelCount = 2; this.hallIn.channelCountMode = 'explicit'; this.hallIn.connect(sp); for (const a of [0, 1]) for (const z of [0, 1]) { const q = g(a === z ? .84 : .54); sp.connect(q, a); q.connect(me, 0, z); }
     for (const [id, p] of Object.entries(PLACES)) {
       const b = this.bus[id] = { p, level: 0 };
-      b.filt = ctx.createBiquadFilter(); b.filt.type = 'lowpass'; b.filt.Q.value = .3; b.filt.frequency.value = p.hz[0];
+      b.filt = ctx.createBiquadFilter(); b.filt.type = 'lowpass'; b.filt.Q.value = .3; b.filt.frequency.value = p.hz[0]; sparsam(b.filt);
       b.lev = g(0); b.duck = g(1); b.in = (p.breite ? [-1, 1] : [0]).map(s => { const q = ctx.createStereoPanner(); q.pan.value = clamp(p.pan + s * (p.breite || 0), -1, 1); q.connect(b.filt); return q; });
       let ende = b.filt; if (p.bauch) { const w = tief('peaking', 350, p.bauch); w.Q.value = .6; ende.connect(w); ende = w; } if (p.luft) { const h = tief('highshelf', 4600, p.luft); ende.connect(h); ende = h; } if (p.steg) { const s = tief('peaking', 2800, p.steg); s.Q.value = .8; ende.connect(s); ende = s; } if (p.nase) { const n = tief('peaking', 1550, p.nase); n.Q.value = 1.8; ende.connect(n); ende = n; } ende.connect(b.lev); b.lev.connect(b.duck);
       b.dry = g(p.g * (.92 - .42 * p.tiefe)); b.wet = g(p.g * (p.hall || 1) * (.34 + .34 * p.tiefe)); b.duck.connect(b.dry); b.duck.connect(b.wet); b.dry.connect(this.trocken); b.wet.connect(this.hallIn);
@@ -93,11 +88,11 @@ export class Klang {
 
   // Lädt die ersten Aufnahmen und kehrt zurück; der Rest kommt im Hintergrund nach (this.rest)
   async load({ onBytes = () => {}, onReady = () => {}, order, erst } = {}) {
-    const ri = await fetch(new URL('index.json', ORDNER)); if (!ri.ok) throw new Error('Klangverzeichnis fehlt');
+    const ri = await fetch(new URL('index.json', ORDNER)); if (!ri.ok) throw new Error('Sample index missing');
     const idx = this.idx = await ri.json(), names = order || Object.keys(idx), vorn = names.slice(0, erst || names.length), total = vorn.reduce((a, n) => a + idx[n].b, 0); let done = 0;
     this._raum();
     const holen = async n => {
-      const zaehlt = vorn.includes(n), r = await fetch(new URL(idx[n].f, ORDNER)); if (!r.ok) throw new Error('Datei fehlt: ' + idx[n].f);
+      const zaehlt = vorn.includes(n), r = await fetch(new URL(idx[n].f, ORDNER)); if (!r.ok) throw new Error('File missing: ' + idx[n].f);
       if (!r.body) { const a = await r.arrayBuffer(); if (zaehlt) onBytes((done += a.byteLength) / total); return a; }
       const rd = r.body.getReader(), parts = []; let len = 0;
       for (;;) { const { done: d, value } = await rd.read(); if (d) break; parts.push(value); len += value.length; if (zaehlt) onBytes(Math.min(1, (done += value.length) / total)); }
@@ -109,14 +104,12 @@ export class Klang {
   }
 
   async _unpack(name, data) {
-    const ctx = this.ctx; const full = await new Promise((ok, no) => { const p = ctx.decodeAudioData(data, ok, no); if (p && p.catch) p.catch(no); });
+    const ctx = this.ctx, halb = HALB.has(name) && ctx.sampleRate > 40000, werk = halb ? new OfflineAudioContext(2, 1, ctx.sampleRate / 2) : ctx; const full = await new Promise((ok, no) => { const p = werk.decodeAudioData(data, ok, no); if (p && p.catch) p.catch(no); });
     const x = full.getChannelData(0), sr = full.sampleRate; let k = 0, m = 0;
     for (let i = 0; i < sr * .45; i++) { const a = Math.abs(x[i]); if (a > m) { m = a; k = i; } }
     const off = k / sr - .2; // jeder Browser schneidet MP3-Anfänge anders, das Klicksignal zeigt den wahren Versatz
-    const halb = sr > 40000 && HALB.has(name), ein = this.idx[name].k === 1 || full.numberOfChannels < 2;
-    let buf = full; if (halb || (ein && full.numberOfChannels > 1)) {
-      const kan = ein ? 1 : 2, n = halb ? full.length >> 1 : full.length; buf = ctx.createBuffer(kan, n, halb ? sr / 2 : sr); for (let c = 0; c < kan; c++) { let q = full.getChannelData(c); if (ein && full.numberOfChannels > 1 && this.idx[name].k !== 1) { const p = full.getChannelData(1), z = new Float32Array(q.length); for (let i = 0; i < z.length; i++) z[i] = (q[i] + p[i]) * .62; q = z; } buf.copyToChannel(halb ? halfband(q) : q, c); }
-    }
+    const ein = this.idx[name].k === 1 || full.numberOfChannels < 2;
+    let buf = full; if (ein && full.numberOfChannels > 1) { buf = ctx.createBuffer(1, full.length, sr); buf.copyToChannel(x, 0); }
     if (name === 'saal') return this._saal(buf, off);
     const arts = {}; for (const z of this.idx[name].z) ((arts[z.a] ||= [])[z.l] ||= []).push(z);
     for (const a of Object.values(arts)) for (const l of a) l && l.sort((p, q) => p.m - q.m);
@@ -129,14 +122,23 @@ export class Klang {
   }
   _raum() {
     const ctx = this.ctx, falt = o => { const c = ctx.createConvolver(); c.normalize = false; c.buffer = saalantwort(ctx, o); return c; };
-    this.conv = falt({ sek: 2.7, vor: .016, auf: .02, rt: [2.4, 2.35, 2.25, 2.1, 1.95, 1.6, 1.1, .65], ton: [-2, -1, 0, 0, -.5, -2, -5.5, -11] }); this.hallMix.connect(this.conv); this.conv.connect(this.hallOut);
-    this.fern = falt({ sek: 5.4, vor: .04, auf: .11, rt: [5, 5, 4.8, 4.4, 3.6, 2.4, 1.2, .6], ton: [-4, -1, 0, 0, -2, -7, -14, -22] }); this.hallMix.connect(this.fern); this.fern.connect(this.fernOut);
+    this.conv = falt({ sek: 2.7, bis: 2.4, vor: .016, auf: .02, rt: [2.4, 2.35, 2.25, 2.1, 1.95, 1.6, 1.1, .65], ton: [-2, -1, 0, 0, -.5, -2, -5.5, -11] }); this.hallMix.connect(this.conv); this.conv.connect(this.hallOut);
+    this.fern = falt({ sek: 5.4, bis: 4.4, vor: .04, auf: .11, rt: [5, 5, 4.8, 4.4, 3.6, 2.4, 1.2, .6], ton: [-4, -1, 0, 0, -2, -7, -14, -22] }); this.fern.connect(this.fernOut); this.fernAn = false;
   }
   // Dampf rückt alles hinter einen Schleier: Die Kanten verschwinden, der Klang wandert langsam in sich, und der Saal bleibt dabei fast so trocken wie zuvor.
   // saal unter 1 ist ein kleinerer Raum mit weniger Nachhall, glanz hebt oder senkt die Höhen (dB)
   dampf(x, t = this.ctx.currentTime, tau = .5, saal = 1, glanz = 0) {
-    const S = saal + (1 - saal) * .4 * x ** 3, laut = 1 + .55 * (1 - S), p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }, q = x * x; this._licht = [glanz, x]; p(this.trocken.gain, laut * (1 - .32 * q)); p(this.wolke.gain, .74 * x ** 1.6);
-    p(this.hallOut.gain, laut * S * (.8 - .06 * x)); p(this.fernOut.gain, .13 * q); p(this.schleier.frequency, 18000 * .115 ** (x ** 1.5)); p(this.hallTon.frequency, 16000 * .16 ** x); p(this.ziehen.gain, 1100 * q); this._farbe(t, tau);
+    this._saal = saal; const S = saal + (1 - saal) * .4 * x ** 3, laut = 1 + .55 * (1 - S), p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }, q = x * x; this._licht = [glanz, x]; p(this.trocken.gain, laut * (1 - .32 * q)); p(this.wolke.gain, .74 * x ** 1.6);
+    p(this.hallOut.gain, laut * S * (.8 - .06 * x)); p(this.fernOut.gain, this.sparen ? 0 : .13 * clamp((q - .25) / .75)); this._nebel(x, t); p(this.schleier.frequency, 18000 * .115 ** (x ** 1.5)); p(this.hallTon.frequency, 16000 * .16 ** x); p(this.ziehen.gain, 1100 * q); this._farbe(t, tau);
+  }
+  // Wolke und Fernhall rechnen auch, wenn niemand sie hört. Deshalb hängen sie nur am Klang, solange Dampf da ist
+  _nebel(x, t) {
+    const W = x > .02 && !(this.sparen > 1), F = x > .5 && !this.sparen; if (W && !this.wolkeAn) { this.trocken.connect(this.nebelEin); this.neblig.connect(this.luft); this.ziehen.connect(this.schleier.detune); } if (F && !this.fernAn) this.hallMix.connect(this.fern); if (W) this.wolkeAn = true; if (F) this.fernAn = true; this._klar = W && F ? 0 : t + 3;
+  }
+  _lichten(t) { if (!this._klar || t < this._klar) return; const x = this._licht?.[1] || 0; this._klar = 0; if (this.wolkeAn && (x <= .02 || this.sparen > 1)) { this.trocken.disconnect(this.nebelEin); this.neblig.disconnect(); this.ziehen.disconnect(); this.wolkeAn = false; } if (this.fernAn && (x <= .5 || this.sparen)) { this.hallMix.disconnect(this.fern); this.fernAn = false; } }
+  // Reißt der Ton ab, weil der Rechner nicht nachkommt, gibt der Klang etwas Glanz auf: erst den Fernhall, dann die Wolke, und weniger Töne klingen übereinander aus. Der Browser zählt die Lücken mit, wo er es kann
+  wache(t = this.ctx.currentTime) {
+    this._lichten(t); const s = this.ctx.playbackStats, n = s?.underrunEvents ?? s?.fallbackFramesEvents; if (n == null || t < (this._wt || 0)) return; this._wt = t + 1.5; const neu = n - (this._wn ?? n); this._wn = n; if (neu > 2 && (this.sparen || 0) < 2) { this.sparen = (this.sparen || 0) + 1; const [glanz, x] = this._licht || [0, 0]; this.dampf(x, t, .8, this._saal, glanz); }
   }
   // Sehnsucht: streng klingt schlank und hell, schwärmend dunkel und voll
   waerme(x, t = this.ctx.currentTime, tau = .5) { this._sehn = x; this._farbe(t, tau); }
@@ -191,7 +193,7 @@ export class Klang {
   // Das echte Ende des Tons: der Bogen verlässt die Saite, sie schwingt noch nach. Kurzes Loslassen nimmt nur ein wenig davon
   _ausklang(I, z, rate, haupt, ziel, te, v, rel) {
     const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), L = z.rl / rate, kurz = clamp(rel / .3, .35, 1); s.buffer = I.buf; s.playbackRate.value = rate; g.gain.setValueAtTime(0, te); g.gain.linearRampToValueAtTime(v * (kurz < .6 ? .7 * kurz : .42 + .36 * kurz), te + .05);
-    if (kurz < 1) g.gain.setTargetAtTime(0, te + (kurz < .6 ? .06 : .1), .05 + .2 * kurz); s.connect(g); g.connect(ziel); s.start(te, z.rs + I.off); s.stop(te + L); return s;
+    if (kurz < 1) g.gain.setTargetAtTime(0, te + (kurz < .6 ? .06 : .1), .05 + .2 * kurz); s.connect(g); g.connect(ziel); s.start(te, z.rs + I.off); s.stop(te + (kurz < 1 ? Math.min(L, .1 + 6 * (.05 + .2 * kurz)) : L)); return s;
   }
   _trim(id, t) {
     const list = this.voices[id] = this.voices[id].filter(v => v.ende > t), max = MAXV[id] || 16;
@@ -202,7 +204,7 @@ export class Klang {
   note(id, art, midi, t, o = {}) {
     if (!this.inst[id] || !this.inst[id].arts[art]) return { end() {}, voices: [] };
     const L = this.inst[id].arts[art].length, v = o.v ?? 1, dyn = o.dyn ?? this.bus[id].level * (.7 + .3 * v), out = []; let layers = [[0, 1]];
-    if (L > 1) { if (REIHUM.has(art)) layers = [[this.rr ^= 1, 1]]; else if (id === 'fluegel' || id === 'pauken') layers = [[dyn * v > (id === 'fluegel' ? .6 : .4) ? 1 : 0, 1]]; else { const hi = smooth(.46, .76, dyn); layers = hi < .04 ? [[0, 1]] : hi > .96 ? [[1, 1]] : [[0, Math.sqrt(1 - hi)], [1, Math.sqrt(hi)]]; } }
+    if (L > 1) { if (REIHUM.has(art)) layers = [[this.rr ^= 1, 1]]; else if (id === 'fluegel' || id === 'pauken') layers = [[dyn * v > (id === 'fluegel' ? .6 : .4) ? 1 : 0, 1]]; else { const hi = smooth(.46, .76, dyn); layers = hi < .08 ? [[0, 1]] : hi > .92 ? [[1, 1]] : [[0, Math.sqrt(1 - hi)], [1, Math.sqrt(hi)]]; } }
     for (const [ly, w] of layers) out.push(this._one(id, art, midi, t, v * w, ly, { ...o, cents: (o.cents || 0) + (Math.random() - .5) * 3 }));
     return { midi, voices: out, end: (te, rel) => { for (const x of out) x && x.end(te + Math.random() * .012, rel); } };
   }

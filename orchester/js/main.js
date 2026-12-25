@@ -3,7 +3,7 @@
 import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE, ANFANG } from './besetzung.js';
 import { waehleWerk, WERKE, MAPPE } from './stile.js';
 import { Klang } from './audio.js';
-import { Kapelle } from './kapelle.js';
+import { Kapelle, bereiteVor } from './kapelle.js';
 import { Raum, maleSaal, maleLandschaft, landschaft, STIMMUNG, hex, misch } from './saal.js';
 import { Leinwand } from './leinwand.js';
 import { Buehne, AMB } from './musiker.js';
@@ -31,10 +31,10 @@ function hinweis(text, dauer = 0) { if (text !== hinText) { hinText = text; if (
 const stueck = id => (kapelle?.stil === id && kapelle.werk && (phase === 'spiel' || phase === 'fermate') ? kapelle.werk : waehleWerk(id, lampen.werte, null)).titel;
 function szene(id) { const s = KOMP[id], e = $('szene'); szene.id = id; szene.satz = stueck(id); szene.neu = 0; e.querySelector('.name').textContent = s.name; e.querySelector('.zusatz').textContent = szene.satz; e.classList.add('da'); e.classList.remove('klein'); clearTimeout(szene.t); szene.t = setTimeout(() => e.classList.add('klein'), 6000); }
 // Zieht jemand Licht oder Wind über eine Grenze, steht sofort da, welches Stück gleich beginnt
-function kuendige() { const K = kapelle; let x = ''; if (phase === 'spiel' && K.phase === 'spielt' && K.werk) { if (K.naechst) x = KOMP[K.naechst.id].name; else { const W = waehleWerk(K.stil, K.soll, K.werk); if (W !== K.werk) x = W.titel; } } if (x !== kuendige.x) { kuendige.x = x; $('szene').querySelector('.gleich').textContent = x && 'gleich: ' + x; } }
+function kuendige() { const K = kapelle; let x = ''; if (phase === 'spiel' && K.phase === 'spielt' && K.werk) { if (K.naechst) x = KOMP[K.naechst.id].name; else { const W = waehleWerk(K.stil, K.soll, K.werk); if (W !== K.werk) x = W.titel; } } if (x !== kuendige.x) { kuendige.x = x; $('szene').querySelector('.gleich').textContent = x && 'next: ' + x; } }
 // Das Programmheft in der Hilfe: sechs Stücke je Komponist, für jede Verbindung von Licht und Wind eines
 function heft() {
-  const id = kapelle?.stil || wahl, jetzt = kapelle?.werk?.id; $('heft').querySelector('h3').textContent = `Das Programm von ${KOMP[id].name}`; const T = $('heft').querySelector('tbody'); T.replaceChildren(...['ruhig', 'bewegt', 'stürmisch'].map((w, i) => { const z = document.createElement('tr'), h = document.createElement('th'); h.scope = 'row'; h.textContent = w; z.append(h, ...[0, 1].map(l => { const d = document.createElement('td'), W = WERKE[MAPPE[id][l][i]]; d.textContent = W.titel; if (W.id === jetzt) { d.className = 'jetzt'; d.setAttribute('aria-current', 'true'); } return d; })); return z; }));
+  const id = kapelle?.stil || wahl, jetzt = kapelle?.werk?.id; $('heft').querySelector('h3').textContent = `The ${KOMP[id].name} program`; const T = $('heft').querySelector('tbody'); T.replaceChildren(...['calm', 'lively', 'stormy'].map((w, i) => { const z = document.createElement('tr'), h = document.createElement('th'); h.scope = 'row'; h.textContent = w; z.append(h, ...[0, 1].map(l => { const d = document.createElement('td'), W = WERKE[MAPPE[id][l][i]]; d.textContent = W.titel; if (W.id === jetzt) { d.className = 'jetzt'; d.setAttribute('aria-current', 'true'); } return d; })); return z; }));
 }
 const schild = $('schild'); let schildText = '';
 function zeigeSchild(x, y, text, zusatz = '') { const t = text + '|' + zusatz; if (t !== schildText) { schildText = t; schild.firstElementChild.textContent = text; schild.lastElementChild.textContent = zusatz; zeigeSchild.b = schild.offsetWidth; } const b = zeigeSchild.b || 100; schild.style.transform = `translate(${Math.round(clamp(x - b / 2, 8, raum.w - b - 8))}px, ${Math.round(Math.max(8, y - 38))}px)`; schild.classList.add('da'); }
@@ -54,26 +54,26 @@ const fries = new Fries($('fries'), id => {
 // Die goldenen Linien im Konzert: beim Innehalten und im Solo
 const einmal = (k, lang, kurz) => { const g = stat.gelernt, neu = !g[k]; g[k] = 1; if (neu) hinweis(lang, 9); else if (kurz) hinweis(kurz, 3.5); else if (hinText) hinweis(''); }, gross = s => s[0].toUpperCase() + s.slice(1);
 const linien = new Linien($('linien'), {
-  beginnt: (art, d) => { ohneSchild(); if (art === 'halt') einmal('halt', `Das Orchester hält inne. Zieh ${SEC[d.zieht].eine} auf eine der goldenen Linien.`, 'Welche Farbe soll es sein?'); else { const S = SOLO[d.id], vor = `${gross(S.eine)} ${S.viele ? 'treten' : 'tritt'} vor.`; einmal('solo', `${vor} Halt gedrückt und folge der goldenen Linie: Dann blüht das Solo auf. Daneben gerät es ins Wanken.`, vor); } },
+  beginnt: (art, d) => { ohneSchild(); if (art === 'halt') einmal('halt', `The orchestra pauses. Pull ${SEC[d.zieht].eine} onto one of the golden lines.`, 'Which color shall it be?'); else { const S = SOLO[d.id], vor = `${gross(S.eine)} ${S.viele ? 'step' : 'steps'} forward.`; einmal('solo', `${vor} Hold down and follow the golden line to make the solo blossom. Stray from it and the solo falters.`, vor); } },
   sitzt: d => { hinweis(''); const q = raum.gruppen[d.zieht]; for (let i = 0; i < 32; i++) spuren.funke(q.x + (Math.random() - .5) * q.r * 1.4, q.y + (Math.random() - .5) * q.r * .6, misch(misch(buehne.v[d.zieht].farbe, GOLD, .4), WEISS, Math.random() * .4), 1.2, 1.6, 90); },
 });
 function zeigeAussicht(id) { if (offeneAussichten.includes(id)) maleAussicht(id); szene(id); if (bild.a !== bild.b) bild.a = bild.b; bild.b = STIMMUNG[id]; bild.wechsel = 0; if (bild.a === bild.b) bild.a = bild.b; }
 
 const plaetze = $('plaetze'); for (const s of SECTIONS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = s.id; b.onclick = () => (phase === 'spiel' ? schalte(s.id) : beruehre(s.id, 1)); plaetze.append(b); }
 function plaetzeSetzen() { for (const b of plaetze.children) { const g = raum.gruppen[b.dataset.id]; Object.assign(b.style, { left: g.x - g.rx + 'px', top: g.y - g.ry + 'px', width: g.rx * 2 + 'px', height: g.ry * 2 + 'px' }); } }
-const LAGE = { an: 'spielt mit', vorn: 'steht vorn', aus: 'schweigt' };
-function plaetzeZeigen(an) { plaetze.hidden = !an; plaetzeZeigen.art = an; if (an) for (const b of plaetze.children) b.textContent = SEC[b.dataset.id].name + (an === 'solo' ? ' vorspielen lassen' : `, ${LAGE[kapelle?.zustand(b.dataset.id) || 'an']}`); }
+const LAGE = { an: 'playing', vorn: 'in front', aus: 'silent' };
+function plaetzeZeigen(an) { plaetze.hidden = !an; plaetzeZeigen.art = an; if (an) for (const b of plaetze.children) b.textContent = an === 'solo' ? `Listen to ${SEC[b.dataset.id].eine}` : `${SEC[b.dataset.id].name}, ${LAGE[kapelle?.zustand(b.dataset.id) || 'an']}`; }
 // Ein Tipp auf eine Gruppe: Sie tritt vor und bekommt eine eigene Stimme. Noch ein Tipp, und sie schweigt. Der dritte holt sie zurück
 function schalte(id) {
   if (!id || phase !== 'spiel' || kapelle.phase !== 'spielt') return; const z = kapelle.schalte(id), g = raum.gruppen[id]; stat.geschaltet = true; stat.schild = { id, bis: uhr + 2.2 }; stat.gelernt.schalten = 1; plaetzeZeigen('welle'); if (stat.schaltHinweis && hinText) { stat.schaltHinweis = false; hinweis(''); }
   if (z === 'vorn') for (let i = 0; i < 30; i++) spuren.funke(g.x + (Math.random() - .5) * g.r * 1.4, g.y + (Math.random() - .5) * g.ry, misch(misch(buehne.v[id].farbe, GOLD, .5), WEISS, Math.random() * .6), 1.2, 1.7, 110);
 }
-const zusatz = id => { const z = kapelle?.zustand(id), n = kapelle?.vorn.indexOf(id), viele = /^die /.test(SEC[id].eine); return z === 'aus' ? (viele ? 'schweigen' : 'schweigt') : z !== 'vorn' ? (stat.schild?.id === id && uhr < stat.schild.bis ? (viele ? 'spielen wieder mit' : 'spielt wieder mit') : '') : n ? (viele ? 'antworten' : 'antwortet') : viele ? 'führen' : 'führt'; };
+const zusatz = id => { const z = kapelle?.zustand(id), n = kapelle?.vorn.indexOf(id), viele = !SEC[id].einzeln; return z === 'aus' ? 'silent' : z !== 'vorn' ? (stat.schild?.id === id && uhr < stat.schild.bis ? 'playing again' : '') : n ? (viele ? 'answer' : 'answers') : viele ? 'lead' : 'leads'; };
 
 // ---------------------------------------------------------------- Saal aufbauen
 function baue() {
   const { w, h } = miss($('buehne')); raum = new Raum(w, h); richte(); L.vorlage('saal', maleSaal(raum)); aussicht(true); bild.herd = [raum.fw.x / w, 1 - raum.fries.y / h]; bild.quelle = [raum.sonne.x / w, 1 - raum.sonne.y / h, raum.feuer[0] / w, 1 - raum.feuer[1] / h];
-  if (!buehne) { buehne = new Buehne(raum, L); spuren = new Spuren(L, raum); for (const id in buehne.v) { buehne.v[id].da = 0; buehne.v[id].kommt = false; } } else { buehne.raum = spuren.raum = raum; if (stimmung) stimmung.raum = raum; } const s = Math.min(w * .60, h * 1.05); schrift = new Schriftzug('Klangfarben', s, '"Old Standard TT", "Bodoni 72", Didot, Georgia, serif'); plaetzeSetzen(); lampen.ordne(raum); fries.ordne(raum); hin.style.setProperty('--mitte', Math.round(raum.fries.y + raum.fries.h + 12) + 'px');
+  if (!buehne) { buehne = new Buehne(raum, L); spuren = new Spuren(L, raum); for (const id in buehne.v) { buehne.v[id].da = 0; buehne.v[id].kommt = false; } } else { buehne.raum = spuren.raum = raum; if (stimmung) stimmung.raum = raum; } const s = Math.min(w * .60, h * 1.05); schrift = new Schriftzug('Tone Colors', s, '"Old Standard TT", "Bodoni 72", Didot, Georgia, serif'); plaetzeSetzen(); lampen.ordne(raum); fries.ordne(raum); hin.style.setProperty('--mitte', Math.round(raum.fries.y + raum.fries.h + 12) + 'px');
 }
 const dichte = () => (devicePixelRatio || 1) * fenster.s, richte = () => L.groesse(raum.w, raum.h, dichte());
 function stelle([punkte, d, fein, mager]) { Object.assign(L, { punkte, dichte: d, feinst: !!fein, mager: !!mager }); if (raum) richte(); }
@@ -89,9 +89,9 @@ function wechsle(p) { phase = p; seit = uhr; const tief = p === 'ruhe' || p === 
 // ---------------------------------------------------------------- Ablauf
 const FRUEH = ['violinen', 'floeten', 'oboen', 'saal', 'klarinetten', 'solocello'], SPAET = ['celli', 'fluegel', 'harfe', 'hoerner', 'bratschen', 'solovioline', 'kontrabass', 'trompeten', 'fagotte', 'pauken', 'posaunen', 'glocken', 'chor', 'celesta', 'cembalo', 'orgel'];
 async function lade() {
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); klang = new Klang(ctx); const los = $('los');
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: .045 }); klang = new Klang(ctx); const los = $('los');
   await klang.load({ order: [...FRUEH, ...SPAET], erst: FRUEH.length, onBytes: a => { los.lastElementChild.style.transform = `scaleX(${a.toFixed(3)})`; }, onReady: id => { if (buehne.v[id]) buehne.v[id].kommt = true; } });
-  klang.rest.then(() => { allesDa = true; }, e => { console.error(e); fehler('Ein Teil der Aufnahmen fehlt. Prüf deine Verbindung und lade die Seite neu.'); }); los.disabled = false; los.firstElementChild.textContent = 'Das Licht geht aus'; if (phase === 'laden') wechsle('titel');
+  klang.rest.then(() => { allesDa = true; bereiteVor(); }, e => { console.error(e); fehler('Some of the recordings are missing. Check your connection and reload the page.'); }); los.disabled = false; los.firstElementChild.textContent = 'Dim the lights'; if (phase === 'laden') wechsle('titel');
 }
 $('los').onclick = () => {
   if (phase !== 'titel') return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} ctx.resume(); document.activeElement?.blur(); $('titel').classList.add('weg'); setTimeout(() => ($('titel').hidden = true), 900); $('ueberspringen').hidden = false; const t = ctx.currentTime;
@@ -101,13 +101,13 @@ $('ueberspringen').onclick = () => { if (!stimmung) return; const t = ctx.curren
 
 $('klopfen').onclick = () => { if (phase === 'gewusel') klopfe(); };
 function klopfe() {
-  if (!allesDa) { klopfWunsch = true; hinweis('Ein paar suchen noch ihre Plätze.'); return; } klopfWunsch = false; const t = ctx.currentTime; for (let i = 0; i < 3; i++) klang.geraeusch('tap', t + i * .17, [.55, .5, .7][i]); stimmung.stille(t); klang.murmeln(false, t + .5, 1.6); klang.geraeusch('husten', t + 1.7, .26, { pan: .5 }); for (const id in buehne.v) buehne.v[id].kommt = true;
+  if (!allesDa) { klopfWunsch = true; hinweis('A few are still finding their seats.'); return; } klopfWunsch = false; const t = ctx.currentTime; for (let i = 0; i < 3; i++) klang.geraeusch('tap', t + i * .17, [.55, .5, .7][i]); stimmung.stille(t); klang.murmeln(false, t + .5, 1.6); klang.geraeusch('husten', t + 1.7, .26, { pan: .5 }); for (const id in buehne.v) buehne.v[id].kommt = true;
   hinweis(''); $('klopfen').hidden = true; plaetzeZeigen(false); Object.assign(soll, { saallicht: .42, da: .3 }); klang.dampf(.2, t, 1); wechsle('ruhe');
 }
 function lampenprobe() { const t = ctx.currentTime; stimmung.lampen(t - .1); fries.alle(); lehrlampe = -1; wechsle('lampen'); naechsteLampe(); }
-const LEHRE = ['Fünf Lampen, fünf Gefühle. Zieh die erste Flamme hoch: die Glut.', 'Der Wind treibt die Musik an.', 'Das Licht hellt alles auf, auch die Tonart.', 'Dampf rückt alles in die Ferne, wie im Traum.', 'Und die Sehnsucht lässt die Melodien schwärmen.'];
-function naechsteLampe() { const a = lampen.l[lehrlampe]; if (a) a.ruf = 0; lehrlampe++; if (lehrlampe >= 5) { lehrlampe = 9; kuer = uhr; fries.frei(true); hinweis('Und wen spielen wir? Tipp oben am Fries einen Namen an.'); return; } const q = lampen.l[lehrlampe]; lampen.entzuende(q.id, .05); q.ruf = 1; hinweis(LEHRE[lehrlampe]); }
-const BEREIT = 'Wähl oben einen Komponisten, dann heb den Taktstock: drücken und halten.', WARTE = 'Die Letzten nehmen noch Platz.';
+const LEHRE = ['Five lamps, five feelings. Pull up the first flame: Fire.', 'Wind drives the music on.', 'Light brightens everything, even the key.', 'Steam carries it all far away, as in a dream.', 'And Longing makes the melodies soar.'];
+function naechsteLampe() { const a = lampen.l[lehrlampe]; if (a) a.ruf = 0; lehrlampe++; if (lehrlampe >= 5) { lehrlampe = 9; kuer = uhr; fries.frei(true); hinweis('And who shall we play? Click a name on the frieze above.'); return; } const q = lampen.l[lehrlampe]; lampen.entzuende(q.id, .05); q.ruf = 1; hinweis(LEHRE[lehrlampe]); }
+const BEREIT = 'Choose a composer above, then raise the baton: press and hold.', WARTE = 'The last players are taking their seats.';
 function bereit() {
   $('ueberspringen').hidden = $('klopfen').hidden = true; plaetzeZeigen(false); lehrlampe = 9; Object.assign(soll, { bunt: 1, saallicht: .62, offen: .06, gl: .2, wi: .25, li: .4, da: .4, se: .6 }); for (const id in buehne.v) { buehne.v[id].bunt = 1; buehne.v[id].soll = 0; } fries.alle(); for (const g of GEFUEHLE) if (!lampen.id[g.id].brennt) lampen.entzuende(g.id, ANFANG[g.id]); fries.frei(true); klang.dampf(.3); wechsle('bereit'); hinweis(allesDa ? BEREIT : WARTE);
 }
@@ -116,7 +116,7 @@ function beginne() {
   linien.weg(); Object.assign(stat, { schild: null, geschaltet: false, gewaehlt: false, friesHinweis: false, gelernt: { ...(gelernt ? { fries: 1 } : {}), ...(kannLinien ? { halt: 1, solo: 1, pult: 1 } : {}) } }); $('hilfe').hidden = false; $('ueberspringen').hidden = $('klopfen').hidden = true; fries.alle(); fries.frei(true); plaetzeZeigen('welle'); soll.bunt = 1; for (const id in buehne.v) buehne.v[id].bunt = 1; wechsle('spiel');
 }
 $('tutti').onclick = () => { if (phase === 'spiel') { kapelle.alleAn(); plaetzeZeigen('welle'); $('tutti').hidden = true; } };
-$('schluss').onclick = () => { if (phase !== 'spiel') return; kapelle.schliesse(); $('schluss').hidden = true; hinweis('Gleich kommt der letzte Akkord.', 6); };
+$('schluss').onclick = () => { if (phase !== 'spiel') return; kapelle.schliesse(); $('schluss').hidden = true; hinweis('The final chord is coming.', 6); };
 function winkAb() {
   if (phase !== 'fermate') return; const t = ctx.currentTime + .03; kapelle.abschlag(t); hinweis(''); $('hilfe').hidden = true; plaetzeZeigen(false); fries.frei(false); lampen.loesche(); for (let i = 0; i < 60; i++) spuren.funke(raum.pult[0], raum.pult[1] - raum.pult[2] * 1.6, misch(GOLD, WEISS, Math.random()), 1.4, 1.8, 190);
   klang.geraeusch('applaus', t + 2.3, .62); setTimeout(() => { jubelSoll = 1; jubelAb = uhr; Object.assign(soll, { saallicht: 1, li: .85, da: .25, gl: .25, wi: .1 }); }, 2300); clearTimeout(szene.t); $('szene').classList.remove('da'); $('tutti').hidden = true; setTimeout(zeigeEnde, 7000); wechsle('applaus');
@@ -131,25 +131,25 @@ const spick = auf => { $('spickzettel').hidden = !auf; $('hilfe').setAttribute('
 // Hinweise beim ersten Dirigat: die Namen am Fries, das Streichen über das Orchester, der Schluss
 function lehre() {
   if (hinBis && uhr > hinBis) hinweis(''); if (phase === 'bereit' && allesDa && hinText === WARTE) hinweis(BEREIT); if (phase !== 'spiel' || linien.art) return; const g = stat.gelernt, p = uhr - seit;
-  if (!g.fries && p > 9 && !hinText) { g.fries = 1; stat.friesHinweis = true; hinweis(stat.gewaehlt ? 'Die Flammen gelten für jeden Komponisten. Probier Chopin im Sturm oder Vivaldi ganz still.' : 'Tipp oben einen anderen Namen an: neue Handschrift, gleiche Flammen.', 9); }
-  else if (!g.schalten && p > 24 && !hinText && !kapelle.m.beschaeftigt) { g.schalten = 1; stat.schaltHinweis = true; hinweis('Tipp eine Gruppe an, dann tritt sie vor. Noch ein Tipp, und sie schweigt.', 9); }
-  else if (!g.mappe && p > 44 && !hinText && !kapelle.m.beschaeftigt) { g.mappe = 1; hinweis('Licht und Wind rufen andere Stücke auf. Welche es gibt, steht in der Hilfe.', 8); }
-  else if (!g.welle && p > 62 && !hinText && !kapelle.m.beschaeftigt) { g.welle = 1; hinweis('Streich über das Orchester, dann blüht es auf.', 7); }
-  else if (!g.pult && g.solo && p > 78 && !hinText && !kapelle.m.beschaeftigt) { g.pult = 1; hinweis('Tipp aufs Pult, wenn das Orchester wieder für dich innehalten soll.', 7); }
-  $('tutti').hidden = !(kapelle.aus.size || kapelle.vorn.length); if ($('schluss').hidden && p > (gelernt ? 20 : 45) && kapelle.phase === 'spielt') { $('schluss').hidden = false; if (!g.schluss) stat.schlussHinweis = uhr + 20; g.schluss = 1; } if (stat.schlussHinweis && uhr > stat.schlussHinweis && !hinText) { stat.schlussHinweis = 0; hinweis('Wenn es am schönsten ist: Oben rechts wartet der Schlussakkord.', 7); }
+  if (!g.fries && p > 9 && !hinText) { g.fries = 1; stat.friesHinweis = true; hinweis(stat.gewaehlt ? 'The flames work for every composer. Try Chopin in a storm or Vivaldi very still.' : 'Click another name above: a new hand, the same flames.', 9); }
+  else if (!g.schalten && p > 24 && !hinText && !kapelle.m.beschaeftigt) { g.schalten = 1; stat.schaltHinweis = true; hinweis('Click a section to bring it forward. Click again to silence it.', 9); }
+  else if (!g.mappe && p > 44 && !hinText && !kapelle.m.beschaeftigt) { g.mappe = 1; hinweis('Light and Wind call up other pieces. Help lists them all.', 8); }
+  else if (!g.welle && p > 62 && !hinText && !kapelle.m.beschaeftigt) { g.welle = 1; hinweis('Stroke across the orchestra and it blossoms.', 7); }
+  else if (!g.pult && g.solo && p > 78 && !hinText && !kapelle.m.beschaeftigt) { g.pult = 1; hinweis('Click the podium whenever you want the orchestra to pause for you again.', 7); }
+  $('tutti').hidden = !(kapelle.aus.size || kapelle.vorn.length); if ($('schluss').hidden && p > (gelernt ? 20 : 45) && kapelle.phase === 'spielt') { $('schluss').hidden = false; if (!g.schluss) stat.schlussHinweis = uhr + 20; g.schluss = 1; } if (stat.schlussHinweis && uhr > stat.schlussHinweis && !hinText) { stat.schlussHinweis = 0; hinweis('When it’s at its most beautiful, the final chord is waiting at the top right.', 7); }
 }
 
 // ---------------------------------------------------------------- Zeiger auf dem Bild: Laterne beim Einspielen, Wellen im Konzert
 const cv = $('bild'), amPult = (x, y) => !!raum && Math.abs(x - raum.pult[0]) < raum.pult[2] * .75 && y > raum.pult[1] - raum.pult[2] * 1.9 && y < raum.pult[1] + raum.pult[2] * .35, wer = (x, y) => raum?.treffer(x, y);
 function beruehre(id, stark) { // eine Gruppe aufblühen oder vorspielen lassen
-  const g = id && raum.gruppen[id]; if (phase === 'gewusel') { if (!g || !(buehne.v[id].da > .3) || !klang.has(id)) return; const st = stimmung.solo(id, ctx.currentTime); stimmung.lausche(id); stat.solo = (stat.solo || 0) + 1; if (st && fries.entdecke(st)) { stat.funde = (stat.funde || 0) + 1; hinweis(stat.funde === 6 ? 'Alle sechs gefunden. Klopf ans Pult, dann wird es still.' : `Das klingt nach ${KOMP[st].name}.`, 5); const f = raum.fries.felder[KOMP[st].i]; for (let i = 0; i < 26; i++) spuren.funke(f.x + (Math.random() - .5) * f.b, f.y + (Math.random() - .5) * f.h, misch(GOLD, WEISS, Math.random()), .9, 1.6, 60); } return; }
+  const g = id && raum.gruppen[id]; if (phase === 'gewusel') { if (!g || !(buehne.v[id].da > .3) || !klang.has(id)) return; const st = stimmung.solo(id, ctx.currentTime); stimmung.lausche(id); stat.solo = (stat.solo || 0) + 1; if (st && fries.entdecke(st)) { stat.funde = (stat.funde || 0) + 1; hinweis(stat.funde === 6 ? 'You found all six. Tap the podium and the hall falls silent.' : `That sounds like ${KOMP[st].name}.`, 5); const f = raum.fries.felder[KOMP[st].i]; for (let i = 0; i < 26; i++) spuren.funke(f.x + (Math.random() - .5) * f.b, f.y + (Math.random() - .5) * f.h, misch(GOLD, WEISS, Math.random()), .9, 1.6, 60); } return; }
   if (phase !== 'spiel') return; kapelle.welle(id, stark); if (g) for (let i = 0; i < 5 + 12 * stark; i++) spuren.funke(g.x + (Math.random() - .5) * g.r * 1.3, g.y + (Math.random() - .5) * g.ry, misch(misch(buehne.v[id].farbe, GOLD, .4), WEISS, Math.random() * .6), 1.1, 1.5, 80); else for (let i = 0; i < 6; i++) spuren.funke(zeiger.x, zeiger.y, misch(GOLD, WEISS, Math.random()), 1, 1.2, 70);
 }
 // Ein Tipp aufs Pult: am Ende der Phrase hält das Orchester inne
-function halteInne() { if (!kapelle.m.innehalten()) return; stat.gelernt.pult = 1; hinweis('Gleich hält das Orchester inne.', 3); for (let i = 0; i < 16; i++) spuren.funke(raum.pult[0], raum.pult[1] - raum.pult[2] * 1.2, misch(GOLD, WEISS, Math.random()), 1, 1.2, 80); }
+function halteInne() { if (!kapelle.m.innehalten()) return; stat.gelernt.pult = 1; hinweis('The orchestra is about to pause.', 3); for (let i = 0; i < 16; i++) spuren.funke(raum.pult[0], raum.pult[1] - raum.pult[2] * 1.2, misch(GOLD, WEISS, Math.random()), 1, 1.2, 80); }
 cv.addEventListener('pointerdown', e => {
   if (zeiger.unten) return; if (e.button) return; const [x, y] = punkt(e); Object.assign(zeiger, { x, y, unten: true, id: e.pointerId, x0: x, y0: y, weit: 0, zuletzt: uhr }); try { cv.setPointerCapture(e.pointerId); } catch {} if (ctx && ctx.state !== 'running' && phase !== 'laden' && phase !== 'titel') ctx.resume();
-  if (phase === 'bereit') { if (!allesDa) return; arm.druck = true; for (const id in buehne.v) buehne.v[id].soll = 1; hinweis('Loslassen, dann beginnt die Musik.'); return; } if (phase === 'fermate') { winkAb(); return; } if (phase === 'stimmen') { stimmung.fass(x, y); cv.classList.add('zieht'); return; } zeiger.linie = phase === 'spiel' && linien.packe(x, y); if (zeiger.linie) { zeiger.gruppe = null; cv.classList.add('zieht'); return; }
+  if (phase === 'bereit') { if (!allesDa) return; arm.druck = true; for (const id in buehne.v) buehne.v[id].soll = 1; hinweis('Let go and the music begins.'); return; } if (phase === 'fermate') { winkAb(); return; } if (phase === 'stimmen') { stimmung.fass(x, y); cv.classList.add('zieht'); return; } zeiger.linie = phase === 'spiel' && linien.packe(x, y); if (zeiger.linie) { zeiger.gruppe = null; cv.classList.add('zieht'); return; }
   zeiger.gruppe = wer(x, y); if (phase === 'spiel') { if (!zeiger.gruppe) { if (amPult(x, y)) halteInne(); else beruehre(null, .6); } nachWelle = uhr + .45; }
 });
 cv.addEventListener('pointermove', e => {
@@ -169,10 +169,10 @@ const vollbild = () => { if (document.fullscreenEnabled) (document.fullscreenEle
 let taste = false; addEventListener('keydown', e => {
   if (e.repeat && phase !== 'stimmen') return; if (e.key === 'Escape' && !$('spickzettel').hidden) { spick(false); return; } const pfeil = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (e.target.closest?.('button, [role=slider]') && !(phase === 'fermate' && e.key === ' ') && !(pfeil && linien.aktiv && !e.target.closest('[role=slider]'))) return; const leer = e.key === ' ' || e.key === 'Enter';
   if (e.key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) { vollbild(); return; }
-  if (phase === 'gewusel' && leer) klopfe(); else if (phase === 'stimmen' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) stimmung.zieh(e.key === 'ArrowUp' ? 4 : -4); else if (phase === 'bereit' && leer && allesDa) { for (const id in buehne.v) buehne.v[id].soll = 1; taste = true; arm.druck = true; hinweis('Loslassen, dann beginnt die Musik.'); } else if (phase === 'fermate' && leer) winkAb(); else if (phase === 'spiel' && pfeil && linien.taste(pfeil)) taste = 'linie'; else if (phase === 'spiel' && e.key === 'Enter') { if (!linien.bestaetige()) halteInne(); } else if (phase === 'spiel' && leer) beruehre(null, 1); else return; e.preventDefault();
+  if (phase === 'gewusel' && leer) klopfe(); else if (phase === 'stimmen' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) stimmung.zieh(e.key === 'ArrowUp' ? 4 : -4); else if (phase === 'bereit' && leer && allesDa) { for (const id in buehne.v) buehne.v[id].soll = 1; taste = true; arm.druck = true; hinweis('Let go and the music begins.'); } else if (phase === 'fermate' && leer) winkAb(); else if (phase === 'spiel' && pfeil && linien.taste(pfeil)) taste = 'linie'; else if (phase === 'spiel' && e.key === 'Enter') { if (!linien.bestaetige()) halteInne(); } else if (phase === 'spiel' && leer) beruehre(null, 1); else return; e.preventDefault();
 }); addEventListener('keyup', () => { linien.tasten = 0; if (taste === 'linie') taste = false; else if (taste) { taste = false; arm.druck = false; if (phase === 'bereit') beginne(); } });
 document.addEventListener('visibilitychange', () => { if (!ctx || phase === 'laden' || phase === 'titel') return; if (document.hidden) ctx.suspend(); else { ctx.resume(); letzte = performance.now(); } });
-let bremse = 0; setInterval(() => { if (kapelle && ctx.state === 'running') { if (phase === 'spiel') Object.assign(kapelle.soll, lampen.werte); kapelle.advance(ctx.currentTime + clamp(bremse * 1.9, .24, .9)); } }, 45); // stockt das Bild, plant die Musik weiter voraus
+let bremse = 0; setInterval(() => { if (ctx?.state !== 'running') return; klang.wache(); if (kapelle) { if (phase === 'spiel') Object.assign(kapelle.soll, lampen.werte); kapelle.advance(ctx.currentTime + clamp(.2 + bremse * 1.9, .38, 1)); } }, 45); // stockt das Bild, plant die Musik weiter voraus
 
 // ---------------------------------------------------------------- Einspielen und Einstimmen, Schritt für Schritt
 function stimme(dt) {
@@ -180,32 +180,34 @@ function stimme(dt) {
   for (let i = stimmung.ereignisse.length - 1; i >= 0; i--) { const e = stimmung.ereignisse[i]; if (e.t <= t) { stimmung.ereignisse.splice(i, 1); klinge(e, t); } }
   if (phase === 'gewusel') {
     const spielend = new Set(spuren.klang.map(k => k.e.id)); for (const id in V) V[id].soll = spielend.has(id) || stimmung.solist === id ? 1 : 0; stimmung.lausche(tasteGruppe || zeiger.gruppe || (stimmung.solist ?? null)); stat.solo ||= 0; if (klopfWunsch && allesDa) { klopfe(); return; }
-    if (!hinText && !klopfWunsch) { if (p > 3 && !stat.solo && !stat.laterne) { stat.laterne = 1; hinweis('Leuchte mit der Laterne ins Orchester und hör dich um.', 7); } else if (p > 12 && stat.solo < 2 && !stat.tippHinweis) { stat.tippHinweis = 1; hinweis('Tipp jemanden an, dann spielt er dir etwas vor.', 7); } else if (p > 34 && !stat.klopfHinweis && !stimmung.solist) { stat.klopfHinweis = 1; hinweis('Genug gehört? Klopf ans Pult, dann wird es still.', 8); } } if (p > 5) $('klopfen').hidden = false;
+    if (!hinText && !klopfWunsch) { if (p > 3 && !stat.solo && !stat.laterne) { stat.laterne = 1; hinweis('Shine your lantern across the orchestra and listen around.', 7); } else if (p > 12 && stat.solo < 2 && !stat.tippHinweis) { stat.tippHinweis = 1; hinweis('Click a player to hear them play for you.', 7); } else if (p > 34 && !stat.klopfHinweis && !stimmung.solist) { stat.klopfHinweis = 1; hinweis('Heard enough? Tap the podium and the hall falls silent.', 8); } } if (p > 5) $('klopfen').hidden = false;
   }
-  else if (phase === 'ruhe') { for (const id in V) V[id].soll = 0; if (s === 'still' && p > 3) { stimmung.oboe(t + .08); V.oboen.soll = 1; hinweis('Die Oboe gibt das A.'); } if (s === 'oboe' && t - stimmung.seit > 3.2) { stimmung.gruppe(t); wechsle('stimmen'); for (const id of stimmung.G.ids) V[id].soll = 1; hinweis(`Zieh ${stimmung.G.name} auf die goldene Linie, bis der Ton nicht mehr schwebt.`); } }
+  else if (phase === 'ruhe') { for (const id in V) V[id].soll = 0; if (s === 'still' && p > 3) { stimmung.oboe(t + .08); V.oboen.soll = 1; hinweis('The oboe gives the A.'); } if (s === 'oboe' && t - stimmung.seit > 3.2) { stimmung.gruppe(t); wechsle('stimmen'); for (const id of stimmung.G.ids) V[id].soll = 1; hinweis(`Pull ${stimmung.G.name} up to the golden line until the sound stops wavering.`); } }
   else if (phase === 'stimmen') {
     if (s === 'sitzt' && !stimmung.gesagt) { stimmung.gesagt = 1; for (const id of stimmung.G.ids) V[id].hell = 1; const f = (stimmung.n + 1) / GRUPPEN.length; Object.assign(soll, { bunt: .3 + .6 * f, li: .16 + .26 * f, saallicht: .42 + .2 * f, se: .5 + .2 * f }); hinweis(stimmung.G.fertig); for (const id of stimmung.G.ids) { const q = raum.gruppen[id]; for (let i = 0; i < 22; i++) spuren.funke(q.x + (Math.random() - .5) * q.r * 1.4, q.y + (Math.random() - .5) * q.r * .6, misch(misch(V[id].farbe, GOLD, .3), WEISS, Math.random() * .4), 1.3, 1.8, 90); } }
-    if (s === 'sitzt' && t - stimmung.seit > 1.7) { stimmung.gesagt = 0; if (stimmung.n < GRUPPEN.length - 1) { stimmung.gruppe(t); for (const id of stimmung.G.ids) V[id].soll = 1; hinweis(`Jetzt ${stimmung.G.name}.`); } else { stimmung.quinten(t + .15); Object.assign(soll, { bunt: 1, li: .5, offen: .05, da: .35 }); hinweis(''); for (const id in V) V[id].soll = 1; wechsle('quinten'); } }
+    if (s === 'sitzt' && t - stimmung.seit > 1.7) { stimmung.gesagt = 0; if (stimmung.n < GRUPPEN.length - 1) { stimmung.gruppe(t); for (const id of stimmung.G.ids) V[id].soll = 1; hinweis(`Now ${stimmung.G.name}.`); } else { stimmung.quinten(t + .15); Object.assign(soll, { bunt: 1, li: .5, offen: .05, da: .35 }); hinweis(''); for (const id in V) V[id].soll = 1; wechsle('quinten'); } }
   } else if (phase === 'quinten') { if (p > 9.3) { if (!gelernt) lampenprobe(); else { for (const id in V) V[id].soll = 0; if (p > 11.2) { stimmung = null; bereit(); } } } }
   else if (phase === 'lampen') { const w = Object.fromEntries(lampen.l.map(q => [q.id, q.brennt ? q.z : 0])); stimmung.klangbild(t, w); for (const id in V) V[id].soll = klang.bus[id].level > .16 && id !== 'glocken' && id !== 'harfe' && id !== 'fluegel' ? 1 : 0; Object.assign(soll, { gl: w.glut, wi: .05 + w.wind * .95, li: .22 + w.licht * .75, da: w.dampf, se: .2 + .8 * w.sehn, saallicht: .5 + .4 * w.licht, offen: .04 + .1 * w.licht }); if (lehrlampe === 9 && uhr - kuer > 25) beginne(); }
 }
 function klinge(e, t) { if (e.m == null) return; buehne.ereignis(e, t); if (e.id === 'orgel') return; const q = raum.gruppen[e.id]; if (!q) return; const X = phase === 'spiel' && e.r === 1 ? linien.solist : null, Q = q.teile?.[+(e.m < 62)] || q, s = X?.id === e.id ? X.sitz : Q.sitze[e.r === 1 ? 0 : Math.floor(Math.random() * Q.sitze.length)]; spuren.ton(e, [s.sx + s.blick * s.s * .3, s.sy - s.s * .95, s.s], t); }
 
-// Der Taktstock: Schlagfiguren im Dreier und Vierer, größer mit der Glut
-const V4 = [[.30, .86], [.02, 1.10], [.80, 1.12], [.46, 1.62]], V3 = [[.30, .86], [.82, 1.12], [.46, 1.62]];
+// Der Taktstock: Schlagfiguren im Dreier und Vierer, größer mit der Glut, ganz neben dem Körper
+const V4 = [[.50, .84], [.38, 1.16], [.98, 1.16], [.62, 1.72]], V3 = [[.50, .84], [.98, 1.14], [.62, 1.72]];
 function taktstock(tv) {
   const P = raum.pult, S = P[2], F = kapelle ? kapelle.f : null, hand = lampen.l.find(q => q.hand); if (hand && phase !== 'spiel') return [P[0] + (raum.lampen[hand.i].x - raum.w / 2) * .5 + S * .3, P[1] - S * (.9 + .95 * hand.z)]; if (zeiger.unten && phase !== 'gewusel') return [zeiger.x, zeiger.y];
-  if (phase === 'spiel' && kapelle.phase !== 'fermate') { const E = kapelle.schlaege; while (E.length && E[0].t <= tv) schlag = E.shift(); if (schlag && tv - schlag.t < schlag.d * 1.6) { const Z = schlag.n === 3 ? V3 : V4, u = clamp((tv - schlag.t) / schlag.d), k = u * u * (3 - 2 * u), a = Z[schlag.b % Z.length], b = Z[(schlag.b + 1) % Z.length], g = .42 + .75 * F.glut, bogen = Math.sin(u * Math.PI) * .16 * (1 - F.wind * .4); return [P[0] + S * (.42 + (mix(a[0], b[0], k) - .42) * g), P[1] - S * (1.22 + (mix(a[1], b[1], k) - 1.18 + bogen) * g + .12 * F.glut)]; } return [P[0] + S * .5, P[1] - S * 1.35]; }
+  if (phase === 'spiel' && kapelle.phase !== 'fermate') { const E = kapelle.schlaege; while (E.length && E[0].t <= tv) schlag = E.shift(); if (schlag && tv - schlag.t < schlag.d * 1.6) { const Z = schlag.n === 3 ? V3 : V4, u = clamp((tv - schlag.t) / schlag.d), k = u * u * (3 - 2 * u), a = Z[schlag.b % Z.length], b = Z[(schlag.b + 1) % Z.length], g = .42 + .75 * F.glut, bogen = Math.sin(u * Math.PI) * .16 * (1 - F.wind * .4); return [P[0] + S * (.6 + (mix(a[0], b[0], k) - .6) * g), P[1] - S * (1.22 + (mix(a[1], b[1], k) - 1.18 + bogen) * g + .12 * F.glut)]; } return [P[0] + S * .5, P[1] - S * 1.35]; }
   if (phase === 'fermate') return [P[0] + S * (.55 + .03 * Math.sin(uhr * 9)), P[1] - S * (1.85 + .02 * Math.sin(uhr * 7))]; return [zeiger.x || raum.w * .62, zeiger.y || raum.h * .4];
 }
 
 // ---------------------------------------------------------------- Jedes Bild
+// Die Uhr des Tons springt von Puffer zu Puffer. Für das Bild läuft sie gleichmäßig und folgt ihr im Mittel, damit Taktstock und Farben genau auf dem Schlag bleiben
+let hoert = 0; function hoeruhr(soll, dt) { if (ctx?.state === 'running') hoert += dt; const e = soll - hoert; hoert += Math.abs(e) > .3 ? e : e * Math.min(1, dt * 2.5); return hoert; }
 function bildAuf(now) {
   requestAnimationFrame(bildAuf); if (document.hidden || now - letzte < 9) return; const echt = (now - letzte) / 1000, dt = probe.dt || Math.min(.4, echt); letzte = now; uhr += dt; bremse = Math.max(Math.min(echt, .5), bremse * .96); if (!probe.fest && uhr > .8 && !offeneAussichten.length) regler.bild(echt);
-  const t = ctx ? ctx.currentTime : 0, tv = t - (ctx?.outputLatency || 0) * .8; laut += (clamp(klang?.laut() * 5 || 0) - laut) * Math.min(1, dt * 8);
+  const t = ctx ? ctx.currentTime : 0, tv = hoeruhr(t - (ctx?.outputLatency || 0) * .8, echt); laut += (clamp(klang?.laut() * 5 || 0) - laut) * Math.min(1, dt * 8);
   if (kapelle) {
     const E = kapelle.ereignisse; for (let i = E.length - 1; i >= 0; i--) if (E[i].t <= tv + .015) { const e = E[i]; E[i] = E[E.length - 1]; E.pop(); klinge(e, tv); } while (stilWarten.length && stilWarten[0][1] - 1.2 <= tv) { zeigeAussicht(stilWarten.shift()[0]); }
-    if (phase === 'spiel' && kapelle.phase === 'fermate' && tv > kapelle.schlussZeit) { wechsle('fermate'); hinweis('Halt den Klang, so lange du willst. Tippen zum Abwinken.'); for (let i = 0; i < 90; i++) { const id = SECTIONS[i % SECTIONS.length].id, g = raum.gruppen[id]; if (kapelle.g[id].eff) spuren.funke(g.x, g.y, misch(misch(buehne.v[id].farbe, GOLD, .4), WEISS, Math.random() * .5), 1.6, 2.4, 200); } } if (phase === 'fermate' && uhr - seit > 14) winkAb();
+    if (phase === 'spiel' && kapelle.phase === 'fermate' && tv > kapelle.schlussZeit) { wechsle('fermate'); hinweis('Hold the sound as long as you like. Click to cut it off.'); for (let i = 0; i < 90; i++) { const id = SECTIONS[i % SECTIONS.length].id, g = raum.gruppen[id]; if (kapelle.g[id].eff) spuren.funke(g.x, g.y, misch(misch(buehne.v[id].farbe, GOLD, .4), WEISS, Math.random() * .5), 1.6, 2.4, 200); } } if (phase === 'fermate' && uhr - seit > 14) winkAb();
     if (phase === 'spiel' && zeiger.unten && zeiger.streicht && zeiger.gruppe && uhr > nachWelle) { nachWelle = uhr + .3; kapelle.welle(zeiger.gruppe, .22); }
   }
   if (kapelle) kuendige(); linien.tick(phase === 'spiel' ? kapelle : null, tv, dt, raum, uhr); hin.classList.toggle('mitte', phase === 'spiel' && !!linien.art); const G = kapelle?.m.gelungen; if (G && tv > G.t) { kapelle.m.gelungen = null; const q = raum.gruppen[G.wer]; for (let i = 0; i < 70; i++) spuren.funke(i % 3 ? q.x : linien.kopf?.[0] ?? q.x, i % 3 ? q.y : linien.kopf?.[1] ?? q.y, misch(GOLD, WEISS, Math.random()), 1.5, 2.2, 190); }
@@ -249,11 +251,11 @@ function beschildere(id) { // das Schild steht über der Gruppe, bei der hintere
 
 const probe = { dt: +frage.get('dt') || 0, fest: frage.has('fest') };
 (async () => {
-  try { const v = +localStorage.getItem('klangfarben') || 0; gelernt = v >= 2; kannLinien = v >= 4; } catch {} try { await Promise.race([Promise.all([document.fonts.load('700 80px "Old Standard TT"', 'Klangfarben'), document.fonts.load('17px "Old Standard TT"')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
-  if (telefon()) { fehler('Dieses Orchester braucht eine große Bühne. Öffne das Spiel bitte am Computer.'); return; }
-  try { L = new Leinwand(cv); regler = new Guete(L.gl, () => raum.w * raum.h * Math.max(1.5, dichte()) ** 2, stelle); const k = +frage.get('klein'); stelle(k ? [k * 1.75e6, .6, k > .3, k < .06] : STUFEN[regler.n]); baue(); } catch (e) { console.error(e); fehler(e.message === 'webgl2' ? 'Dieser Browser kann das Gemälde leider nicht malen, ihm fehlt WebGL 2. In einem aktuellen Chrome, Safari, Edge oder Firefox klappt es.' : 'Beim Aufbauen des Saals ist etwas schiefgegangen. Lade die Seite bitte neu.'); return; }
+  try { const v = +localStorage.getItem('klangfarben') || 0; gelernt = v >= 2; kannLinien = v >= 4; } catch {} try { await Promise.race([Promise.all([document.fonts.load('700 80px "Old Standard TT"', 'Tone Colors'), document.fonts.load('17px "Old Standard TT"')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
+  if (telefon()) { fehler('This orchestra needs a big stage. Please open the game on a computer.'); return; }
+  try { L = new Leinwand(cv); regler = new Guete(L.gl, () => raum.w * raum.h * Math.max(1.5, dichte()) ** 2, stelle); const k = +frage.get('klein'); stelle(k ? [k * 1.75e6, .6, k > .3, k < .06] : STUFEN[regler.n]); baue(); } catch (e) { console.error(e); fehler(e.message === 'webgl2' ? 'This browser can’t paint the picture because it lacks WebGL 2. It works in a current Chrome, Safari, Edge or Firefox.' : 'Something went wrong while building the hall. Please reload the page.'); return; }
   for (const id in buehne.v) farben[id] = misch(buehne.v[id].farbe, [.86, .68, .40], .3); arm.x = raum.w * .62; arm.y = raum.h * .4; letzte = performance.now(); requestAnimationFrame(bildAuf);
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fehler('Die Grafik ist eingeschlafen. Lade die Seite neu, dann geht es weiter.'); });
-  try { await lade(); } catch (e) { console.error(e); fehler('Die Aufnahmen des Orchesters konnten nicht geladen werden. Prüf deine Verbindung und lade die Seite neu.'); }
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fehler('The graphics have stopped. Reload the page to continue.'); });
+  try { await lade(); } catch (e) { console.error(e); fehler('The orchestra’s recordings couldn’t be loaded. Check your connection and reload the page.'); }
   if (frage.has('probe')) window.probe = { probe, bild, soll, stat, zeiger, lampen, fries, linien, schalte, KOMPONISTEN, get phase() { return phase; }, get allesDa() { return allesDa; }, get kapelle() { return kapelle; }, get stimmung() { return stimmung; }, get raum() { return raum; }, L, regler, STUFEN, stelle, fenster, ctx, klang, buehne, spuren, beginne, bereit, klopfe, lampenprobe, get uhr() { return uhr; } };
 })();

@@ -8,11 +8,11 @@ import { waehleWerk, leiter, gesang } from './stile.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mod = (a, n) => ((a % n) + n) % n, ab = (p, lo) => lo + mod(p - lo, 12);
 
 // Drei Wege aus dem Halt, vom dunkelsten zum hellsten. Alle stehen über dem tiefen A und führen zurück nach D
-const DUNKEL = { name: 'Dunkel', stufe: 0, pcs: [9, 0, 4], modus: 'moll' }, HELL = { name: 'Hell', stufe: 13, pcs: [9, 1, 4], modus: 'dur' };
-const MITTE = [{ name: 'Offen', stufe: 2, pcs: [9, 2, 4] }, { name: 'Drängend', stufe: 7, pcs: [9, 1, 7, 4] }, { name: 'Weich', stufe: 5, pcs: [9, 5, 0] }];
+const DUNKEL = { name: 'Dark', stufe: 0, pcs: [9, 0, 4], modus: 'moll' }, HELL = { name: 'Bright', stufe: 13, pcs: [9, 1, 4], modus: 'dur' };
+const MITTE = [{ name: 'Open', stufe: 2, pcs: [9, 2, 4] }, { name: 'Urgent', stufe: 7, pcs: [9, 1, 7, 4] }, { name: 'Soft', stufe: 5, pcs: [9, 5, 0] }];
 const ZIEHT = { violinen: 72, klarinetten: 60, celli: 48, oboen: 72, hoerner: 48, trompeten: 60 }; // wer auf der Linie liegt, und wie hoch
 const WEG = [[['solocello', 'klarinetten', 'solovioline'], ['hoerner', 'oboen', 'floeten'], ['fagotte', 'klarinetten', 'chor']], [['solocello', 'hoerner', 'trompeten'], ['posaunen', 'chor', 'violinen'], ['solocello', 'trompeten', 'floeten']]]; // wer danach vortritt, leise und laut
-export const SOLO = Object.fromEntries(Object.entries({ solovioline: 'die Solovioline', violinen: 'die Violinen', floeten: 'die Flöte', oboen: 'die Oboe', klarinetten: 'die Klarinette', fagotte: 'das Fagott', chor: 'der Chor', hoerner: 'das Horn', trompeten: 'die Trompete', posaunen: 'die Posaune', celli: 'die Celli', solocello: 'das Cello' }).map(([id, x]) => [id, { eine: x, n: x.slice(4), viele: id === 'violinen' || id === 'celli' }]));
+export const SOLO = Object.fromEntries(Object.entries({ solovioline: 'the solo violin', violinen: 'the violins', floeten: 'the flute', oboen: 'the oboe', klarinetten: 'the clarinet', fagotte: 'the bassoon', chor: 'the choir', hoerner: 'the horn', trompeten: 'the trumpet', posaunen: 'the trombone', celli: 'the cellos', solocello: 'the cello' }).map(([id, x]) => [id, { eine: x, n: x.slice(4), viele: id === 'violinen' || id === 'celli' }]));
 const PAAR = { solovioline: 'oboen', violinen: 'celli', floeten: 'klarinetten', oboen: 'klarinetten', klarinetten: 'fagotte', fagotte: 'klarinetten', hoerner: 'klarinetten', trompeten: 'hoerner', posaunen: 'hoerner', celli: 'fagotte', solocello: 'fagotte', chor: 'klarinetten' };
 export const FLINK = new Set(['solovioline', 'violinen', 'floeten', 'klarinetten']);
 
