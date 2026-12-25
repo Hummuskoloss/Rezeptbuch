@@ -1,6 +1,6 @@
 # Klangfarben
 
-Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass) und formt mit fünf Lampen, wie er klingt. Beides ist unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal. Am Ende entsteht aus der eigenen Aufführung ein Gemälde.
+Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass), dirigiert seine bekanntesten Stücke und formt mit fünf Lampen, wie sie klingen. Beides ist unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal. Am Ende entsteht aus der eigenen Aufführung ein Gemälde.
 
 ## Spielen
 
@@ -16,6 +16,17 @@ Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich b
 | Licht | dunkel, Moll | strahlend, Dur |
 | Dampf | klar und nah | verhangen und fern |
 | Sehnsucht | streng im Takt | schwärmend |
+
+Jeder Komponist beginnt mit seinem bekanntesten Stück, so wie es in den Noten steht. Licht und Wind rufen andere Stücke von ihm auf, das Licht zwischen Moll und Dur, der Wind zwischen ruhig und stürmisch:
+
+| Komponist | beginnt mit | dazu |
+| --- | --- | --- |
+| Vivaldi | Der Frühling, 1. Satz | Der Winter (1. Satz und Largo), Der Sommer (Gewitter) |
+| Beethoven | Fünfte Sinfonie, 1. Satz | Mondscheinsonate, Ode an die Freude |
+| Chopin | Nocturne op. 9 Nr. 2 | Nocturne cis-Moll, Minutenwalzer, Revolutionsetüde |
+| Tschaikowski | Schwanensee, Szene | Blumenwalzer |
+| Debussy | Clair de lune | Arabesque Nr. 1, Rêverie, Passepied |
+| Philip Glass | eigenes Ostinato in seiner Art, Moll | dasselbe in Dur |
 
 Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf.
 
@@ -45,8 +56,9 @@ Dann `http://localhost:8000` öffnen. Nötig ist ein Browser mit WebGL 2 und Web
 | Datei | Aufgabe |
 | --- | --- |
 | `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten |
-| `js/stile.js` | ein Thema in sechs Stilen, je in Moll und Dur, mit Satz und Instrumentierung |
-| `js/kapelle.js` | spielt den gewählten Komponisten und übersetzt die Gefühle live in Tempo, Tonart, Dynamik und Besetzung |
+| `js/noten.js` | die Stimmen der Stücke aus den Partituren, Takt für Takt |
+| `js/stile.js` | das Repertoire: wer welche Stimme spielt, Tempo, Dynamik, Fermaten und was die Lampen dazugeben |
+| `js/kapelle.js` | spielt das Stück und übersetzt die Gefühle live in Tempo, Dynamik, Besetzung und Stückwahl |
 | `js/momente.js` | Innehalten, Solo und Übergang: was dabei klingt |
 | `js/linien.js` | die goldenen Linien: Geste und Bild, auch beim Einstimmen |
 | `js/audio.js` | Sampler, Saalhall und Mischung |
@@ -60,7 +72,14 @@ Dann `http://localhost:8000` öffnen. Nötig ist ein Browser mit WebGL 2 und Web
 
 ## Musik und Aufnahmen
 
-Die Stücke sind für dieses Spiel geschrieben und zitieren keine Werke der Komponisten.
+Die Stücke von Vivaldi, Beethoven, Chopin, Tschaikowski und Debussy sind gemeinfrei. Melodie, Bass und Begleitung stehen Note für Note in `js/noten.js`, alle nach D versetzt, damit man mitten im Stück wechseln kann. Die Klavierstücke von Debussy sind für das Orchester eingerichtet. Kürzere Stücke laufen im Kreis. Die Musik von Philip Glass ist geschützt, deshalb klingt bei ihm eigene Musik in seiner Art.
+
+Notenausgaben, aus denen die Töne übernommen sind:
+
+- [Mutopia Project](https://www.mutopiaproject.org): Ode an die Freude (Peter Chubb, CC0), Fünfte Sinfonie (Magnus Lewis-Smith, CC0), Mondscheinsonate (Chris Sawer und Stewart Holmes, CC BY-SA), Revolutionsetüde (Roland Goretzki, CC0), Nocturne op. 9 Nr. 2 (Renato Biolcati Rinaldi, CC BY-SA 4.0), Der Winter (anonym, CC BY-SA 4.0), Clair de lune und Arabesque Nr. 1 (Keith OHara, CC0)
+- [PDMX](https://zenodo.org/records/15571083) (Phillip Long, Zachary Novack, Julian McAuley, Taylor Berg-Kirkpatrick, Sammlung CC BY 4.0, Partituren gemeinfrei oder CC0): Der Frühling, Der Sommer, Schwanensee, Blumenwalzer, Nocturne cis-Moll, Minutenwalzer, Rêverie, Passepied
+
+Der Klang der Streicher ist an einer Orchesteraufnahme gemessen: Klangfarbe, Unruhe der Obertöne und wie Töne enden.
 
 Alle Aufnahmen sind geschnitten, gestimmt, teils gemischt, mit Schleifen versehen und als MP3 gespeichert:
 

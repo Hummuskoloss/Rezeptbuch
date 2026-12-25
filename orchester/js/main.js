@@ -1,6 +1,7 @@
 // Klangfarben: Ablauf des Abends vom Einspielen im dunklen Saal bis zum fertigen Gemälde.
 
-import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE, ANFANG, satz } from './besetzung.js';
+import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE, ANFANG } from './besetzung.js';
+import { waehleWerk } from './stile.js';
 import { Klang } from './audio.js';
 import { Kapelle } from './kapelle.js';
 import { Raum, maleSaal, maleLandschaft, STIMMUNG, hex, misch } from './saal.js';
@@ -12,7 +13,7 @@ import { Einstimmung, GRUPPEN } from './einstimmen.js';
 import { Lampen, Fries } from './lampen.js';
 import { Linien } from './linien.js';
 import { SOLO } from './momente.js';
-import { Blatt, auswertung, titel, kritik, minuten } from './finale.js';
+import { Blatt, auswertung, programm, titel, kritik, minuten } from './finale.js';
 
 const $ = id => document.getElementById(id), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, frage = new URLSearchParams(location.search), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const klein = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620;
@@ -26,7 +27,9 @@ const stat = { gelernt: {} }; let jubel = 0, jubelSoll = 0, jubelAb = 0, tasteGr
 // ---------------------------------------------------------------- Oberfläche
 const hin = $('hinweis'); let hinText = '', hinBis = 0;
 function hinweis(text, dauer = 0) { if (text !== hinText) { hinText = text; if (text) { hin.style.width = ''; hin.textContent = text; const r = document.createRange(); r.selectNodeContents(hin); hin.style.width = Math.ceil(r.getBoundingClientRect().width) + 38 + 'px'; } hin.classList.toggle('da', !!text); } hinBis = text && dauer ? uhr + dauer : 0; }
-function szene(id) { const s = KOMP[id], e = $('szene'); szene.id = id; szene.satz = satz(id, lampen.werte.wind); szene.neu = 0; e.querySelector('.name').textContent = s.name; e.querySelector('.zusatz').textContent = szene.satz; e.classList.add('da'); clearTimeout(szene.t); szene.t = setTimeout(() => e.classList.remove('da'), 6500); }
+// Unter dem Namen steht das Stück. Licht und Wind können ein anderes desselben Komponisten aufrufen
+const stueck = id => (kapelle?.stil === id && kapelle.werk && (phase === 'spiel' || phase === 'fermate') ? kapelle.werk : waehleWerk(id, lampen.werte, null)).titel;
+function szene(id) { const s = KOMP[id], e = $('szene'); szene.id = id; szene.satz = stueck(id); szene.neu = 0; e.querySelector('.name').textContent = s.name; e.querySelector('.zusatz').textContent = szene.satz; e.classList.add('da'); clearTimeout(szene.t); szene.t = setTimeout(() => e.classList.remove('da'), 6500); }
 const schild = $('schild'); let schildText = '';
 function zeigeSchild(x, y, text, zusatz = '') { const t = text + '|' + zusatz; if (t !== schildText) { schildText = t; schild.firstElementChild.textContent = text; schild.lastElementChild.textContent = zusatz; zeigeSchild.b = schild.offsetWidth; } const b = zeigeSchild.b || 100; schild.style.transform = `translate(${Math.round(clamp(x - b / 2, 8, raum.w - b - 8))}px, ${Math.round(Math.max(8, y - 38))}px)`; schild.classList.add('da'); }
 const ohneSchild = () => { schild.classList.remove('da'); };
@@ -100,7 +103,7 @@ function winkAb() {
   klang.geraeusch('applaus', t + 2.3, .62); setTimeout(() => { jubelSoll = 1; jubelAb = uhr; Object.assign(soll, { saallicht: 1, li: .85, da: .25, gl: .25, wi: .1 }); }, 2300); $('szene').classList.remove('da'); setTimeout(zeigeEnde, 8600); wechsle('applaus');
 }
 function zeigeEnde() {
-  if (phase !== 'applaus') return; const a = auswertung(kapelle, stat.fermate), n = titel(a); $('ende').hidden = false; $('werk').textContent = n; $('angaben').textContent = `${new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}, ${minuten(a.dauer)}`; $('kritik').textContent = kritik(a); $('blatt').setAttribute('aria-label', `Gemälde deiner Aufführung: ${n}`); $('meldung').textContent = '';
+  if (phase !== 'applaus') return; const a = auswertung(kapelle, stat.fermate), n = titel(a); $('ende').hidden = false; $('werk').textContent = n; $('angaben').textContent = `${new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}, ${minuten(a.dauer)}`; $('programm').textContent = programm(a); $('kritik').textContent = kritik(a); $('blatt').setAttribute('aria-label', `Gemälde deiner Aufführung: ${n}`); $('meldung').textContent = '';
   const c = $('blatt'), neu = c.cloneNode(); c.replaceWith(neu); try { blatt = new Blatt(neu, kapelle, a, Math.min(2, Math.max(1.35, devicePixelRatio || 1))); blatt.name = n; blatt.start = performance.now(); } catch (e) { console.error(e); blatt = null; } wechsle('ende'); gelernt = true; kannLinien ||= kapelle.m.buch.length > 1; try { localStorage.setItem('klangfarben', kannLinien ? '3' : '2'); } catch {}
 }
 $('nochmal').onclick = () => { blatt?.frei(); blatt = null; $('ende').hidden = true; jubelSoll = jubel = 0; kapelle = null; bild.a = bild.b = STIMMUNG[wahl]; bild.wechsel = 0; spuren.p = []; spuren.klang = []; klang.stille(ctx.currentTime, .3); bereit(); };
@@ -113,6 +116,7 @@ function lehre() {
   if (hinBis && uhr > hinBis) hinweis(''); if (phase === 'bereit' && allesDa && hinText === WARTE) hinweis(BEREIT); if (phase !== 'spiel' || linien.art) return; const g = stat.gelernt, p = uhr - seit;
   if (!g.fries && p > 9 && !hinText) { g.fries = 1; stat.friesHinweis = true; hinweis(stat.gewaehlt ? 'Die Flammen gelten für jeden Komponisten. Probier Chopin im Sturm oder Vivaldi ganz still.' : 'Tipp oben einen anderen Namen an: neue Handschrift, gleiche Flammen.', 9); }
   else if (!g.welle && p > 27 && !hinText) { g.welle = 1; hinweis('Streich über das Orchester, dann blüht es auf.', 7); }
+  else if (!g.mappe && p > 44 && !hinText && !kapelle.m.beschaeftigt) { g.mappe = 1; hinweis('Licht und Wind rufen auch andere Stücke auf. Zieh sie weit nach oben oder unten.', 8); }
   else if (!g.pult && g.solo && p > 60 && !hinText && !kapelle.m.beschaeftigt) { g.pult = 1; hinweis('Tipp aufs Pult, wenn das Orchester wieder für dich innehalten soll.', 7); }
   if ($('schluss').hidden && p > (gelernt ? 20 : 45) && kapelle.phase === 'spielt') { $('schluss').hidden = false; if (!g.schluss) stat.schlussHinweis = uhr + 20; g.schluss = 1; } if (stat.schlussHinweis && uhr > stat.schlussHinweis && !hinText) { stat.schlussHinweis = 0; hinweis('Wenn es am schönsten ist: Oben rechts wartet der Schlussakkord.', 7); }
 }
@@ -183,7 +187,7 @@ function bildAuf(now) {
     if (phase === 'spiel' && zeiger.unten && zeiger.gruppe && uhr > nachWelle) { nachWelle = uhr + .3; kapelle.welle(zeiger.gruppe, .22); }
   }
   linien.tick(phase === 'spiel' ? kapelle : null, tv, dt, raum, uhr); hin.classList.toggle('mitte', phase === 'spiel' && !!linien.art); const G = kapelle?.m.gelungen; if (G && tv > G.t) { kapelle.m.gelungen = null; const q = raum.gruppen[G.wer]; for (let i = 0; i < 70; i++) spuren.funke(i % 3 ? q.x : linien.kopf?.[0] ?? q.x, i % 3 ? q.y : linien.kopf?.[1] ?? q.y, misch(GOLD, WEISS, Math.random()), 1.5, 2.2, 190); }
-  if (szene.id && (phase === 'spiel' || phase === 'bereit')) { if (satz(szene.id, lampen.werte.wind) === szene.satz) szene.neu = 0; else if ((szene.neu += dt) > 1.4) szene(szene.id); }
+  if (szene.id && (phase === 'spiel' || phase === 'bereit')) { if (stueck(szene.id) === szene.satz) szene.neu = 0; else if ((szene.neu += dt) > 1.4 || phase === 'spiel' && kapelle.stil === szene.id && ctx.currentTime > kapelle.werkSeit - .2) szene(szene.id); }
   lampen.tick(dt, uhr); if (phase !== 'laden' && phase !== 'titel') stimme(dt); lehre(); const spielt = phase === 'spiel' || phase === 'fermate'; fries.tick(dt, spielt ? kapelle.stil : phase === 'bereit' ? wahl : null, spielt && kapelle.phase === 'spielt' ? kapelle.naechst?.id : null, uhr);
 
   // Die Gefühle färben das Bild

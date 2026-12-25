@@ -2,7 +2,7 @@
 // Dann gibt die Oboe das A, vier Gruppen werden auf den Ton gezogen, und fünf Lampen führen in die Musik.
 
 import { SECTIONS, SEC } from './besetzung.js';
-import { STILE, NOTEN } from './stile.js';
+import { WERKE } from './stile.js';
 import { goldlinie, schwebelinie } from './linien.js';
 
 export const GRUPPEN = [
@@ -12,8 +12,9 @@ export const GRUPPEN = [
   { name: 'die hohen Streicher', fertig: 'Jetzt stimmt das ganze Orchester.', ids: ['violinen', 'bratschen', 'harfe', 'glocken'], toene: { violinen: [69, 81], bratschen: [57] }, c: 27 },
 ];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rnd = a => (Math.random() * 2 - 1) * a, wahl = a => a[Math.floor(Math.random() * a.length)];
-// Wer beim Einspielen heimlich schon an wessen Stück übt
+// Wer beim Einspielen heimlich schon an wessen Stück übt, und welche Takte daraus
 export const UEBT = { fluegel: 'chopin', violinen: 'vivaldi', celli: 'tschaikowski', hoerner: 'beethoven', floeten: 'debussy', klarinetten: 'glass' };
+const STELLE = { chopin: ['nocturne', 0, 2], vivaldi: ['fruehling', 0, 3], tschaikowski: ['schwanensee', 1, 2], beethoven: ['fuenfte', 0, 2], debussy: ['clair', 0, 4] };
 
 export class Einstimmung {
   constructor(klang, raum) { Object.assign(this, { klang, raum, schritt: 'dudeln', n: -1, c: 0, zeigC: 0, ruhe: 0, amp: 1, seit: 0, griffe: [], ereignisse: [], linie: 0, gelb: 0, naechst: 0, frei: {}, solist: null, licht: null, liegt: {} }); for (const id in klang.bus) klang.level(id, .3); }
@@ -40,9 +41,14 @@ export class Einstimmung {
     if (!this.klang.has(id) || this.schritt !== 'dudeln') return null; const k = this.klang, vor = this.solist; if (vor && this.solistBis > t) for (const e of this.ereignisse) if (e.id === vor && e.t > t) e.h.end(t, .1); this.ereignisse = this.ereignisse.filter(e => !(e.id === vor && e.t > t + .02)); for (const v of k.voices[id]) v.end(t, .12);
     this.solist = id; const st = UEBT[id], t0 = t + .14, L = SEC[id].lage; k.level(id, .62, t, .05); for (const s of SECTIONS) if (s.id !== id && k.bus[s.id].level > .16) k.level(s.id, .16, t, .25); let ende = t0;
     if (st) {
-      const N = NOTEN[st], S = STILE[st], f = { glut: .5, wind: .6, licht: .4, dampf: .4, sehn: .6 }, je = 60 / S.tempo(f), M = N.moll.m, takte = N.n === 3 ? 4 : 2; let x = t0;
+      let x = t0;
       if (st === 'glass') { for (const [a, b, c] of [[62, 65, 69], [62, 65, 69], [60, 65, 69], [60, 65, 69]]) for (const m of [a, b, c, b, a, b, c, b]) { this._note(id, 'sus', m, x, { dur: .15, v: .7, leg: x > t0, a: .02, rel: .08, r: 1 }); x += .145; } }
-      else for (let i = 0; i < takte; i++) { for (const [p, d, m0] of M[i]) { let m = m0; while (m > L[1]) m -= 12; while (m < L[0]) m += 12; if (id === 'celli' && m > 65) m -= 12; const kurz = d * je < .24, art = id === 'fluegel' ? 'ton' : id === 'violinen' && kurz ? 'spic' : 'sus'; this._note(id, art, m, x + p * je, art === 'sus' ? { dur: d * je + .04, v: .8, leg: p > 0, a: .05, rel: .16, swell: d * je > .7 ? .3 : 0, r: 1 } : { v: .75, r: 1 }); } if (id === 'fluegel') { const w = [[38, 57, 62, 65], [43, 55, 58, 62]][i % 2]; w.forEach((m, j) => this._note(id, 'ton', m, x + j * je, { v: .34 })); } x += N.n * je; }
+      else {
+        const [was, von, zahl] = STELLE[st], W = WERKE[was], je0 = 60 / W.tempo({ wind: .35 }), M = W.m.slice(von, von + zahl), hoehe = M.flat().map(q => q[2]), o = [0, -12, 12, -24].find(o => Math.max(...hoehe) + o <= L[1] + 2 && Math.min(...hoehe) + o >= L[0] - 5) ?? 0;
+        M.forEach((T, i) => { const D = W.dehn?.[von + i], zeit = p => { let z = 0; for (let b = 0; b < p; b++) z += je0 * (D?.[b] ?? 1) * Math.min(1, p - b); return z; }; // die Fermaten gehören dazu
+          for (const [p, d, m0] of T) { const m = m0 + o, s = x + zeit(p), dur = zeit(Math.min(W.n, p + d)) - zeit(p), art = id === 'fluegel' ? 'ton' : id === 'violinen' && dur < .2 ? 'spic' : 'sus'; this._note(id, art, m, s, art === 'sus' ? { dur: Math.max(.05, dur * (dur < .3 ? .82 : 1)), v: .8, leg: p > 0 && dur > .3, a: Math.min(.05, dur * .2), rel: .16, swell: dur > .7 ? .3 : 0, r: 1 } : { v: .75, r: 1 }); }
+          if (id === 'fluegel') for (const [p, d, , , ms] of W.p.l[von + i]) for (const m of ms) this._note(id, 'ton', m, x + zeit(p), { v: .3, dur: 1.1, choke: true, rel: .4 }); x += zeit(W.n); });
+      }
       ende = x;
     } else {
       const s = (art, l, d, o = {}) => { let x = t0; for (const m of l) { this._note(id, art, m, x, { v: .75, r: 1, ...(art === 'sus' || art === 'mute' ? { dur: d * 1.04, leg: x > t0, a: .04, rel: .14 } : {}), ...o }); x += d; } ende = x; };

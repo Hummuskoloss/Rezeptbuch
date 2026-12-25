@@ -1,5 +1,8 @@
-// Die Musik: ein Gedanke (Quinte, Terz, zwei Schritte hinab, die Quinte) in sechs Handschriften.
-// Alles steht auf D, in Moll und in Dur. So kann man mitten im Stück den Komponisten wechseln.
+// Die Musik: von jedem Komponisten seine berühmten Stücke, Note für Note nach der Partitur (noten.js), alle auf D gestellt.
+// So kann man mitten im Stück den Komponisten wechseln. Was im Original steht, ist der Ausgangspunkt. Die fünf Lampen färben es um.
+// Philip Glass ist noch geschützt: Von ihm klingt kein Werk, sondern eigene Musik in seiner Art.
+
+import { PARTITUR } from './noten.js';
 
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const TYP = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], 9: [0, 4, 7, 10, 2], m9: [0, 3, 7, 10, 2], maj9: [0, 4, 7, 11, 2], 6: [0, 4, 7, 9], m6: [0, 3, 7, 9], dim: [0, 3, 6], dim7: [0, 3, 6, 9], hd: [0, 3, 6, 10], '9sus': [0, 5, 7, 10, 2], sus: [0, 5, 7], ganz: [0, 4, 8, 10, 2, 6] };
@@ -13,73 +16,19 @@ function akkord(name, modus) {
   return { name, w, pcs, bass: bass ? pc(bass) : w, leiter: [...new Set([...l, ...pcs])].sort((a, b) => a - b) };
 }
 const harmonie = (s, modus) => s.split('|').map(b => b.trim().split(/\s+/).map(a => akkord(a, modus)));
-// "F5 2, E5 t, _ 1 | …": Ton und Länge in Schlägen, t = Triolenachtel, _ = Pause
+// Für eigene Musik: "F5 2, E5 t, _ 1 | …": Ton und Länge in Schlägen, t = Triolenachtel, _ = Pause
 const linie = s => s.split('|').map(b => { let p = 0; const o = []; for (const n of b.split(',')) { const q = n.trim(); if (!q) continue; const [a, l] = q.split(/\s+/), d = l === 't' ? 1 / 3 : l === 'tt' ? 2 / 3 : +l; if (!(d > 0)) throw new Error('Länge ' + n); if (a !== '_') o.push([p, d, midi(a)]); p += d; } o.lang = p; return o; });
 const satz = (n, moll, dur) => { const o = { n, moll: { h: harmonie(moll[0], 'moll'), m: linie(moll[1]) }, dur: { h: harmonie(dur[0], 'dur'), m: linie(dur[1]) } }; for (const x of [o.moll, o.dur]) { if (x.h.length !== x.m.length) throw new Error(`Takte ${x.h.length} und ${x.m.length}`); x.m.forEach((b, i) => { if (Math.abs(b.lang - n) > .01) throw new Error('Takt ' + (i + 1) + ' hat ' + b.lang); }); } o.takte = o.moll.h.length; return o; };
 
-export const NOTEN = {
-  chopin: satz(4, [`Dm | Gm/D | A7/C# | Dm | Bb | Gm | Dm/A A7 | Dm | F | C7/E | Dm | A7/C# | Bb | Gm | Ehd A7 | Dm`, `
-    F5 2, E5 tt, D5 tt, A4 tt | Bb4 1.5, A4 .5, G4 1, Bb4 1 | A4 1, C#5 1, E5 1, G5 1 | F5 2.5, E5 .5, D5 1 |
-    D5 1, F5 1, Bb5 1.5, A5 .5 | G5 2, F5 tt, E5 tt, D5 tt | F5 1, D5 1, C#5 1, E5 1 | D5 3, A4 1 |
-    A5 2, G5 tt, F5 tt, C5 tt | E5 2, D5 1, Bb4 1 | A4 1, D5 1, F5 1, A5 1 | G5 2, F5 1, E5 1 |
-    F5 1.5, D5 .5, Bb4 1, D5 1 | G5 1.5, D5 .5, Bb4 2 | E5 1, G5 1, C#5 1, E5 1 | D5 3, A4 1`],
-  [`D | G/D | A7/C# | D | G | Em7 | D/A A7 | D | Bm | F#m | G | D/F# | Em7 | E7/G# | A7 | D`, `
-    F#5 2, E5 tt, D5 tt, A4 tt | B4 1.5, A4 .5, G4 1, B4 1 | A4 1, C#5 1, E5 1, G5 1 | F#5 2.5, E5 .5, D5 1 |
-    D5 1, G5 1, B5 1.5, A5 .5 | G5 2, F#5 tt, E5 tt, D5 tt | F#5 1, D5 1, C#5 1, E5 1 | D5 3, A4 1 |
-    F#5 2, E5 tt, D5 tt, B4 tt | C#5 2, B4 tt, A4 tt, F#4 tt | B4 1, D5 1, G5 1, B5 1 | A5 2, F#5 1, D5 1 |
-    E5 1.5, G5 .5, B5 1, G5 1 | E5 2, D5 1, B4 1 | A4 1, C#5 1, E5 1, G5 1 | F#5 3, A4 1`]),
-
-  tschaikowski: satz(3, [`Dm|Dm|Gm|Gm|A7|A7|Dm|A7|Dm|D7/F#|Gm|Gm|Dm/A|A7|Dm|Dm|F|F|C7|C7/E|Gm|A7/C#|Dm|A7`, `
-    F5 2, E5 1 | D5 2, A4 1 | Bb4 2, D5 1 | G5 3 | F5 1, E5 2 | C#5 2, E5 1 | D5 3 | _ 2, A4 1 |
-    F5 2, E5 1 | D5 2, A5 1 | Bb5 3 | A5 1, G5 1, D5 1 | F5 2, D5 1 | E5 2, C#5 1 | D5 3 | _ 2, A5 1 |
-    A5 1, G5 1, F5 1 | C6 2, A5 1 | Bb5 1.5, A5 .5, G5 1 | E5 2, G5 1 | D5 2, G5 1 | E5 1, A5 1, G5 1 | F5 2, D5 1 | E5 1, C#5 1, A4 1`],
-  [`D|D|G|G|A7|A7|D|A7|D|D7|G|Em|D/A|A7|D|D|Bm|Bm|F#m|F#m|G|D/F#|Em7|A7`, `
-    F#5 2, E5 1 | D5 2, A4 1 | B4 2, D5 1 | G5 3 | F#5 1, E5 2 | C#5 2, E5 1 | D5 3 | _ 2, A4 1 |
-    F#5 2, E5 1 | D5 2, A5 1 | B5 3 | A5 1, G5 1, E5 1 | F#5 2, D5 1 | E5 2, C#5 1 | D5 3 | _ 2, F#5 1 |
-    F#5 1, E5 1, D5 1 | B5 2, F#5 1 | A5 1.5, G#5 .5, F#5 1 | C#5 2, F#5 1 | B5 2, G5 1 | A5 2, F#5 1 | G5 1, E5 1, B4 1 | C#5 1, E5 1, G5 1`]),
-
-  debussy: satz(4, [`Dm9 | Bbmaj9/D | Dm9 | G9/D | Ebmaj9 | Db9 | C9 | A9`, `
-    F5 1.5, E5 .25, D5 .25, A4 2 | C5 t, D5 t, F5 t, A5 3 | F5 1.5, E5 .25, D5 .25, C5 .5, A4 .5, F4 1 | B4 1, D5 .5, F5 .5, A5 2 |
-    G5 1.5, F5 .25, D5 .25, Bb4 2 | Ab5 .5, F5 .5, Eb5 .5, Db5 .5, B4 2 | G4 .5, Bb4 .5, C5 .5, D5 .5, E5 2 | G5 tt, E5 tt, C#5 tt, B4 1, A4 1`],
-  [`Dmaj9 | Gmaj9/D | Dmaj9 | E9/D | Bbmaj9 | C9 | A9sus | A9`, `
-    F#5 1.5, E5 .25, D5 .25, A4 2 | B4 t, D5 t, E5 t, F#5 1, A5 2 | F#5 1.5, E5 .25, D5 .25, B4 .5, A4 .5, F#4 1 | G#4 1, B4 .5, D5 .5, F#5 2 |
-    A5 1.5, F5 .25, D5 .25, C5 2 | G5 .5, E5 .5, D5 .5, C5 .5, Bb4 2 | A4 .5, B4 .5, D5 .5, E5 .5, G5 2 | E5 1, C#5 1, B4 2`]),
-
-  glass: satz(4, [`Dm|Dm|F/C|F/C|Gm/Bb|Gm/Bb|A|A|Bb|Bb|F/A|F/A|Gm|Gm|A7|A7`, `
+// Für Partituren: "0 F5 2,2 E5+G5 1|…": Schlag, Töne, Länge, ~ für den Triller. Daraus wird je Ton [Schlag, Länge, oberster Ton, Nebennote, alle Töne]
+const stimme = s => s.split('|').map(b => (b ? b.split(',').map(e => { const [p, t, d] = e.split(' '), [h, neben] = t.split('~'), ms = h.split('+').map(midi); return [+p, +d, Math.max(...ms), neben ? midi(neben) : 0, ms]; }) : []));
+const OSTINATO = satz(4, [`Dm|Dm|F/C|F/C|Gm/Bb|Gm/Bb|A|A|Bb|Bb|F/A|F/A|Gm|Gm|A7|A7`, `
     F5 4 | F5 2, D5 2 | C5 4 | A4 4 | Bb4 4 | Bb4 2, D5 2 | C#5 4 | E5 4 |
     D5 4 | F5 4 | C5 4 | A4 4 | Bb4 2, D5 2 | G5 4 | E5 4 | C#5 4`],
   [`D|D|F#m/C#|F#m/C#|Bm|Bm|G|A|G|G|D/F#|D/F#|Em|Em|A|A`, `
     F#5 4 | F#5 2, E5 2 | C#5 4 | A4 4 | B4 4 | B4 2, D5 2 | D5 4 | C#5 2, E5 2 |
-    D5 4 | B4 4 | A4 4 | D5 2, F#5 2 | G5 4 | E5 4 | E5 4 | C#5 4`]),
+    D5 4 | B4 4 | A4 4 | D5 2, F#5 2 | G5 4 | E5 4 | E5 4 | C#5 4`]);
 
-  vivaldi: satz(4, [`Dm | A/C# | Dm Gm | A | Dm Gm | C F | Bb Ehd | A7 Dm | F | C/E | Dm | A7/C# | Dm Gm | C F | Bb Gm | A7`, `
-    A4 .5, F5 .5, F5 .25, E5 .25, D5 .25, E5 .25, F5 .5, D5 .5, A5 .5, F5 .5 | E5 .5, C#5 .5, E5 .25, D5 .25, C#5 .25, D5 .25, E5 .5, A4 .5, A5 .5, E5 .5 |
-    F5 .25, E5 .25, F5 .25, G5 .25, A5 .5, F5 .5, G5 .25, F5 .25, G5 .25, A5 .25, Bb5 .5, G5 .5 | A5 .25, G5 .25, F5 .25, E5 .25, C#5 .5, E5 .5, A4 1, _ 1 |
-    D5 .25, F5 .25, A5 .25, F5 .25, D5 .25, F5 .25, A5 .25, F5 .25, D5 .25, G5 .25, Bb5 .25, G5 .25, D5 .25, G5 .25, Bb5 .25, G5 .25 |
-    C5 .25, E5 .25, G5 .25, E5 .25, C5 .25, E5 .25, G5 .25, E5 .25, C5 .25, F5 .25, A5 .25, F5 .25, C5 .25, F5 .25, A5 .25, F5 .25 |
-    Bb4 .25, D5 .25, F5 .25, D5 .25, Bb4 .25, D5 .25, F5 .25, D5 .25, Bb4 .25, E5 .25, G5 .25, E5 .25, Bb4 .25, E5 .25, G5 .25, E5 .25 |
-    A4 .25, C#5 .25, E5 .25, C#5 .25, G5 .25, E5 .25, C#5 .25, E5 .25, D5 1, _ 1 |
-    A5 2, F5 1, A5 1 | G5 2, E5 2 | F5 1.5, E5 .5, D5 2 | E5 1, C#5 1, A4 2 | A5 2, Bb5 1.5, A5 .5 | G5 2, A5 1.5, G5 .5 | F5 2, G5 1.5, F5 .5 | E5 2, C#5 1, E5 1`],
-  [`D | A/C# | D G | A | D G | C#dim F#m | Bm Em | A7 D | Bm | F#m/A | G | D/F# | Em A7 | D G | Em E7 | A7`, `
-    A4 .5, F#5 .5, F#5 .25, E5 .25, D5 .25, E5 .25, F#5 .5, D5 .5, A5 .5, F#5 .5 | E5 .5, C#5 .5, E5 .25, D5 .25, C#5 .25, D5 .25, E5 .5, A4 .5, A5 .5, E5 .5 |
-    F#5 .25, E5 .25, F#5 .25, G5 .25, A5 .5, F#5 .5, G5 .25, F#5 .25, G5 .25, A5 .25, B5 .5, G5 .5 | A5 .25, G5 .25, F#5 .25, E5 .25, C#5 .5, E5 .5, A4 1, _ 1 |
-    D5 .25, F#5 .25, A5 .25, F#5 .25, D5 .25, F#5 .25, A5 .25, F#5 .25, D5 .25, G5 .25, B5 .25, G5 .25, D5 .25, G5 .25, B5 .25, G5 .25 |
-    C#5 .25, E5 .25, G5 .25, E5 .25, C#5 .25, E5 .25, G5 .25, E5 .25, C#5 .25, F#5 .25, A5 .25, F#5 .25, C#5 .25, F#5 .25, A5 .25, F#5 .25 |
-    B4 .25, D5 .25, F#5 .25, D5 .25, B4 .25, D5 .25, F#5 .25, D5 .25, B4 .25, E5 .25, G5 .25, E5 .25, B4 .25, E5 .25, G5 .25, E5 .25 |
-    A4 .25, C#5 .25, E5 .25, C#5 .25, G5 .25, E5 .25, C#5 .25, E5 .25, D5 1, _ 1 |
-    F#5 2, D5 1, F#5 1 | C#5 2, A4 2 | B4 1.5, C#5 .5, D5 2 | F#5 1, D5 1, A4 2 | G5 2, C#5 1.5, E5 .5 | F#5 2, B5 1.5, A5 .5 | G5 2, G#5 1.5, F#5 .5 | E5 2, C#5 1, E5 1`]),
-
-  beethoven: satz(4, [`Dm | Dm | Edim7/G | A7/C# | Dm | Bb Gm | Dm/A A7 | Dm | F | Bb/F | C7/E | F | Dm | Gm | Edim7 | A7`, `
-    _ .5, A4 .5, A4 .5, A4 .5, F5 2 | _ .5, F5 .5, E5 .5, D5 .5, A4 2 | _ .5, Bb4 .5, Bb4 .5, Bb4 .5, G5 2 | _ .5, G5 .5, F5 .5, E5 .5, C#5 2 |
-    _ .5, D5 .5, E5 .5, F5 .5, A5 2 | _ .5, A5 .5, Bb5 .5, A5 .5, G5 1, D5 1 | F5 1, D5 1, C#5 .5, D5 .5, E5 .5, C#5 .5 | D5 1, D5 .5, D5 .5, D5 1, _ 1 |
-    C5 2, A5 1.5, G5 .5 | F5 1, D5 1, Bb4 1, D5 1 | C5 2, Bb5 1.5, A5 .5 | A5 1, G5 .5, F5 .5, C5 2 |
-    D5 1, F5 1, A5 1.5, G5 .5 | G5 1, F5 .5, D5 .5, Bb4 2 | E5 1, G5 1, Bb5 1, G5 1 | A5 .5, A5 .5, A5 .5, A5 .5, A4 1, _ 1`],
-  [`D | D | Em | A7/C# | D | G Em | D/A A7 | D | G | D/F# | Em | D/F# | Bm | G | E7/G# | A7`, `
-    _ .5, A4 .5, A4 .5, A4 .5, F#5 2 | _ .5, F#5 .5, E5 .5, D5 .5, A4 2 | _ .5, B4 .5, B4 .5, B4 .5, G5 2 | _ .5, G5 .5, F#5 .5, E5 .5, C#5 2 |
-    _ .5, D5 .5, E5 .5, F#5 .5, A5 2 | _ .5, A5 .5, B5 .5, A5 .5, G5 1, E5 1 | F#5 1, D5 1, C#5 .5, D5 .5, E5 .5, C#5 .5 | D5 1, D5 .5, D5 .5, D5 1, _ 1 |
-    B4 2, G5 1.5, F#5 .5 | F#5 1, D5 1, A4 1, D5 1 | E5 2, B5 1.5, A5 .5 | A5 1, F#5 .5, E5 .5, D5 2 |
-    D5 1, F#5 1, B5 1.5, A5 .5 | G5 1, F#5 .5, E5 .5, D5 2 | E5 1, G#5 1, B5 1, G#5 1 | A5 .5, A5 .5, A5 .5, A5 .5, A4 1, _ 1`]),
-};
 export const AKK = (name, modus) => akkord(name, modus);
 
 // ---------------------------------------------------------------- Handwerkszeug
@@ -94,174 +43,216 @@ const sturm = f => stufen(.55 * f.wind + .45 * f.glut, .6, .9); // Wind und Glut
 const schwebend = ch => ch.pcs.filter((p, i) => !ch.pcs.some((q, j) => j !== i && (q - p + 12) % 12 === 11 && i === 0 || j !== i && (p - q + 12) % 12 === 11 && i === 4 || j !== i && (q - p + 12) % 12 === 1 && i === 4));
 const dominante = ch => ch.w === 9 || ch.w === 4 || ch.pcs.includes(1);
 
-// ---------------------------------------------------------------- Handschriften. K: Kapelle, k: der laufende Schlag (siehe kapelle.js)
-// dick: so viel nimmt sich der Satz im vollen Sturm zurück, damit alle Stile gleich laut bleiben.
-// Jede Handschrift muss alles können: ruhend und treibend, zart und gewaltig, dunkel und strahlend. Und dabei sie selbst bleiben.
-export const STILE = {
-  // Nocturne bis Revolutionsetüde: der Flügel singt über der linken Hand, die Streicher legen einen Schein darunter
-  chopin: {
-    takt: 4, tempo: f => zw(42, 106, f.wind), rubato: 1, dick: .1, mix: { fluegel: .16, violinen: -.1, bratschen: -.08, celli: -.03, kontrabass: -.08, floeten: -.12, hoerner: -.12, harfe: -.1, trompeten: -.1, posaunen: -.12 },
-    spiele(K, k) {
-      const { f, b, ch, takt } = k, W = f.wind, G = f.glut, S = f.sehn, St = sturm(f), dunkel = f.licht < .2, hoch = f.licht > .8 ? 12 : dunkel ? -12 : 0, bass = ab(ch.bass, dunkel ? 28 : 31), l = K.lage(dunkel ? 'linkstief' : 'links', ch.pcs, dunkel ? 43 : 50, dunkel ? 60 : 68, 3), ped = k.rest + f.dampf * .3, P = { choke: true, rel: .3 + f.dampf * .75 }, st = .3 + .4 * G;
-      const oktaven = G > .5; if (b % 2 === 0) { K.ton('fluegel', 'ton', bass, { v: st + .14, d: ped, ...P }); if (oktaven) K.ton('fluegel', 'ton', bass + 12, { v: st, d: ped, ...P }); }
-      // Linke Hand: vom ruhigen Akkord über Triolen bis zur Brandung über drei Oktaven
-      let Q; if (W < .2) Q = b % 2 || G > .6 ? [[0, l[0]], [.02 + .02 * S, l[1]], [.04 + .04 * S, l[2]]] : [];
-      else if (W > .72) { const L = leiter(ch.pcs, bass + 5, bass + 36), i0 = (b % 4) * 6; Q = Array.from({ length: 6 }, (_, i) => [i / 6, L[welle(i0 + i, L.length)]]).slice(b % 2 ? 0 : 1); }
-      else if (W > .5) Q = (b % 2 ? [l[2], l[1], l[2], l[1], l[0], l[1]] : [null, bass + 12 < l[0] ? bass + 12 : l[0], l[0], l[1], l[2], l[1]]).map((m, i) => [i / 6, m]); else Q = (b % 2 ? [l[2], l[1], l[0]] : [null, l[0], l[1]]).map((m, i) => [i / 3, m]);
-      for (const [at, m] of Q) if (m) K.ton('fluegel', 'ton', m, { at, v: st * (at ? .74 : .86) * (W > .72 ? 1.12 : 1), d: Math.min(ped - at, W > .72 ? 1.2 + f.dampf * 2 : 9), ...P });
-      // Rechte Hand: je sehnsüchtiger, desto mehr Vorschläge, Doppelschläge und Läufe; mit der Glut kommen Oktaven und volle Griffe
-      const sing = .6 + .34 * G;
-      for (const n of k.mel) {
-        const m = n.m + hoch; K.ton('fluegel', 'ton', m, { at: n.at, v: sing + (n.at || b % 2 ? 0 : .05), d: n.d + .15, r: 1, ...P }); if (oktaven) K.ton('fluegel', 'ton', m + (hoch > 0 ? -12 : 12), { at: n.at + .012, v: sing * .74, d: n.d + .12, ...P });
-        if (G > .72 && n.d >= .9) { const u = leiter(ch.pcs, m + (hoch > 0 ? -10 : 2), m + (hoch > 0 ? -2 : 10)); for (const x of u.filter((_, i) => i % 2 === 0).slice(0, 2)) K.ton('fluegel', 'ton', x, { at: n.at + .006, v: sing * .55, d: n.d, ...P }); }
-        const L = leiter(ch.leiter, m - 14, m + 16), i = nahe(L, m); if (S > .35 && St < .5 && n.d >= .9 && K.wuerfel() < S * .5) K.ton('fluegel', 'ton', L[i + 1], { at: n.at - .085, v: sing * .55, d: .1, ...P, rel: .1 });
-        if (n.d >= 2 && S > .5 && (k.runde || takt > 7 || W > .5) && K.wuerfel() < S) { // Verzierung auf dem langen Ton
-          const lauf = St > .4 || K.wuerfel() < .55, F = St > .4 ? [7, 6, 5, 4, 3, 2, 1, 0, -1, 0, 1, 2] : lauf ? [0, 1, 2, 4, 6, 5, 4, 3, 2, 1] : [1, 0, -1, 0, 1], von = n.at + n.d - (lauf ? 1.25 : .9), je = (lauf ? 1.15 : .75) / F.length; F.forEach((s, j) => L[i + s] && K.ton('fluegel', 'ton', L[i + s], { at: von + j * je, v: sing * (.5 + .14 * Math.sin(j / F.length * 3.1)), d: je * 1.4, r: 1, ...P, rel: .15 }));
-        }
-      }
-      // Orchester: ein Schein in der Stille, Tremolo und Blech im Sturm
-      const halo = clamp(.08 + f.dampf * .4 + S * .28 + G * .55), beb = St > .3 && G > .35 ? 'trem' : 'sus', weich = beb === 'trem' ? .2 : .6;
-      if (k.neu) {
-        K.halte('bratschen', beb, K.lage('br', ch.pcs, 53, 67, 2), { v: .5 * halo + .1, a: weich }); K.halte('celli', beb, [ab(ch.bass, 38), ab(ch.pcs[2], 45)], { v: .5 * halo + .1, a: weich }); if (halo > .35) K.halte('violinen', beb, K.lage('vl', ch.pcs, 62, 77, G > .4 ? 3 : 2), { v: .42 * halo + .08, a: weich }); else K.los('violinen');
-        if (G > .25) K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .5 }); else K.los('kontrabass'); if (G > .42) K.halte('hoerner', 'sus', K.lage('hr', ch.pcs, 52, 66, 2), { v: .55, a: .3 }); else K.los('hoerner'); if (G > .8) K.halte('posaunen', 'sus', K.lage('ps', ch.pcs, 45, 60, 3), { v: .55, a: .1 }); else K.los('posaunen');
-        if (G > .62 && St > .3 && dominante(ch)) K.ton('pauken', 'roll', 45, { d: k.rest - .1, v: .3 + .3 * G, a: .2, swell: .7, choke: true, rel: .25 }); if (G > .85 && St > .5 && takt % 8 === 0) K.ton('glocken', 'crash', 0, { v: .5 });
-      }
-      if (St > .35 && b % 2 === 0) for (const [at, m] of [[0, ab(ch.bass, 36)], [.5, ab(ch.pcs[2], 38)]]) { K.ton('celli', 'spic', m, { at, v: .55 + .3 * St }); K.ton('kontrabass', 'spic', ab(m % 12, 26), { at, v: .5 + .25 * St }); }
-      if (G > .5) K.sing('violinen', k, { okt: hoch, v: .8, schwung: S }); else if (k.runde % 2 && f.licht > .55) K.sing('floeten', k, { okt: 12, v: .5 }); else if (dunkel && S > .3) K.sing('celli', k, { okt: -12, v: .55, schwung: S }); else if (k.runde % 2) K.sing('klarinetten', k, { okt: 0, v: .5 });
-      if (S > .5 && St < .6 && b % 2 === 0 && takt % 8 > 1) K.gegen('celli', k, 50, 65, { d: 2.05, v: .5 + .3 * G }); if (f.dampf > .7 && k.neu && b === 0) K.harfe(k, .35); if (f.licht > .7 && k.mel.length && b % 2 === 0) K.ton('celesta', 'ton', k.mel[0].m + 12, { at: k.mel[0].at + .02, v: .4 });
-      if (G > .7) { if (b === 0) K.ton('pauken', 'hit', ab(ch.bass, 41), { v: .4 + .25 * G }); K.sing('trompeten', k, { okt: 0, v: .55, still: true }); }
-    },
-  },
 
-  // Walzer: Bass eins, Hörner und Bratschen zwei und drei, darüber die große Linie. Von der Valse triste bis zum Ballsaal im Wirbel
-  tschaikowski: {
-    takt: 3, tempo: f => zw(88, 232, f.wind), rubato: .7, mix: { violinen: .06, floeten: -.05, celesta: -.05, harfe: .02, hoerner: -.04, bratschen: -.04, trompeten: -.1, posaunen: -.08 },
-    spiele(K, k) {
-      const { f, b, ch, takt } = k, G = f.glut, W = f.wind, S = f.sehn, St = sturm(f), ruhig = W < .28, wurz = takt % 2 && ch.name === k.vor?.name ? ab(ch.pcs[2], 31) : ab(ch.bass, 31);
-      if (b === 0) {
-        const bog = G > .62 && W > .4 ? 'spic' : 'pizz'; if (ruhig) { K.ton('kontrabass', 'sus', ab(wurz, 28), { v: .5, d: 2.6, a: .15 }); K.ton('celli', 'pizz', wurz + 12, { v: .6 }); } else { K.ton('kontrabass', bog, wurz, { v: .85 }); K.ton('celli', bog, wurz + 12, { v: .7 }); }
-        if (G > .5) K.ton('fagotte', 'stac', wurz + 12, { v: .6 }); if (G > .55 && (takt % 4 === 0 || G > .85)) K.ton('pauken', 'hit', ab(ch.bass, 41), { v: .5 + .3 * G }); if (G > .66) K.ton('posaunen', 'tuba', ab(ch.bass, 28), { v: .55, d: .9 });
-        if ((G > .3 || f.dampf > .4 || ruhig) && (takt % 4 === 0 || f.dampf > .65 || ruhig && takt % 2 === 0)) { const L = leiter(ch.pcs, 50, 84), je = W > .7 ? .2 : .32; L.slice(0, 9).forEach((m, i) => K.ton('harfe', 'pluck', m, { at: i * je, v: .5 + .02 * i })); }
-        if (G > .72 && (takt === 0 || takt === 10 || takt === 16 || St > .6 && takt % 8 === 0)) K.ton('glocken', 'crash', 0, { v: .5 + .4 * G }); if (St > .35 && takt % 8 === 6) { K.ton('pauken', 'roll', 45, { d: 5.6, v: .35 + .25 * G, swell: .8, choke: true, rel: .2 }); K.ton('glocken', 'swells', 0, { at: 6 - 1.05 / k.d, v: .3 + .3 * G }); }
-      } else {
-        const a = K.lage('nach', ch.pcs, 54, 68, 3); if (G > .3) for (const m of a.slice(0, 2)) K.ton('hoerner', 'stac', m, { v: .5 + .2 * G }); for (const m of a) K.ton('bratschen', G > .6 ? 'spic' : 'pizz', m, { v: b === 1 ? .62 : .54 }); if (G > .22) for (const m of K.lage('nach2', ch.pcs, 60, 73, 2)) K.ton('violinen', 'pizz', m, { v: b === 1 ? .4 : .34 }); if (G < .4 && !ruhig) K.ton('klarinetten', 'stac', a[2], { v: .4 });
-      }
-      // Ein liegender Schleier für die langsamen und die verhangenen Walzer
-      if (b === 0) { if (ruhig || f.dampf > .6) { K.halte('bratschen', 'sus', K.lage('br', ch.pcs, 53, 67, 2), { v: .32 + .15 * f.dampf, a: .5 }); K.halte('celli', 'sus', [ab(ch.bass, 41)], { v: .36, a: .5 }); } else { K.los('bratschen'); K.los('celli'); } }
-      // Wer singt
-      const B = takt >= 16; if (G > .52) { K.sing('violinen', k, { v: .95, schwung: S }); K.sing('violinen', k, { okt: f.licht > .75 ? 12 : -12, v: .6, still: true, schwung: S }); if (G > .7) { K.sing('celli', k, { okt: -12, v: .8, still: true }); K.sing('trompeten', k, { v: .55 * G, still: true }); } if (G > .6 && f.licht > .5) K.sing('floeten', k, { okt: 12, v: .6, still: true }); if (f.licht < .25) K.sing('posaunen', k, { okt: -12, v: .5, still: true }); }
-      else { const wahl = f.licht > .6 ? ['floeten', 'solovioline', 'oboen'] : f.licht < .36 ? ['celli', 'klarinetten', 'hoerner'] : ['violinen', 'oboen', 'solovioline', 'klarinetten'], w = wahl[(k.runde * 2 + B) % wahl.length]; K.sing(w, k, { okt: { floeten: 12, celli: -12, hoerner: -12, klarinetten: f.licht < .36 ? -12 : 0 }[w] ?? 0, v: .85, schwung: S }); if (G > .35 && w !== 'violinen') K.sing('violinen', k, { v: .5, still: true }); }
-      if (G > .56 && b === 0) { K.halte('hoerner', 'sus', K.lage('hrs', ch.pcs, 52, 67, 3), { v: .42 + .25 * G, a: .1 }); if (G > .74) K.halte('posaunen', 'sus', K.lage('ps', ch.pcs, 45, 60, 3), { v: .55, a: .08 }); else K.los('posaunen'); } else if (b === 0) { K.los('hoerner'); K.los('posaunen'); }
-      if (S > .45 && b === 0) K.gegen(G > .5 && f.licht < .5 ? 'hoerner' : ruhig ? 'fagotte' : 'celli', k, 50, 67, { d: 3.05, v: .55 + .3 * S, swell: .5 * S });
-      // Glitzern und Wirbel
-      if (f.licht > .58 && b > 0) { const L = leiter(ch.pcs, 79, 100); for (let i = 0; i < 2; i++) K.ton('celesta', 'ton', L[(takt * 2 + b * 2 + i) % Math.min(7, L.length)], { at: i / 2, v: .42 + .25 * f.licht }); }
-      if (W > .55 && (takt % 4 === 3 || k.pause || St > .5 && takt % 2)) { const n = W > .75 ? 3 : 4, L = leiter(ch.leiter, 74, 98), id = takt % 8 === 3 || takt % 4 === 1 ? 'klarinetten' : 'floeten', o = id === 'floeten' ? 0 : -12, ab_ = takt % 4 === 1; for (let i = 0; i < n; i++) { const j = b * n + i; K.ton(id, 'sus', L[ab_ ? Math.max(0, 3 * n - 1 - j) : Math.min(L.length - 1, j)] + o, { at: i / n, d: 1.2 / n, v: .55 + .1 * G, leg: i > 0, a: .015, rel: .07 }); } }
-    },
-  },
+const STREICHT = new Set(['violinen', 'bratschen', 'celli', 'kontrabass', 'solovioline']), KLINGT = { fluegel: 'ton', cembalo: 'ton', celesta: 'ton' };
+const KURZ = { violinen: [55, 91], bratschen: [48, 75], celli: [36, 69], kontrabass: [24, 50], floeten: [69, 96], oboen: [58, 83], klarinetten: [50, 76], fagotte: [34, 68], hoerner: [43, 68], trompeten: [55, 80], posaunen: [40, 65] };
+const TRILLER = .082;
+// Was einem Instrument zu tief liegt, übernimmt der Nachbar, was zu hoch liegt, erklingt eine Oktave tiefer
+const GRUND = { violinen: [55, 96, 'bratschen'], solovioline: [55, 96, 'bratschen'], bratschen: [48, 79, 'celli'], celli: [36, 74, 'kontrabass'], kontrabass: [24, 50], harfe: [28, 98], hoerner: [40, 74], klarinetten: [50, 85], fagotte: [34, 74], oboen: [58, 88] };
+const sitzt = (id, m) => { const g = GRUND[id]; if (!g) return [id, m]; if (m < g[0]) return g[2] ? [g[2], m] : [id, m + 12]; return [id, m > g[1] ? m - 12 : m]; };
+// Eine Gruppe spielt eine Stimme der Partitur im laufenden Schlag, so lang und so gebunden, wie sie dasteht
+function folgt(K, k, wer, name, { okt = 0, v = .6, art, kurz = .24, nur, r = 2, a, rel, swell, laenge = 1 } = {}) {
+  if (!K.klang.has(wer)) return;
+  for (const [p, d, , neben, alle] of k.teil(name)) for (const m0 of nur ? alle.filter(nur) : alle) {
+    const [id, m] = sitzt(wer, m0 + okt), at = p - k.b, lang = d * k.d; if (id === 'harfe') { K.ton(id, 'pluck', m, { at, v, r }); continue; }
+    if (KLINGT[id]) { K.ton(id, 'ton', m, { at, v, d: d * laenge + .05, r, choke: true, rel: .3 }); continue; }
+    if (neben && !art) { triller(K, k, id, m, m0 < neben ? 1 : -1, neben + okt, { at, d, v, r }); continue; }
+    const u = KURZ[id], knapp = art ? art === 'pizz' || art === 'spic' || art === 'stac' : lang < kurz && u && m >= u[0] - 2 && m <= u[1];
+    if (knapp) K.ton(id, art || (STREICHT.has(id) ? 'spic' : 'stac'), m, { at, v, r });
+    else K.ton(id, art || 'sus', m, { at, d: d * laenge * (lang < .3 ? .94 : 1) + (lang > .5 ? .04 / k.d : 0), v, r, leg: lang > .1, a: a ?? clamp(lang * .14, .012, .12), rel: rel ?? clamp(lang * .5, .07, .4), swell: swell ?? (lang > .9 ? .25 : 0) });
+  }
+}
+export function triller(K, k, id, m, richtung, neben, { at, d, v, r }) { const n = Math.max(4, Math.round(d * k.d / TRILLER)) | 1, je = d / n; for (let i = 0; i < n; i++) K.ton(id, id === 'fluegel' ? 'ton' : 'sus', i % 2 ? neben : m, { at: at + i * je, d: je * (i === n - 1 ? .95 : 1.15), v: v * (i ? .78 : .95), r, leg: i > 0, a: .01, rel: .06 }); }
+// Akkordtöne wandern dorthin, wo sie im Orchester liegen
+const LAGE = m => (m >= 66 ? 'violinen' : m >= 55 ? 'bratschen' : m >= 43 ? 'celli' : 'kontrabass');
+const verteilt = (K, k, name, o = {}) => { for (const id of ['violinen', 'bratschen', 'celli', 'kontrabass']) folgt(K, k, id, name, { ...o, nur: m => LAGE(m) === id }); };
+// Das Klavier mit Pedal: Der Bass trägt, was darüber liegt, schwingt bis zum nächsten Pedalwechsel weiter
+function klavier(K, k, name, { v = .5, okt = 0, pedal = 1, bass = 0, r = 2, oktave = 0 } = {}) {
+  const f = k.f; for (const [p, d, , neben, ms] of k.teil(name)) for (const m0 of ms) {
+    const at = p - k.b, m = m0 + okt, tief = m < 50, halt = pedal ? Math.max(d, tief && bass ? bass - p % bass : pedal - p % pedal) : d, o = { at, d: halt + .04, r, choke: true, rel: .28 + f.dampf * .7 }; if (neben) { triller(K, k, 'fluegel', m, 1, neben + okt, { at, d, v, r }); continue; }
+    K.ton('fluegel', 'ton', m, { ...o, v: v * (tief ? 1.12 : p % 1 ? .8 : .9) }); if (oktave && tief && p % oktave === 0 && m > 32) K.ton('fluegel', 'ton', m - 12, { ...o, v: v * .8 });
+  }
+}
+// Die Melodie auf dem Flügel, bei großer Glut in Oktaven
+function gesungen(K, k, { v = .72, okt = 0, voll = false } = {}) {
+  const P = { choke: true, rel: .3 + k.f.dampf * .5 }; for (const n of k.mel) { const m = n.m + (n.m + okt > 98 ? 0 : okt), vv = v * (n.d * k.d < .13 ? .8 : 1); if (n.tr) { triller(K, k, 'fluegel', m, 1, n.tr + m - n.m, { at: n.at, d: n.d, v: v * .85, r: 1 }); continue; } K.ton('fluegel', 'ton', m, { at: n.at, d: n.d + .1, v: vv, r: 1, ...P }); if (voll && n.d * k.d > .14) K.ton('fluegel', 'ton', m > 84 ? m - 12 : m + 12, { at: n.at + .01, d: n.d + .08, v: vv * .7, ...P }); }
+}
+// Was die Lampen über die Partitur hinaus aus dem Orchester holen: Hörner, Blech, Pauken, Becken
+function pracht(K, k, { singt = true, horn = .5, blech = .72, pauke = .56, okt = 0, hell = true } = {}) {
+  const { f, b, ch, takt, n } = k, G = f.glut, St = sturm(f), drei = ch.pcs.slice(0, 4);
+  if (k.neu) {
+    if (G > horn) K.halte('hoerner', 'sus', K.lage('hr', drei, 52, 67, G > .7 ? 3 : 2), { v: .34 + .3 * G, a: .15 }); else K.los('hoerner'); if (G > blech) K.halte('posaunen', 'sus', K.lage('ps', drei, 45, 60, 3), { v: .42 + .2 * G, a: .1 }); else K.los('posaunen');
+    if (G > pauke && dominante(ch) && b > 0 && k.rest > 1) K.ton('pauken', 'roll', 45, { d: k.rest - .1, v: .25 + .3 * G, a: .2, swell: .7, choke: true, rel: .25 });
+  }
+  if (b === 0 && G > pauke && (ch.pcs.includes(2) || ch.pcs.includes(9))) K.ton('pauken', 'hit', ch.pcs.includes(2) ? 50 : 45, { v: .3 + .45 * G }); if (b === 0 && takt % 8 === 0 && G > .8 && St > .25) K.ton('glocken', 'crash', 0, { v: .35 + .35 * G });
+  if (singt && k.mel.length) { if (G > .66) K.sing('trompeten', k, { okt, v: .62 * G, still: true }); if (hell && f.licht > .7) K.sing('floeten', k, { okt: 12, v: .35 + .25 * G, still: true }); if (hell && f.licht > .85) for (const q of k.mel) if (q.d * k.d > .3) K.ton('celesta', 'ton', q.m + 12, { at: q.at + .02, v: .4 }); }
+}
 
-  // Prélude: Akkorde wandern als Farben, die Flöte zieht eine Arabeske, darunter Wasser: vom Spiegel bis zur schweren See
-  debussy: {
-    takt: 4, tempo: f => zw(42, 102, f.wind), rubato: .55, mix: { floeten: .06, violinen: -.09, bratschen: -.08, celli: -.06, harfe: .1, celesta: .02, hoerner: -.08, trompeten: -.14, klarinetten: -.1, kontrabass: -.06, posaunen: -.08 },
-    spiele(K, k) {
-      const { f, b, ch, takt } = k, G = f.glut, W = f.wind, St = sturm(f), schweb = schwebend(ch);
-      if (k.neu) {
-        const beb = W > .55 || f.dampf > .8 && takt % 2; K.halte('violinen', beb ? 'trem' : 'sus', K.lage('vl', ch.pcs, 66 + 5 * f.licht, 83 + 5 * f.licht, 3), { v: .42 + .2 * G, a: .8 }); K.halte('bratschen', beb ? 'trem' : 'sus', K.lage('br', ch.pcs, 54, 68, 2), { v: .5, a: .7 }); if (St < .3) K.halte('celli', 'sus', [ab(ch.bass, 38), ab(ch.pcs[2], 45)], { v: .52, a: .7 }); else K.los('celli'); K.halte('kontrabass', St > .5 ? 'trem' : 'sus', [ab(ch.bass, 26)], { v: .55, a: .6 });
-        if (G > .26) K.halte('hoerner', 'sus', K.lage('hr', ch.pcs, 52, 67, G > .5 ? 4 : 2), { v: .42 + .2 * G, a: .6 }); else K.los('hoerner'); if (G > .58) K.halte('trompeten', f.dampf > .5 ? 'mute' : 'sus', K.lage('tp', ch.pcs, 62, 77, 3), { v: .5, a: .4 }); else K.los('trompeten'); if (G > .74) K.halte('posaunen', 'sus', K.lage('ps', ch.pcs, 45, 60, 3), { v: .5, a: .4 }); else K.los('posaunen');
-        if (takt % 4 === 0 && (f.dampf > .35 || G > .5)) K.ton('glocken', 'swells', 0, { v: .28 + .3 * G }); if (takt === 0 && f.dampf > .6) K.ton('glocken', 'gong', 0, { v: .22 + .3 * G }); if (G > .72 && St > .3 && takt % 4 === 0) K.ton('glocken', 'crash', 0, { v: .4 + .4 * St }); if (G > .55 && takt % 2) K.ton('pauken', 'roll', ab(ch.bass, 41), { d: 3.7, v: .25 + .3 * G, a: .5, swell: .9, choke: true, rel: .4 });
-      }
-      // Schwere See: Celli und Bässe rollen
-      if (St > .3) { const R = leiter(schweb, 38, 62); for (let i = 0; i < 6; i++) K.ton('celli', 'sus', R[welle(b * 6 + i, R.length)], { at: i / 6, d: .2, v: .4 + .3 * St, leg: i > 0, a: .02, rel: .1 }); }
-      // Harfe: Akkordbrechung, Wellen oder ein Glissando in den nächsten Takt
-      const L = leiter(schweb, 48, 88); if (b === 3 && (f.dampf > .5 || W > .5) && takt % 2) { const N = leiter(schweb, 50, 93); N.forEach((m, i) => K.ton('harfe', 'pluck', m, { at: .15 + i / N.length * .85, v: .3 + .22 * i / N.length })); }
-      else if (W > .34) for (let i = 0; i < 6; i++) K.ton('harfe', 'pluck', L[Math.min(L.length - 1, 1 + welle(b * 6 + i, 11))], { at: i / 6, v: i ? .38 : .5 }); else if (b % 2 === 0) L.slice(b ? 4 : 0, b ? 9 : 5).forEach((m, i) => K.ton('harfe', 'pluck', m, { at: i * .16, v: .5 }));
-      // Wasser in den Klarinetten und Flöten
-      if (W > .28) { const id = b % 2 ? 'klarinetten' : G > .4 || k.stimme !== 'floeten' ? 'floeten' : 'klarinetten', R = leiter(schweb, id === 'floeten' ? 76 : 62, id === 'floeten' ? 90 : 78), n = W > .6 && W < .85 ? 8 : 6; for (let i = 0; i < n; i++) K.ton(id, 'sus', R[welle(i + takt, Math.min(4, R.length))], { at: i / n, d: 1.15 / n, v: .34 + .1 * W, leg: i > 0, a: .02, rel: .12 }); }
-      // Die Arabeske
-      const wahl = f.licht < .2 ? ['fagotte', 'klarinetten', 'celli'] : f.licht < .4 ? ['klarinetten', 'oboen', 'solovioline'] : ['floeten', 'oboen', 'floeten', 'solovioline'], w = wahl[k.runde % wahl.length]; K.stimme = w; K.sing(w, k, { okt: w === 'floeten' && f.licht > .7 ? 12 : w === 'fagotte' || w === 'celli' ? -12 : 0, v: .85, schwung: f.sehn }); if (G > .5) { K.sing('violinen', k, { okt: 12, v: .7, still: true, schwung: f.sehn }); K.sing('violinen', k, { v: .6, still: true }); if (G > .75) K.sing('trompeten', k, { v: .55, still: true }); }
-      if (f.licht > .55) for (const n of k.mel) if (n.d >= .5) K.ton('celesta', 'ton', n.m + 12, { at: n.at + .02, v: .5 }); if (f.sehn > .6 && St < .3 && b % 2 === 0) K.gegen('celli', k, 52, 67, { d: 2.05, v: .5 });
-    },
-  },
+// ---------------------------------------------------------------- Wie die Stücke gespielt werden. K: Kapelle, k: der laufende Schlag (siehe kapelle.js)
+// Chopin: Der Flügel spielt, was dasteht. Die Streicher legen einen Schein darunter, der mit Glut und Dampf wächst
+function chopin(K, k, { pedal = 1, bass = 0, voll = .6 } = {}) {
+  const { f, b, ch, takt } = k, W = f.wind, G = f.glut, S = f.sehn, St = sturm(f), okt = f.licht > .88 ? 12 : f.licht < .12 ? -12 : 0, st = .3 + .4 * G, drei = ch.pcs.slice(0, 4);
+  klavier(K, k, 'l', { v: st, pedal: pedal + (f.dampf > .7 && k.rest >= 2 ? 1 : 0), bass, oktave: G > .62 ? 2 : 0 }); klavier(K, k, 'x', { v: st * .92, okt, pedal: 0 }); gesungen(K, k, { v: .62 + .34 * G, okt, voll: G > voll });
+  const halo = clamp(.05 + f.dampf * .35 + S * .2 + G * .55), beb = St > .3 && G > .35 ? 'trem' : 'sus', weich = beb === 'trem' ? .2 : .55; if (k.neu) {
+    K.halte('bratschen', beb, K.lage('br', drei, 53, 67, 2), { v: .48 * halo + .1, a: weich }); K.halte('celli', beb, [ab(ch.bass, 38), ab(ch.pcs[2], 45)], { v: .48 * halo + .1, a: weich }); if (halo > .35) K.halte('violinen', beb, K.lage('vl', drei, 60, 74, G > .45 ? 3 : 2), { v: .4 * halo + .07, a: weich }); else K.los('violinen'); if (G > .25) K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .3 + .4 * G, a: .3 }); else K.los('kontrabass');
+  }
+  if (St > .35 && b % 2 === 0 && k.n === 4) for (const [at, m] of [[0, ab(ch.bass, 36)], [.5, ab(ch.pcs[2], 38)]]) { K.ton('celli', 'spic', m, { at, v: .5 + .3 * St }); K.ton('kontrabass', 'spic', ab(m % 12, 26), { at, v: .45 + .25 * St }); }
+  const ruhig = k.mel.every(n => n.d * k.d > .1); if (G > .5 && ruhig) K.sing('violinen', k, { okt, v: .75, schwung: S, still: true }); else if (k.runde % 2 && ruhig) K.sing(f.licht > .5 ? 'floeten' : 'klarinetten', k, { okt: f.licht > .5 ? 12 : 0, v: .42, still: true }); if (S > .8 && St < .6 && b % 2 === 0) K.gegen('celli', k, 50, 65, { d: 2.05, v: .4 + .3 * G }); pracht(K, k, { singt: G > .75 && ruhig, horn: .42, blech: .78, hell: false });
+}
 
-  // Muster: gebrochene Dreiklänge, drei gegen zwei, in Blöcken gestuft. Die Sehnsucht legt lange Linien darüber
-  glass: {
-    takt: 4, tempo: f => zw(63, 168, f.wind), rubato: .12, dick: .11, mix: { fluegel: .06, violinen: -.05, bratschen: -.1, celli: -.02, floeten: -.12, klarinetten: -.12, orgel: -.05, hoerner: -.06, trompeten: -.12, posaunen: -.08, solovioline: .02 },
-    spiele(K, k) {
-      const { f, b, ch, takt, runde } = k, W = f.wind, G = f.glut, S = f.sehn, St = sturm(f), tief = f.licht < .22, l = K.lage(tief ? 'gltief' : 'gl', ch.pcs, tief ? 50 : 57, tief ? 65 : 72, 3), bass = ab(ch.bass, 36), rr = (takt >> 1) + runde * 4, P = { choke: true, rel: .25 + .55 * f.dampf };
-      // Flügel: Triolen rechts, Achtel links
-      for (let i = 0; i < 2; i++) K.ton('fluegel', 'ton', i ? l[0] : bass + 12 < l[0] ? bass + 12 : bass, { at: i / 2, v: .42 + .26 * G, d: .5 + f.dampf, ...P }); if (W > .22) for (let i = 0; i < 3; i++) K.ton('fluegel', 'ton', l[i] + 12 * (f.licht > .6), { at: i / 3, v: (i ? .4 : .52) + .24 * G, d: .4 + f.dampf, ...P }); else K.ton('fluegel', 'ton', l[(b * 2 + 1) % 3] + 12, { at: b % 2 ? .5 : 0, v: .4 + .2 * G, d: 1 + f.dampf, ...P }); if (b === 0) K.ton('fluegel', 'ton', bass - 12, { v: .5 + .3 * G, d: 3.6, ...P });
-      // Streicher: Puls und Sechzehntel, Schicht um Schicht
-      if (W > .3) { K.los('celli'); for (let i = 0; i < 2; i++) K.ton('celli', 'spic', i ? ab(ch.pcs[2], 43) : bass, { at: i / 2, v: (i ? .52 : .66) + .15 * G }); } else if (k.neu) K.halte('celli', 'sus', [bass, ab(ch.pcs[2], 43)], { v: .45 + .2 * G });
-      if (W > .26 && (rr % 4 > 0 || G > .45)) { K.los('bratschen'); for (let i = 0; i < 2; i++) K.ton('bratschen', 'spic', l[(b + i) % 2 ? 2 : 1] - (l[1] > 68 ? 12 : 0), { at: i / 2, v: .5 + .15 * G }); } else if (k.neu && W <= .26) K.halte('bratschen', 'sus', [l[0], l[1]], { v: .4, a: .5 });
-      if ((rr % 4 > 1 || G > .55) && W > .45) { K.los('violinen'); const Q = [l[0] + 12, l[1] + 12, l[2] + 12, l[1] + 12]; for (let i = 0; i < 4; i++) K.ton('violinen', 'spic', Q[(i + (takt % 2 ? b : 0)) % 4], { at: i / 4, v: (i ? .42 : .6) + .15 * G }); } else if (k.neu) K.halte('violinen', 'sus', [l[1] + 12, l[2] + 12], { v: .36, a: .3 });
-      if (f.licht > .45 && W > .5 && rr % 2) { const gr = [0, 1, 2, 0, 1, 2, 0, 1][(b * 4) % 8]; for (let i = 0; i < 4; i++) K.ton('floeten', 'sus', l[(gr + i) % 3] + 24, { at: i / 4, d: .27, v: .5, a: .015, rel: .07, leg: i > 0 }); } else if (rr % 2 === 0 && W > .4) for (let i = 0; i < 3; i++) K.ton('klarinetten', 'sus', l[2 - i], { at: i / 3, d: .36, v: .5, a: .015, rel: .07, leg: i > 0 });
-      if (k.neu) { if (f.dampf > .42 || G > .6) K.halte('orgel', 'sus', [bass + 12, ...l], { v: .4 + .3 * f.dampf, a: .15 }); else K.los('orgel'); if (G > .35) K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .6 }); else K.los('kontrabass'); if (G > .45) K.halte('hoerner', 'sus', K.lage('hr', ch.pcs, 50, 65, 3), { v: .5 + .2 * G, a: .1 }); else K.los('hoerner'); if (G > .68) { K.halte('posaunen', 'sus', K.lage('ps', ch.pcs, 45, 59, 3), { v: .6, a: .06 }); if (St < .4) K.halte('trompeten', 'sus', K.lage('tp', ch.pcs, 62, 74, 2), { v: .5, a: .06 }); } else K.los('posaunen'); if (G <= .68 || St >= .4) K.los('trompeten'); }
-      if (St >= .4 && G > .55) for (let i = 0; i < 2; i++) for (const m of K.lage('tps', ch.pcs, 64, 76, 2)) K.ton('trompeten', 'stac', m, { at: i / 2 + .25, v: .4 + .2 * St });
-      if (b % (St > .5 ? 2 : 4) === 0 && G > .62 && (takt % 2 === 0 || St > .3)) K.ton('pauken', 'hit', ab(ch.bass, 41), { v: .5 + .2 * St }); if (St > .6 && b === 0 && takt % 8 === 0) K.ton('glocken', 'crash', 0, { v: .5 }); if (f.licht > .6 && b % 2 === 0) K.ton('glocken', 'glock', ab(ch.pcs[1], 84), { v: .4 });
-      // Der Gedanke in sehr langen Tönen
-      if (S > .22 || runde > 0 || takt > 7) { const w = G > .7 ? 'trompeten' : f.licht > .6 ? 'floeten' : tief ? 'hoerner' : 'solovioline'; K.sing(w, k, { okt: w === 'floeten' ? 12 : w === 'hoerner' ? -12 : 0, v: .7 + .12 * S, schwung: S > .4 ? S * .6 : 0 }); if (G > .5) K.sing('violinen', k, { okt: 12, v: .45, still: true }); if (S > .55 && b % 2 === 0) K.gegen(G > .45 ? 'fagotte' : 'hoerner', k, 48, 64, { d: 2.05, v: .4 + .25 * S, swell: .4 * S }); }
-    },
-  },
+// Schwanensee: Die Oboe klagt über bebenden Streichern, die Harfe rollt. Beim zweiten Mal und mit der Glut nimmt es das ganze Orchester auf
+function schwanensee(K, k) {
+  const { f, b, ch, takt, runde } = k, G = f.glut, W = f.wind, S = f.sehn, tutti = G > .55, beb = W < .12 ? 'sus' : 'trem', vs = .22 + .3 * G;
+  if (k.teil('hf').length) folgt(K, k, 'harfe', 'hf', { v: .5 }); else if (!k.vamp && (f.dampf > .3 || G > .4)) { const L = leiter(ch.pcs, 50, 82); for (let i = 0; i < 3; i++) K.ton('harfe', 'pluck', L[welle(b * 3 + i, Math.min(7, L.length))], { at: i / 3, v: .28 + .15 * G }); }
+  for (const [p, d, , , ms] of k.teil('s')) { const T = [...new Set(ms)].sort((x, y) => y - x), o = { at: p - b, d: d + .05, v: vs, r: 2, leg: b > 0, a: b ? .06 : .25, rel: .35 }; T.forEach((m, i) => K.ton(i < 2 && m >= 58 ? 'violinen' : m >= 50 ? 'bratschen' : 'celli', beb, m, o)); }
+  for (const [p, d, m] of k.teil('b')) { const o = { at: p - b, d: Math.max(d, .9) + .05, v: .5 + .3 * G, r: 2, a: .06, rel: .35 }; K.ton('kontrabass', 'sus', m > 50 ? m - 12 : m, o); K.ton('celli', 'sus', m > 50 ? m : m + 12, o); } if (k.neu && !k.teil('b').length && takt < 9) K.ton('celli', 'pizz', ab(ch.bass, 38), { v: .5 });
+  const gross = tutti || runde % 2; if (gross) { K.sing('violinen', k, { v: .92, schwung: S }); K.sing('hoerner', k, { okt: -12, v: .62, still: true }); if (G > .3) K.sing('oboen', k, { v: .5, still: true }); if (tutti) K.sing('violinen', k, { okt: -12, v: .7, still: true, schwung: S }); } else K.sing(f.licht < .2 ? 'klarinetten' : 'oboen', k, { okt: f.licht < .2 ? -12 : 0, v: .92, schwung: S });
+  if (f.licht < .3 && !k.begleitet) K.sing('celli', k, { okt: -12, v: .3 + .3 * G, still: true, schwung: S });
+  if (G > .68) for (let i = 0; i < 3; i++) for (const m of K.lage('tri', ch.pcs, 55, 69, 3)) K.ton(i % 3 || m < 60 ? 'hoerner' : 'trompeten', 'stac', m, { at: i / 3, v: (i ? .4 : .55) * G }); pracht(K, k, { horn: 2, blech: .74, pauke: .5 }); if (G > .5 && takt % 8 === 0 && b === 2) { K.ton('pauken', 'roll', 45, { d: 1.9, v: .3 + .3 * G, a: .2, swell: .8, choke: true, rel: .2 }); }
+}
 
-  // Concerto: Motorik, Quintfälle, Continuo. Ruhig wird es zum Largo mit Regentropfen, im Sturm zum Sommergewitter
-  vivaldi: {
-    takt: 4, tempo: f => zw(44, 134, f.wind), rubato: .25, dick: .06, linie: (T, f) => (f.wind < .42 && T.length > 6 ? gesang(T) : T), mix: { violinen: .06, solovioline: .08, cembalo: .06, bratschen: -.06, celli: 0, kontrabass: -.05, oboen: -.1, trompeten: -.12, hoerner: -.12, orgel: -.12, fagotte: -.05 },
-    spiele(K, k) {
-      const { f, b, ch, takt } = k, G = f.glut, W = f.wind, S = f.sehn, St = sturm(f), solo = takt >= 8, bass = ab(ch.bass, 36), l = K.lage('co', ch.pcs, 57, 71, 3), leise = solo ? .72 : 1, largo = W < .42, hoch = f.licht > .75 && solo && takt < 12 ? 12 : f.licht < .2 ? -12 : 0;
-      // Continuo
-      const cem = [bass - (bass > 43 ? 12 : 0), ...l]; if (!largo || k.neu || b % 2 === 0) cem.forEach((m, i) => K.ton('cembalo', 'ton', m < 36 ? m + 12 : m, { at: i * (largo ? .07 : .018), v: (b % 2 ? .5 : .66) * leise })); if (!largo) K.ton('cembalo', 'ton', l[(b + takt) % 3] + 12 > 80 ? l[0] : l[(b + takt) % 3] + 12, { at: .5, v: .36 * leise });
-      if (k.neu) { if (f.dampf > .5) K.halte('orgel', 'sus', [ab(ch.bass, 48), ...l.slice(1)], { v: .2 + .3 * f.dampf, a: .3 }); else K.los('orgel'); }
-      if (largo) {
-        // Largo: liegende Bässe, darüber tropfende Pizzicati, die Solovioline singt und verziert
-        if (k.neu) { K.halte('celli', 'sus', [bass], { v: .42 + .3 * G, a: .25 }); K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .36 + .3 * G, a: .25 }); if (W < .16 || f.dampf > .55 || G > .45) { K.halte('bratschen', 'sus', K.lage('br', ch.pcs, 53, 67, 2), { v: .32 + .3 * G, a: .5 }); K.halte('violinen', 'sus', K.lage('vs', ch.pcs, 62, 74, 2), { v: .26 + .25 * G, a: .5 }); } else { K.los('bratschen'); K.los('violinen'); } if (G > .55) K.halte('hoerner', 'sus', K.lage('hr', ch.pcs, 52, 65, 2), { v: .5, a: .15 }); else K.los('hoerner'); }
-        if (W >= .16) { const n = W > .28 ? 4 : 2; for (let j = 0; j < n; j++) { K.ton('bratschen', 'pizz', l[welle(b * n + j, 3)], { at: j / n, v: .36 + .2 * G }); if (j % 2 === 0) K.ton('violinen', 'pizz', l[welle(b * n + j + 1, 3)] + 12, { at: j / n + .5 / n, v: .22 + .2 * G }); } }
-        for (const n of k.mel) { const m = n.m + hoch; K.ton('solovioline', 'sus', m, { at: n.at, d: n.d * 1.02, v: .86, r: 1, leg: true, a: .05, rel: .22, swell: n.d >= 1 ? .2 + .4 * S : 0 }); if (G > .42) K.ton('violinen', 'sus', m, { at: n.at, d: n.d, v: .75 * G, leg: true, a: .07, swell: .2 }); if (G > .7) K.ton('oboen', 'sus', m > 86 ? m - 12 : m, { at: n.at, d: n.d, v: .5, leg: true }); if (hoch < 0) K.ton('celli', 'sus', m, { at: n.at, d: n.d, v: .5, leg: true });
-          if (S > .35 && n.d >= 1 && K.wuerfel() < .35 + .6 * S) { const L = leiter(ch.leiter, m - 5, m + 9), i = nahe(L, m), F = n.d >= 2 ? [1, 0, 1, 0, 1, 0, -1, 0] : [1, 0, -1, 0], je = .5 / F.length, von = n.at + n.d - .56; F.forEach((s, j) => L[i + s] && K.ton('solovioline', 'sus', L[i + s], { at: von + j * je, d: je * 1.1, v: .55, r: 1, a: .012, rel: .05, leg: true })); } }
-        if (G > .62 && b % 2 === 0) { K.ton('pauken', 'hit', ab(ch.pcs.includes(2) ? 2 : 9, 41), { v: .35 + .2 * G }); K.ton('trompeten', 'sus', K.lage('tp', ch.pcs, 64, 76, 1)[0], { d: 1.4, v: .45, a: .05 }); } return;
-      }
-      if (k.neu) { K.los('celli'); K.los('kontrabass'); K.los('hoerner'); }
-      if (!solo || G > .4 || b % 2 === 0) { const L = leiter(ch.leiter, bass - 5, bass + 12), i = nahe(L, bass), Z = k.rest <= 1 && k.nach ? ab(k.nach.bass, bass - 6) : null, zwi = Z != null && Math.abs(Z - bass) > 2 ? L[nahe(L, Z + (Z > bass ? -2 : 2))] : b % 2 ? L[i + 2] ?? bass : bass; for (let j = 0; j < 2; j++) { const m = j ? zwi : b % 2 ? (solo ? ab(ch.pcs[2], 38) : bass) : bass; K.ton('celli', solo && G < .5 ? 'pizz' : 'spic', m, { at: j / 2, v: (j ? .56 : .74) * leise }); if (!j || G > .5) K.ton('kontrabass', solo && G < .7 ? 'pizz' : 'spic', ab(m % 12, 28), { at: j / 2, v: (j ? .45 : .7) * leise }); } if (G > .55) K.ton('fagotte', 'stac', bass, { v: .5 }); }
-      // Mittelstimmen: Achtel, im Gewitter bebende Sechzehntel
-      const blitz = St > .35; if (!solo || G > .6) { const n = blitz ? 4 : 2; for (let j = 0; j < n; j++) { K.ton('bratschen', 'spic', l[1] > 66 ? l[1] - 12 : l[1], { at: j / n, v: (j ? .42 : .56) * leise * (1 + .3 * St) }); if (G > .35) K.ton('violinen', 'spic', l[2], { at: j / n, v: (j ? .32 : .44) * leise * (1 + .3 * St) }); } K.los('bratschen'); } else if (k.neu) K.los('bratschen');
-      // Oberstimmen
-      const kurz = (id, o, v) => { for (const n of k.mel) { const m = n.m + o, lang = n.d > .6; K.ton(id, id === 'solovioline' || lang ? 'sus' : 'spic', m, { at: n.at, d: id === 'solovioline' || lang ? n.d * (lang ? .96 : .82) : 0, v: v * (n.at === 0 ? 1.06 : .9), a: .012, rel: lang ? .2 : .07, leg: id === 'solovioline' || lang, r: 1, swell: lang ? .3 * S : 0 }); if (n.d >= 1.5 && lang && S > .15) { const L = leiter(ch.leiter, m, m + 4), N = S > .6 ? 7 : 5; for (let j = 0; j < N; j++) K.ton(id, id === 'solovioline' ? 'sus' : 'spic', j % 2 ? m : L[1] ?? m, { at: n.at + n.d - .05 - N * .115 + j * .115, d: .13, v: v * .55, a: .01, rel: .05, leg: true }); } } };
-      if (!solo) { if (G > .3) kurz('violinen', 0, .82); kurz('solovioline', 0, G > .3 ? .42 : .8); if (f.licht > .55 && G > .35) K.sing('oboen', k, { v: .5, still: true, kurz: true }); if (f.licht > .75) K.sing('floeten', k, { okt: 12, v: .45, still: true, kurz: true }); if (G > .55 || f.licht < .2) K.sing('violinen', k, { okt: -12, v: .4, still: true, art: 'spic' }); if (k.neu) K.los('violinen'); }
-      else {
-        kurz('solovioline', hoch, .85); if (W > .7 && !k.mel.length && !k.begleitet) { const L = leiter(ch.pcs, 67 + hoch / 2, 88), i0 = nahe(L, (k.zuletzt ?? 76) + hoch); for (let j = 0; j < 4; j++) K.ton('solovioline', 'sus', L[clamp(i0 + [0, -1, -2, -1][j] + (b % 2), 0, L.length - 1)], { at: j / 4, d: .2, v: .55, a: .01, rel: .06, leg: true }); }
-        if (blitz) { K.los('violinen'); const L = leiter(ch.leiter, 67, 91), o = b % 2 ? -1 : 1, i0 = nahe(L, b % 2 ? 86 : 74); for (let j = 0; j < 4; j++) K.ton('violinen', 'spic', L[clamp(i0 + o * j, 0, L.length - 1)], { at: j / 4, v: (j ? .5 : .66) + .15 * St }); } else if (k.neu) K.halte('violinen', 'sus', K.lage('vs', ch.pcs, 64, 77, 2), { v: .3 + .2 * f.dampf, a: .2 });
-      }
-      if (G > .64 && (!solo || St > .4) && (b === 0 || b === 2)) { K.ton('trompeten', 'stac', K.lage('tp', ch.pcs, 66, 78, 1)[0], { v: .6 }); K.ton('hoerner', 'stac', l[0], { v: .55 }); if (ch.w === 2 || ch.w === 9) K.ton('pauken', 'hit', ab(ch.w, 41), { v: .5 }); } if (St > .4 && b === 0 && takt % 4 === 3) K.ton('pauken', 'roll', 45, { d: 3.8, v: .3 + .3 * G, swell: .8, choke: true, rel: .2 });
-    },
-  },
+// Blumenwalzer: vier Hörner, die Klarinette antwortet, dann schwingen sich die Geigen auf
+function blumenwalzer(K, k) {
+  const { f, b, ch, takt } = k, G = f.glut, W = f.wind, S = f.sehn, St = sturm(f), horn = takt < 11 || takt >= 20 && takt < 27, geigen = takt >= 36, blitz = takt === 39 || takt === 43 || takt === 47, kurz = G > .62 && W > .4 ? 'spic' : 'pizz';
+  for (const [p, , m] of k.teil('b')) { const at = p - b; K.ton('kontrabass', kurz, ab(m % 12, 28), { at, v: .66 }); K.ton('celli', kurz, ab(m % 12, 38), { at, v: .66 }); if (G > .45) K.ton('fagotte', 'stac', ab(m % 12, 38), { at, v: .5 }); if (G > .66) K.ton('posaunen', 'tuba', ab(m % 12, 28), { at, d: .9, v: .5 }); }
+  for (const [p, d, , , ms] of k.teil('p')) { const at = p - b, v = b === 1 ? .42 : .35, dehnt = d > 1.5; for (const m of ms) { K.ton('bratschen', dehnt ? 'sus' : kurz, m < 48 ? m + 12 : m, { at, d: dehnt ? d : 0, v: dehnt ? .4 : v, r: 2 }); if (!dehnt && G > .22) K.ton('violinen', 'pizz', m < 55 ? m + 12 : m, { at, v: v * .6, r: 2 }); } if (!horn && G > .34 && !dehnt) for (const m of ms.slice(0, 2)) K.ton('hoerner', 'stac', m, { at, v: .36 + .2 * G, r: 2 }); }
+  if (b === 0 && (takt % 8 === 4 || f.dampf > .6 && takt % 4 === 0)) leiter(ch.pcs, 50, 84).slice(0, 9).forEach((m, i) => K.ton('harfe', 'pluck', m, { at: i * (W > .7 ? .2 : .32), v: .42 + .02 * i }));
+  if (horn) { K.sing('hoerner', k, { v: .92, schwung: S * .5 }); if (!k.begleitet) folgt(K, k, 'hoerner', 'x', { v: .55 }); if (G > .5) K.sing('violinen', k, { okt: 12, v: .8, still: true, schwung: S }); }
+  else if (blitz) { K.sing('floeten', k, { v: .75 }); if (!k.begleitet) folgt(K, k, 'klarinetten', 'x', { v: .45, nur: m => m < 82 }); }
+  else if (geigen) { K.sing('violinen', k, { v: .95, schwung: Math.max(.4, S) }); if (G > .3) K.sing('violinen', k, { okt: -12, v: .6, still: true, schwung: S }); if (G > .55) K.sing('celli', k, { okt: -12, v: .7, still: true, schwung: S }); } else { K.sing('klarinetten', k, { v: .85, kurz: takt === 15 || takt === 16 }); if (G > .45) K.sing('oboen', k, { okt: 12, v: .5, still: true }); }
+  if (S > .75 && b === 0 && geigen) K.gegen('celli', k, 50, 64, { d: 3.05, v: .45, swell: .4 }); if (f.licht > .72 && b > 0) { const L = leiter(ch.pcs, 79, 98); for (let i = 0; i < 2; i++) K.ton('celesta', 'ton', L[(takt * 2 + b * 2 + i) % Math.min(6, L.length)], { at: i / 2, v: .3 + .2 * f.licht }); }
+  pracht(K, k, { horn: horn ? 2 : .6, blech: .74, pauke: .5 }); if (St > .35 && takt % 8 === 6 && b === 0) K.ton('glocken', 'swells', 0, { at: 6 - 1.05 / k.d, v: .3 + .3 * G });
+}
 
-  // Sinfonie: ein kurzes Motiv, Sforzati, repetierende Streicher; das Seitenthema gehört den Bläsern. Ruhig wird daraus ein Adagio über Triolen
-  beethoven: {
-    takt: 4, tempo: f => zw(56, 188, f.wind ** .85), rubato: .3, dick: .05, mix: { violinen: .06, bratschen: 0, celli: .02, kontrabass: 0, hoerner: 0, trompeten: -.06, posaunen: -.04, pauken: .04, oboen: 0, klarinetten: 0, fagotte: 0, floeten: -.04 },
-    spiele(K, k) {
-      const { f, b, ch, takt } = k, G = f.glut, W = f.wind, S = f.sehn, St = sturm(f), adagio = W < .36, lyr = takt >= 8 && takt < 14, auf = takt >= 14, bass = ab(ch.bass, 36), l = K.lage('rep', ch.pcs, 57, 72, 3), voll = clamp((G - .45) / .3), dunkel = f.licht < .25;
-      if (!lyr) {
-        // Das Motiv in allen Streichern, im Tutti mit Bläsern
-        const kopf = (id, o, v) => { for (const n of k.mel) { const m = n.m + o, lang = n.d > .6; if (adagio) K.ton(id, 'sus', m, { at: n.at, d: n.d * (lang ? 1.02 : .86), v: v * (lang ? 1 : .86), a: .05, rel: .22, leg: true, r: id === 'violinen' && !o ? 1 : 0, swell: lang ? .15 + .4 * S : 0 }); else K.ton(id, lang ? 'sus' : 'spic', m, { at: n.at, d: lang ? n.d * .95 : 0, v: v * (lang ? 1 : .92), a: .02, rel: .16, r: id === 'violinen' && !o ? 1 : 0, swell: lang ? -.35 + .5 * S * (1 - G) : 0 }); } };
-        if (adagio && G < .4 && dunkel) kopf('celli', -12, .95); kopf('violinen', 0, dunkel && adagio ? .6 : .95); if (G > .35) kopf('violinen', takt % 8 === 4 || f.licht > .7 ? 12 : -12, .6); if (G > .25 || !adagio) kopf('bratschen', -12, .75);
-        if (!adagio && takt % 8 < 5) { for (const n of k.mel) if (n.d <= .6) { K.ton('celli', 'spic', n.m - 24 < 36 ? n.m - 12 : n.m - 24, { at: n.at, v: .7 }); K.ton('kontrabass', 'spic', ab(n.m % 12, 28), { at: n.at, v: .6 }); } }
-        if (voll > 0) for (const [id, o] of [['oboen', 0], ['klarinetten', 0], ['floeten', 12], ['fagotte', -24]]) for (const n of k.mel) { const m = n.m + o; if (n.d > .6 || adagio) K.ton(id, 'sus', m < 36 ? m + 12 : m, { at: n.at, d: n.d * .93, v: .7 * voll, a: .02, rel: .14 }); else if (id !== 'klarinetten' || m < 76) K.ton(id, 'stac', m < 34 ? m + 12 : m, { at: n.at, v: .6 * voll }); }
-        if (adagio) {
-          // Triolen wie im Mondlicht, darunter ein liegender Bass
-          for (let i = 0; i < 3; i++) K.ton(b % 2 && G < .5 ? 'klarinetten' : 'bratschen', 'sus', l[i], { at: i / 3, d: .36, v: .34 + .16 * G, leg: i > 0, a: .025, rel: .12 }); if (k.neu) { K.halte('celli', 'sus', [bass], { v: .45 + .3 * G, a: .3 }); K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .42 + .3 * G, a: .3 }); if (f.dampf > .5) K.halte('hoerner', 'sus', K.lage('hl', ch.pcs, 52, 65, 2), { v: .25 + .2 * f.dampf, a: .5 }); }
-        } else {
-          if (k.neu) { K.los('celli'); K.los('kontrabass'); }
-          // Unter den langen Tönen brodelt es
-          if (b >= 2 || auf || takt % 8 > 4 || St > .5) { const viel = W > .5; for (let i = 0; i < (viel ? 4 : 2); i++) { const at = i / (viel ? 4 : 2); K.ton('bratschen', 'spic', l[i % 2], { at, v: i ? .42 : .6 }); if (G > .3) K.ton('violinen', 'spic', l[2], { at, v: i ? .34 : .5 }); } for (let i = 0; i < 2; i++) { K.ton('celli', 'spic', bass, { at: i / 2, v: i ? .55 : .72 }); K.ton('kontrabass', 'spic', ab(ch.bass, 28), { at: i / 2, v: i ? .45 : .66 }); } }
-        }
-        // Schläge
-        const schlag = (b === 2 && takt % 8 < 5) || (takt % 8 > 4 && b % 2 === 0) || (takt === 7 && b < 3); if (schlag && G > .42) { for (const m of K.lage('hrb', ch.pcs, 52, 67, 3)) K.ton('hoerner', b === 2 || adagio ? 'sus' : 'stac', m, { d: b === 2 || adagio ? 1.7 : 0, v: .55 + .3 * voll, a: .02, rel: .2, swell: -.4 }); if (G > .55 && (ch.pcs.includes(2) || ch.pcs.includes(9))) for (const m of [ch.pcs.includes(9) ? 69 : 62, ch.pcs.includes(2) ? 74 : 76]) if (ch.pcs.includes(m % 12)) K.ton('trompeten', b === 2 ? 'sus' : 'stac', m, { d: b === 2 ? 1.6 : 0, v: .5 + .3 * voll, a: .015, rel: .16, swell: -.45 }); if (G > .5) K.ton('pauken', 'hit', ch.pcs.includes(2) ? 50 : 45, { v: .6 + .35 * voll }); if (G > .78) for (const m of K.lage('psb', ch.pcs, 45, 60, 3)) K.ton('posaunen', b === 2 || adagio ? 'sus' : 'stac', m, { d: b === 2 || adagio ? 1.5 : 0, v: .6, a: .02, rel: .2, swell: -.4 }); }
-        if (takt === 14 && b === 0 && G > .45) K.ton('pauken', 'roll', 45, { d: 7.6, v: .35 + .3 * G, swell: .8, choke: true, rel: .3 }); if (!(adagio && f.dampf > .5)) K.los('hoerner');
-      } else {
-        // Seitenthema
-        const wahl = f.licht > .5 ? ['floeten', 'oboen', 'violinen'] : ['klarinetten', 'oboen', 'celli'], w = wahl[(k.runde + (takt > 11)) % 3]; K.sing(w, k, { okt: { floeten: 12, celli: -12 }[w] ?? 0, v: .85, schwung: S }); if (G > .5 && w !== 'violinen') K.sing('violinen', k, { v: .55, still: true, schwung: S }); if (G > .75) K.sing('trompeten', k, { v: .5, still: true }); K.sing('fagotte', k, { okt: -12, v: .45, still: true });
-        if (k.neu && !adagio) { K.los('celli'); K.los('kontrabass'); } if (k.neu && adagio) { K.halte('celli', 'sus', [bass], { v: .42 + .25 * G, a: .3 }); K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .4, a: .3 }); }
-        if (adagio) for (let i = 0; i < 3; i++) K.ton('bratschen', 'sus', l[i], { at: i / 3, d: .36, v: .32 + .14 * G, leg: i > 0, a: .025, rel: .12 }); else { const F = [l[0], l[2], l[1], l[2]], n = W > .5 ? 4 : 2; for (let i = 0; i < n; i++) K.ton('bratschen', 'spic', F[i], { at: i / n, v: (i ? .36 : .5) + .15 * St }); if (b % 2 === 0) { K.ton('celli', G > .7 ? 'spic' : 'pizz', bass, { v: .7 }); K.ton('kontrabass', G > .7 ? 'spic' : 'pizz', ab(ch.bass, 28), { v: .65 }); } if (St > .5) for (let i = 0; i < 4; i++) K.ton('violinen', 'spic', l[2], { at: i / 4, v: .4 }); }
-        if (k.neu) K.halte('hoerner', 'sus', K.lage('hl', ch.pcs, 52, 65, 2), { v: .32 + .2 * G, a: .25 }); if (S > .5 && b % 2 === 0 && !adagio) K.gegen('celli', k, 50, 64, { d: 2, v: .5 }); if (G > .6 && b === 0 && St > .3) K.ton('pauken', 'hit', ch.pcs.includes(2) ? 50 : 45, { v: .5 });
-      }
-    },
-  },
+// Debussy fürs Orchester: Flöten und Klarinetten zeichnen, gedämpfte Streicher halten die Farbe, die Harfe setzt die Lichter
+function wasser(K, k, ab_ = .5) { // Der Wind kräuselt die Fläche: Wellen in Harfe und Klarinette, bei Sturm rollen die Celli
+  const { f, b, ch, takt } = k, W = f.wind, St = sturm(f), schweb = schwebend(ch); if (W > ab_ && !k.vamp) { const L = leiter(schweb, 55, 88); for (let i = 0; i < 6; i++) K.ton('harfe', 'pluck', L[Math.min(L.length - 1, welle(b * 6 + i, 9))], { at: i / 6, v: i ? .28 : .4 }); }
+  if (St > .3) { const R = leiter(schweb, 38, 62); for (let i = 0; i < 6; i++) K.ton('celli', 'sus', R[welle(b * 6 + i, R.length)], { at: i / 6, d: .2, v: .35 + .3 * St, leg: i > 0, a: .02, rel: .1 }); }
+  if (k.neu && f.dampf > .5 && b === 0 && takt % 4 === 0) K.ton('glocken', 'swells', 0, { v: .16 + .25 * f.glut }); if (k.neu && f.glut > .35) K.halte('kontrabass', 'sus', [ab(ch.bass, 26)], { v: .3 + .3 * f.glut, a: .5 }); else if (k.neu) K.los('kontrabass');
+}
+function clair(K, k) {
+  const { f, b, takt, runde } = k, G = f.glut, S = f.sehn, akkorde = takt >= 14, beb = f.wind > .7 ? 'trem' : 'sus', v = .32 + .26 * G, hoch = f.licht > .8 && takt < 14 ? 12 : 0;
+  verteilt(K, k, 'l', { v, a: .22, rel: .6, art: beb }); folgt(K, k, 'harfe', 'l', { v: .3 + .1 * G }); if (akkorde) verteilt(K, k, 'x', { v: v * .8, a: .12, art: beb }); else folgt(K, k, 'klarinetten', 'x', { v: .5, a: .06, nur: m => m < 83 }); folgt(K, k, 'harfe', 'x', { v: .26, nur: m => m > 54 });
+  const geigen = G > .42 || akkorde || runde % 2; K.sing('floeten', k, { okt: hoch, v: .8, schwung: S * .4 }); if (geigen) K.sing('violinen', k, { v: .5 + .3 * G, still: true, schwung: S }); for (const n of k.mel) { K.ton('harfe', 'pluck', n.m, { at: n.at, v: .34, r: 1 }); if (f.licht > .62 && n.d * k.d > .3) K.ton('celesta', 'ton', n.m + 12, { at: n.at + .02, v: .34 }); }
+  wasser(K, k, .52); pracht(K, k, { horn: .5, blech: .78, pauke: .62 });
+}
+function arabesque(K, k) {
+  const { f, b, ch, takt, runde } = k, G = f.glut, S = f.sehn; folgt(K, k, 'harfe', 'l', { v: .42 }); folgt(K, k, 'harfe', 'x', { v: .3 }); for (const n of k.mel) K.ton('harfe', 'pluck', n.m, { at: n.at, v: .36, r: 1 });
+  if (k.neu) { K.halte('bratschen', 'sus', K.lage('br', ch.pcs, 53, 66, 2), { v: .3 + .2 * G, a: .5 }); K.halte('celli', 'sus', [ab(ch.bass, 38)], { v: .34 + .2 * G, a: .5 }); if (G > .3 || f.dampf > .5) K.halte('violinen', f.wind > .8 ? 'trem' : 'sus', K.lage('vl', ch.pcs, 66, 80, 2), { v: .22 + .2 * G, a: .6 }); else K.los('violinen'); }
+  K.sing('klarinetten', k, { v: .78, schwung: S * .3 }); if (runde % 2 || f.licht > .55 || takt >= 12) K.sing('floeten', k, { okt: 12, v: .5, still: true }); if (G > .45) K.sing('violinen', k, { okt: 12, v: .6, still: true, schwung: S }); wasser(K, k, .82); pracht(K, k, { horn: .5, blech: .78, pauke: .62 });
+}
+function reverie(K, k) {
+  const { f, takt, runde } = k, G = f.glut, S = f.sehn, w = f.licht < .15 ? 'fagotte' : takt < 8 ? (runde % 2 ? 'solovioline' : 'oboen') : takt < 18 ? 'klarinetten' : 'violinen'; folgt(K, k, 'harfe', 'l', { v: .46 }); verteilt(K, k, 'l', { v: .22 + .22 * G, a: .06, rel: .45, art: 'sus', laenge: 1.15 });
+  if (!k.begleitet) folgt(K, k, takt < 18 ? 'bratschen' : 'klarinetten', 'x', { v: .4, nur: m => m >= 48 && m < 82 }); K.sing(w, k, { okt: w === 'fagotte' ? -12 : 0, v: .85, schwung: S }); if (takt >= 18 || G > .45) K.sing('floeten', k, { okt: takt >= 18 ? 0 : 12, v: .5, still: true }); if (G > .5 && takt < 18) K.sing('violinen', k, { v: .7, still: true, schwung: S }); if (f.licht < .25) K.sing('celli', k, { okt: -12, v: .4, still: true, schwung: S }); wasser(K, k, .5); pracht(K, k, { horn: .5, blech: .76, pauke: .6 });
+}
+function passepied(K, k) {
+  const { f, takt, b, runde } = k, G = f.glut, S = f.sehn, bogen = G > .6 ? 'spic' : 'pizz'; folgt(K, k, 'celli', 'l', { v: .56, art: bogen, nur: m => m < 55 }); folgt(K, k, 'bratschen', 'l', { v: .5, art: bogen, nur: m => m >= 55 }); folgt(K, k, 'fagotte', 'l', { v: .36 + .2 * G, art: 'stac', nur: m => m < 62 }); if (b % 2 === 0) folgt(K, k, 'kontrabass', 'l', { v: .55, art: 'pizz', okt: 0, nur: m => m < 46 });
+  if (!k.begleitet) folgt(K, k, 'klarinetten', 'x', { v: .5, nur: m => m >= 50 }); K.sing('floeten', k, { okt: 12, v: .8 }); if (takt % 8 > 3 || runde % 2 || G > .4) K.sing('oboen', k, { okt: 12, v: .5, still: true }); if (G > .42) K.sing('violinen', k, { okt: G > .7 ? 12 : 0, v: .75, still: true, schwung: S }); if (f.licht > .3 && b % 2 === 0) folgt(K, k, 'harfe', 'l', { v: .3 }); wasser(K, k, 2); pracht(K, k, { horn: .5, blech: .74, pauke: .55 });
+}
+
+// Vivaldi: Streicher und Cembalo. Leise wird wiederholt, was eben laut war
+function continuo(K, k, v = .5, dichte = 1) { const { b, ch } = k, bass = ab(ch.bass, 38); if (b % dichte && !k.neu) return; [bass, ...K.lage('co', ch.pcs, 57, 71, 3)].forEach((m, i) => K.ton('cembalo', 'ton', m, { at: i * .016, v: v * (b % 2 ? .75 : 1) })); }
+function orgelpunkt(K, k) { if (!k.neu) return; if (k.f.dampf > .6) K.halte('orgel', 'sus', K.lage('or', k.ch.pcs, 50, 66, 3), { v: .15 + .25 * k.f.dampf, a: .3 }); else K.los('orgel'); }
+const echo = t => (t >= 3 && t < 6 || t >= 9 && t < 13 ? .62 : 1);
+function fruehling(K, k) {
+  const { f, b, takt } = k, G = f.glut, S = f.sehn, l = echo(takt), vogel = takt >= 13 && takt < 27, kurz = .2;
+  if (!vogel) { folgt(K, k, 'celli', 'b', { v: .7 * l, nur: m => m < 70 }); folgt(K, k, 'kontrabass', 'b', { v: .6 * l, okt: -12 }); folgt(K, k, 'celli', 'wb', { v: .7 }); folgt(K, k, 'kontrabass', 'wb', { v: .6, okt: -12 }); folgt(K, k, 'bratschen', 'va', { v: .62 * l, kurz }); folgt(K, k, 'bratschen', 'w3', { v: .6, kurz }); if (!k.begleitet) { folgt(K, k, 'violinen', 'v2', { v: .6 * l, kurz }); folgt(K, k, 'violinen', 'w0', { v: .55, kurz, nur: m => m >= 55 }); } continuo(K, k, .56 * l); if (G > .5) folgt(K, k, 'fagotte', 'b', { v: .5 * l }); }
+  if (!k.begleitet || vogel) { if (vogel) { if (!k.begleitet) folgt(K, k, 'solovioline', 'w1', { v: .8, r: 1 }); folgt(K, k, 'violinen', 'w2', { v: .55 }); folgt(K, k, f.licht > .6 ? 'floeten' : 'violinen', 'w0', { v: .42, nur: m => m >= 62 }); folgt(K, k, 'solovioline', 'w3', { v: .4 }); } else { K.sing('violinen', k, { v: .9 * l, schwung: S * .3, kurz: true }); K.sing('solovioline', k, { v: .5 * l, still: true, kurz: true }); } }
+  if (!vogel && !k.begleitet) { if (G > .4) K.sing('oboen', k, { v: .5 * G + .2, still: true, kurz: true }); if (G > .66) for (const m of K.lage('hrn', k.ch.pcs, 55, 67, 2)) K.ton('hoerner', 'stac', m, { v: .5 * l }); } orgelpunkt(K, k); pracht(K, k, { singt: !vogel, horn: 2, blech: .82, pauke: .62 });
+}
+function largo(K, k) {
+  const { f, b, ch } = k, G = f.glut, S = f.sehn, W = f.wind, tropft = W > .6 ? 'spic' : 'pizz', hoch = f.licht > .85 ? 12 : 0; folgt(K, k, 'violinen', 'v1', { v: .34 + .16 * G, art: tropft }); folgt(K, k, 'violinen', 'v2', { v: .28 + .16 * G, art: tropft }); folgt(K, k, 'celli', 'b', { v: .46 + .2 * G, okt: 0, art: G > .5 ? 'spic' : 'pizz' }); if (k.neu) K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .3 + .25 * G, a: .3 }); folgt(K, k, 'bratschen', 'va', { v: .42 + .2 * G, a: .2 });
+  if (b % 2 === 0) continuo(K, k, .3, 2); K.sing('solovioline', k, { okt: hoch, v: .92, schwung: S }); if (G > .42) K.sing('violinen', k, { v: .7 * G, still: true, schwung: S }); if (f.dampf > .45 && k.neu) K.halte('orgel', 'sus', K.lage('or', ch.pcs, 50, 65, 2), { v: .1 + .2 * f.dampf, a: .5 }); else if (k.neu) K.los('orgel'); pracht(K, k, { horn: .55, blech: .8, pauke: .62 });
+}
+function winter(K, k) { // Der Frost: eine Stimme nach der anderen friert ein. Dann fährt der Wind darüber, und alles stampft mit den Füßen
+  const { f, b, takt } = k, G = f.glut, S = f.sehn, solo = takt >= 11 && takt < 18, w = takt < 11 ? .34 + .05 * takt : solo ? .55 : .95, kurz = .34, eis = { v: w * .8, kurz };
+  folgt(K, k, 'celli', 'b', { ...eis, v: w }); folgt(K, k, 'kontrabass', 'b', { ...eis, okt: -12, v: w * .85, nur: m => m >= 36 }); folgt(K, k, 'bratschen', 'va', eis); folgt(K, k, 'violinen', 'v2', eis); if (!k.begleitet || takt < 11) folgt(K, k, 'violinen', 'v1', { ...eis, v: w * .85 }); if (takt >= 11 || k.vamp || G > .4) continuo(K, k, .3 + .3 * w, 2);
+  if (!k.begleitet) { if (solo) folgt(K, k, 'solovioline', 'm', { v: .9, r: 1 }); else if (takt >= 3) folgt(K, k, 'solovioline', 'm', { v: w * .5, r: 1 }); } if (G > .45 && takt >= 18) { folgt(K, k, 'oboen', 'v1', { v: .5 * G, kurz }); folgt(K, k, 'fagotte', 'b', { v: .6 * G, kurz }); } orgelpunkt(K, k); pracht(K, k, { singt: false, horn: .55, blech: .74, pauke: .5 });
+}
+function sommer(K, k) { // Das Gewitter
+  const { f, b, takt } = k, G = f.glut, St = sturm(f), donner = takt < 9; folgt(K, k, 'celli', 'b', { v: .72, nur: m => m >= 36, kurz: .3 }); folgt(K, k, 'kontrabass', 'b', { v: .62, kurz: .3, nur: m => m >= 28 && m < 48 }); if (G > .35) folgt(K, k, 'bratschen', 'b', { v: .5, okt: 12, kurz: .3, nur: m => m >= 48 });
+  if (!k.begleitet) { if (donner && takt !== 4) { for (const q of k.mel) { K.ton('violinen', 'trem', q.m, { at: q.at, d: 2.9, v: .95, r: 1, a: .03, rel: .3 }); K.ton(q.m > 66 ? 'violinen' : 'bratschen', 'trem', q.m - 12, { at: q.at, d: 2.9, v: .7, r: 2, a: .03, rel: .3 }); } } else { folgt(K, k, 'violinen', 'm', { v: .9, r: 1, kurz: .3 }); folgt(K, k, 'solovioline', 'm', { v: .45, r: 1 }); folgt(K, k, 'violinen', 'x', { v: .6, kurz: .3 }); } } continuo(K, k, .5);
+  if (b === 0 && G > .3 && takt % 4 === 0) K.ton('pauken', 'roll', k.ch.pcs.includes(2) ? 50 : 45, { d: 5.6, v: .2 + .4 * G, a: .2, swell: .5, choke: true, rel: .3 }); if (G > .5 && takt >= 9) folgt(K, k, 'floeten', 'm', { v: .5 * G, okt: 12, nur: m => m >= 57 }); orgelpunkt(K, k); pracht(K, k, { singt: false, horn: .45, blech: .66, pauke: .5 });
+}
+
+// Beethoven
+function fuenfte(K, k) { // Das ganze Orchester nach der Partitur. Die Glut entscheidet, wie viel die Bläser wiegen
+  const { f, b, takt } = k, G = f.glut, S = f.sehn, wucht = .72 + .28 * G, holz = .42 + .45 * G, kurz = .2;
+  if (k.vamp) { if (b < 3) for (const at of b ? [0, .5] : [.5]) { K.ton('celli', 'spic', 38, { at, v: .6 }); K.ton('kontrabass', 'spic', 26, { at, v: .5 }); K.ton('bratschen', 'spic', 57, { at, v: .45 }); if (at === .5 && b === 1) break; } if (b === 2) { K.ton('pauken', 'hit', 50, { v: .35 }); K.ton('violinen', 'spic', 69, { at: .5, v: .4 }); } return; }
+  if (!k.begleitet) { folgt(K, k, 'violinen', 'v1', { v: wucht, kurz, r: 1, swell: S * .3 }); folgt(K, k, 'violinen', 'v2', { v: wucht * .85, kurz }); } folgt(K, k, 'bratschen', 'va', { v: wucht * .85, kurz }); folgt(K, k, 'celli', 'vc', { v: wucht * .9, kurz }); folgt(K, k, 'kontrabass', 'kb', { v: wucht * .8, okt: -24, kurz });
+  for (const [id, x, v, o] of [['floeten', 'fl', .9, 0], ['oboen', 'ob', .9, 0], ['klarinetten', 'kl', 1, 0], ['fagotte', 'fg', .95, 0], ['hoerner', 'hr', 1.05, 0], ['trompeten', 'tr', .9, 0], ['pauken', 'pk', 1.1, 0]]) { if (id === 'pauken') { for (const [p, d, m] of k.teil(x)) K.ton(id, d > 1.5 && G > .5 ? 'roll' : 'hit', ab(m % 12, 41), { at: p - b, d: d > 1.5 && G > .5 ? d : 0, v: .4 + .5 * G }); } else folgt(K, k, id, x, { v: holz * v, okt: o, kurz, nur: id === 'hoerner' ? m => m < 74 : id === 'oboen' ? m => m < 87 : undefined }); }
+  if (G > .62 && b % 2 === 0 && !(takt >= 28 && takt < 36)) for (const m of K.lage('psb', k.ch.pcs, 45, 60, 3)) if (k.teil('v1').length || k.teil('fg').length) K.ton('posaunen', 'stac', m, { v: .5 * G }); if (f.licht > .75 && takt >= 29 && takt < 38) K.sing('floeten', k, { okt: 12, v: .5, still: true });
+  if (S > .6 && takt >= 29 && takt < 38 && !k.begleitet) K.sing('klarinetten', k, { v: .3 + .2 * S, still: true }); if (b === 0 && G > .8 && takt % 8 === 0) K.ton('glocken', 'crash', 0, { v: .3 + .3 * G });
+}
+function mondschein(K, k) { // Triolen auf dem Flügel, darunter ein sehr langer Bass, darüber wenige Töne
+  const { f, b, ch, takt, runde } = k, G = f.glut, S = f.sehn, st = .27 + .3 * G; klavier(K, k, 'l', { v: st, pedal: Math.min(2, k.rest + b % 1), r: 2 }); for (const [p, d, , , ms] of k.teil('b')) for (const m of ms) { const o = { at: p - b, d: d + .05, r: 2 }; K.ton('fluegel', 'ton', m, { ...o, v: st * 1.05, choke: true, rel: .6 }); if (m >= 36) K.ton('celli', 'sus', m, { ...o, v: .34 + .3 * G, a: .3, rel: .7 }); if (m < 48) K.ton('kontrabass', 'sus', m < 28 ? m + 12 : m, { ...o, v: .3 + .3 * G, a: .3, rel: .7 }); }
+  if (!K.klang.has('fluegel')) folgt(K, k, 'bratschen', 'l', { v: .3, a: .03 }); else if (G > .3 || f.dampf > .4) { if (k.neu) K.halte('bratschen', f.wind > .7 ? 'trem' : 'sus', K.lage('br', ch.pcs, 53, 66, 2), { v: .16 + .25 * G + .1 * f.dampf, a: .6 }); } else K.los('bratschen');
+  gesungen(K, k, { v: .56 + .3 * G }); const w = f.licht > .5 ? 'floeten' : takt >= 22 && !(runde % 2) ? 'klarinetten' : 'violinen'; K.sing(w, k, { v: .3 + .5 * G, schwung: S, still: true }); if (f.licht < .2) K.sing('celli', k, { okt: -12, v: .5, still: true, schwung: S }); if (G > .5) { K.sing('violinen', k, { okt: 12, v: .7, still: true, schwung: S }); K.sing('hoerner', k, { okt: -12, v: .5, still: true }); } pracht(K, k, { horn: .45, blech: .72, pauke: .52, singt: G > .7 });
+}
+function ode(K, k) { // Wie in der Neunten: erst die tiefen Streicher allein, dann Bratschen und Fagott, dann die Geigen, dann alle
+  const { f, b, ch, takt, runde } = k, G = f.glut, S = f.sehn, stufe = G > .55 ? 3 : Math.max(runde % 4, f.licht > .8 ? 2 : 0), kurz = f.wind > .75, vs = .4 + .3 * G;
+  if (k.vamp) { if (k.neu) { K.halte('bratschen', 'trem', [57, 62], { v: .35, a: .4 }); K.halte('celli', 'sus', [38, 45], { v: .4, a: .4 }); } if (b % 2 === 0) K.ton('kontrabass', 'pizz', 38, { v: .5 }); return; } if (k.neu && b === 0) { K.los('bratschen'); K.los('celli'); }
+  if (stufe === 0 && !k.begleitet) { K.sing('celli', k, { okt: -24, v: .8, schwung: S * .5, kurz }); K.sing('kontrabass', k, { okt: -36, v: .6, still: true }); if (f.licht > .62) K.sing('klarinetten', k, { okt: -12, v: .35, still: true }); return; }
+  if (!k.begleitet) { K.sing(stufe === 1 ? 'bratschen' : 'violinen', k, { okt: stufe === 1 ? -12 : 0, v: .85, schwung: S * .5, kurz }); if (stufe === 1) { K.sing('celli', k, { okt: -12, v: .45, still: true, kurz }); folgt(K, k, 'fagotte', 't', { v: .55, okt: 0 }); } }
+  if (stufe !== 1 || k.begleitet) { folgt(K, k, 'violinen', 'a', { v: vs }); folgt(K, k, 'bratschen', 't', { v: vs + .05, nur: m => m >= 48 }); folgt(K, k, 'celli', 'b', { v: vs + .1 }); } folgt(K, k, 'kontrabass', 'b', { v: vs, okt: -12, art: stufe === 1 ? 'pizz' : undefined, nur: m => m >= 38 });
+  if (stufe >= 2) { folgt(K, k, 'fagotte', 'b', { v: vs }); folgt(K, k, 'klarinetten', 'a', { v: vs * .8, okt: -12, nur: m => m >= 62 }); if (!k.begleitet) K.sing('floeten', k, { okt: 12, v: .3 + .3 * G, still: true }); }
+  if (stufe === 3) { if (!k.begleitet) { K.sing('trompeten', k, { okt: -0, v: .5 + .3 * G, still: true, kurz: true }); K.sing('oboen', k, { v: .5, still: true }); K.sing('hoerner', k, { okt: -12, v: .5, still: true }); } if (b % 2 === 0) { K.ton('pauken', 'hit', ch.pcs.includes(2) ? 50 : 45, { v: .4 + .35 * G }); } if (G > .55) for (let i = 0; i < 2; i++) for (const m of K.lage('psb', ch.pcs, 45, 60, 3)) K.ton('posaunen', 'stac', m, { at: i / 2, v: (i ? .3 : .45) * (.6 + .5 * G) }); if (b === 0 && takt % 4 === 0 && G > .5) K.ton('glocken', 'crash', 0, { v: .3 + .4 * G }); }
+}
+
+// Glass: gebrochene Dreiklänge, drei gegen zwei, in Blöcken gestuft. Die Sehnsucht legt lange Linien darüber
+function ostinato(K, k) {
+  const { f, b, ch, takt, runde } = k, W = f.wind, G = f.glut, S = f.sehn, St = sturm(f), tief = f.licht < .22, l = K.lage(tief ? 'gltief' : 'gl', ch.pcs, tief ? 50 : 57, tief ? 65 : 72, 3), bass = ab(ch.bass, 36), rr = (takt >> 1) + runde * 4, P = { choke: true, rel: .25 + .55 * f.dampf };
+  // Flügel: Triolen rechts, Achtel links
+  for (let i = 0; i < 2; i++) K.ton('fluegel', 'ton', i ? l[0] : bass + 12 < l[0] ? bass + 12 : bass, { at: i / 2, v: .42 + .26 * G, d: .5 + f.dampf, ...P }); if (W > .22) for (let i = 0; i < 3; i++) K.ton('fluegel', 'ton', l[i] + 12 * (f.licht > .6), { at: i / 3, v: (i ? .4 : .52) + .24 * G, d: .4 + f.dampf, ...P }); else K.ton('fluegel', 'ton', l[(b * 2 + 1) % 3] + 12, { at: b % 2 ? .5 : 0, v: .4 + .2 * G, d: 1 + f.dampf, ...P }); if (b === 0) K.ton('fluegel', 'ton', bass - 12, { v: .5 + .3 * G, d: 3.6, ...P });
+  // Streicher: Puls und Sechzehntel, Schicht um Schicht
+  if (W > .3) { K.los('celli'); for (let i = 0; i < 2; i++) K.ton('celli', 'spic', i ? ab(ch.pcs[2], 43) : bass, { at: i / 2, v: (i ? .52 : .66) + .15 * G }); } else if (k.neu) K.halte('celli', 'sus', [bass, ab(ch.pcs[2], 43)], { v: .45 + .2 * G });
+  if (W > .26 && (rr % 4 > 0 || G > .45)) { K.los('bratschen'); for (let i = 0; i < 2; i++) K.ton('bratschen', 'spic', l[(b + i) % 2 ? 2 : 1] - (l[1] > 68 ? 12 : 0), { at: i / 2, v: .5 + .15 * G }); } else if (k.neu && W <= .26) K.halte('bratschen', 'sus', [l[0], l[1]], { v: .4, a: .5 });
+  if ((rr % 4 > 1 || G > .55) && W > .45) { K.los('violinen'); const Q = [l[0] + 12, l[1] + 12, l[2] + 12, l[1] + 12]; for (let i = 0; i < 4; i++) K.ton('violinen', 'spic', Q[(i + (takt % 2 ? b : 0)) % 4], { at: i / 4, v: (i ? .42 : .6) + .15 * G }); } else if (k.neu) K.halte('violinen', 'sus', [l[1] + 12, l[2] + 12], { v: .36, a: .3 });
+  if (f.licht > .45 && W > .5 && rr % 2) { const gr = [0, 1, 2, 0, 1, 2, 0, 1][(b * 4) % 8]; for (let i = 0; i < 4; i++) K.ton('floeten', 'sus', l[(gr + i) % 3] + 24, { at: i / 4, d: .27, v: .5, a: .015, rel: .07, leg: i > 0 }); } else if (rr % 2 === 0 && W > .4) for (let i = 0; i < 3; i++) K.ton('klarinetten', 'sus', l[2 - i], { at: i / 3, d: .36, v: .5, a: .015, rel: .07, leg: i > 0 });
+  if (k.neu) { if (f.dampf > .42 || G > .6) K.halte('orgel', 'sus', [bass + 12, ...l], { v: .4 + .3 * f.dampf, a: .15 }); else K.los('orgel'); if (G > .35) K.halte('kontrabass', 'sus', [ab(ch.bass, 28)], { v: .6 }); else K.los('kontrabass'); if (G > .45) K.halte('hoerner', 'sus', K.lage('hr', ch.pcs, 50, 65, 3), { v: .5 + .2 * G, a: .1 }); else K.los('hoerner'); if (G > .68) { K.halte('posaunen', 'sus', K.lage('ps', ch.pcs, 45, 59, 3), { v: .6, a: .06 }); if (St < .4) K.halte('trompeten', 'sus', K.lage('tp', ch.pcs, 62, 74, 2), { v: .5, a: .06 }); } else K.los('posaunen'); if (G <= .68 || St >= .4) K.los('trompeten'); }
+  if (St >= .4 && G > .55) for (let i = 0; i < 2; i++) for (const m of K.lage('tps', ch.pcs, 64, 76, 2)) K.ton('trompeten', 'stac', m, { at: i / 2 + .25, v: .4 + .2 * St });
+  if (b % (St > .5 ? 2 : 4) === 0 && G > .62 && (takt % 2 === 0 || St > .3)) K.ton('pauken', 'hit', ab(ch.bass, 41), { v: .5 + .2 * St }); if (St > .6 && b === 0 && takt % 8 === 0) K.ton('glocken', 'crash', 0, { v: .5 }); if (f.licht > .6 && b % 2 === 0) K.ton('glocken', 'glock', ab(ch.pcs[1], 84), { v: .4 });
+  // Der Gedanke in sehr langen Tönen
+  if (S > .22 || runde > 0 || takt > 7) { const w = G > .7 ? 'trompeten' : f.licht > .6 ? 'floeten' : tief ? 'hoerner' : 'solovioline'; K.sing(w, k, { okt: w === 'floeten' ? 12 : w === 'hoerner' ? -12 : 0, v: .7 + .12 * S, schwung: S > .4 ? S * .6 : 0 }); if (G > .5) K.sing('violinen', k, { okt: 12, v: .45, still: true }); if (S > .55 && b % 2 === 0) K.gegen(G > .45 ? 'fagotte' : 'hoerner', k, 48, 64, { d: 2.05, v: .4 + .25 * S, swell: .4 * S }); }
+}
+
+// ---------------------------------------------------------------- Das Repertoire
+// tempo: Schläge je Minute, wenn der Wind ruht, bei seiner Ausgangslage, im Sturm. lied: Takt, in dem die Melodie beginnt. vamp: Takt, über dem sich ein Übergang einstimmen lässt.
+// zurueck: wohin es am Ende geht. dehn: Fermaten. dick: so viel nimmt sich der Satz im vollen Sturm zurück
+const MIX = {
+  chopin: { fluegel: .16, violinen: -.1, bratschen: -.08, celli: -.03, kontrabass: -.08, floeten: -.12, klarinetten: -.1, hoerner: -.12, harfe: -.1, trompeten: -.1, posaunen: -.12 }, tschaikowski: { violinen: .04, oboen: .06, floeten: -.05, celesta: -.05, harfe: .04, hoerner: .05, bratschen: -.03, trompeten: -.1, posaunen: -.08 },
+  debussy: { floeten: .06, oboen: .04, klarinetten: 0, violinen: -.07, bratschen: -.06, celli: -.05, harfe: .1, celesta: .02, hoerner: -.08, trompeten: -.14, kontrabass: -.06, posaunen: -.08 }, vivaldi: { violinen: .06, solovioline: .08, cembalo: .06, bratschen: -.02, celli: 0, kontrabass: -.05, oboen: -.1, trompeten: -.12, hoerner: -.12, orgel: -.12, fagotte: -.05 },
+  beethoven: { violinen: .06, bratschen: .02, celli: .03, kontrabass: 0, hoerner: 0, trompeten: -.06, posaunen: -.06, pauken: .04, oboen: 0, klarinetten: 0, fagotte: 0, floeten: -.04, fluegel: .1 }, glass: { fluegel: .06, violinen: -.05, bratschen: -.1, celli: -.02, floeten: -.12, klarinetten: -.12, orgel: -.05, hoerner: -.06, trompeten: -.12, posaunen: -.08, solovioline: .02 },
 };
+const zeit = t => f => (f.wind < .35 ? zw(t[0], t[1], f.wind / .35) : zw(t[1], t[2], (f.wind - .35) / .65));
+export const WERKE = {}; const werk = (id, stil, titel, tempo, spiele, o = {}) => { const N = o.eigen || (P => ({ n: P.n, modus: P.modus, h: harmonie(P.h, P.modus), p: Object.fromEntries(Object.entries(P.p).map(([k, s]) => [k, stimme(s)])) }))(PARTITUR[id]), m = N.m || N.p.m; WERKE[id] = { id, stil, titel, lied: 0, vamp: o.lied || 0, zurueck: 0, rubato: .5, dick: .06, mix: MIX[stil], ...o, n: N.n, modus: N.modus, h: N.h, m, p: N.p || {}, takte: N.h.length, tempo: zeit(tempo), spiele, folge(t, i = 1) { let x = t; for (let j = 0; j < i; j++) x = x + 1 < this.takte ? x + 1 : this.zurueck; return x; } }; };
+
+werk('nocturne', 'chopin', 'Nocturne op. 9 Nr. 2', [34, 46, 84], (K, k) => chopin(K, k), { rubato: 1, dick: .1, auftakt: ['fluegel', 69, 1 / 3], dyn: [[0, .9], [8, .95], [10, 1.1], [12, .95], [14, 1.08], [15, .85]] });
+werk('minute', 'chopin', 'Minutenwalzer', [176, 232, 288], (K, k) => chopin(K, k, { bass: 3 }), { rubato: .5, dick: .1, lied: 4, vamp: 4, zurueck: 4 });
+werk('cismoll', 'chopin', 'Nocturne cis-Moll, posthum', [42, 58, 88], (K, k) => chopin(K, k, { pedal: 2 }), { rubato: 1, dick: .1, lied: 4, vamp: 4 });
+werk('revolution', 'chopin', 'Revolutionsetüde', [108, 140, 172], (K, k) => chopin(K, k, { voll: 2 }), { rubato: .4, dick: .1, lied: 10, vamp: 8 });
+werk('schwanensee', 'tschaikowski', 'Schwanensee', [56, 80, 140], schwanensee, { rubato: .7, lied: 1, vamp: 0, zurueck: 1, mix: { ...MIX.tschaikowski, oboen: .16 }, dyn: [[0, .8], [2, .9], [9, .95], [13, 1.15], [16, 1.25], [18, .95]] });
+werk('blumenwalzer', 'tschaikowski', 'Blumenwalzer', [118, 172, 232], blumenwalzer, { rubato: .6, lied: 4, vamp: 0, zurueck: 4, dyn: [[0, .75], [4, .85], [20, .95], [32, 1.1], [36, 1.2], [44, 1.2], [51, 1]] });
+werk('clair', 'debussy', 'Clair de lune', [35, 46, 82], clair, { rubato: .8 });
+werk('arabesque', 'debussy', 'Arabesque Nr. 1', [68, 92, 138], arabesque, { rubato: .6, lied: 5, vamp: 5 });
+werk('reverie', 'debussy', 'Rêverie', [54, 74, 116], reverie, { rubato: .7, lied: 2, vamp: 0 });
+werk('passepied', 'debussy', 'Passepied', [104, 132, 172], passepied, { rubato: .25, lied: 2, vamp: 0, zurueck: 2 });
+werk('fruehling', 'vivaldi', 'Der Frühling', [70, 104, 140], fruehling, { rubato: .2, auftakt: ['violinen', 74, .5] });
+werk('largo', 'vivaldi', 'Der Winter, Largo', [34, 46, 80], largo, { rubato: .45 });
+werk('winter', 'vivaldi', 'Der Winter', [64, 90, 128], winter, { rubato: .15, lied: 3, vamp: 0 });
+werk('sommer', 'vivaldi', 'Der Sommer, Gewitter', [112, 134, 168], sommer, { rubato: .1, vamp: 0, dyn: [[0, .72]] });
+werk('fuenfte', 'beethoven', 'Fünfte Sinfonie', [128, 196, 232], fuenfte, { rubato: .15, dick: .04, dyn: [[0, 1.25], [1.99, 1.25], [2, .72], [6.5, .8], [8, 1.1], [9, 1.25], [10.99, 1.25], [11, .75], [16, .8], [20, 1.15], [22, 1.25], [27.99, 1.25], [28, .78], [36, .9], [42, 1.1], [45, 1.25]], dehn: { 0: [1, 1, 1.5, 1.9], 1: [1, 1, 1.8, 2.3], 9: [1, 1, 1.4, 1.9], 10: [1, 1, 1.6, 2.1] } });
+werk('mondschein', 'beethoven', 'Mondscheinsonate', [40, 54, 88], mondschein, { rubato: .5, lied: 4, vamp: 0, zurueck: 4 });
+werk('ode', 'beethoven', 'Ode an die Freude', [84, 134, 190], ode, { rubato: .2 });
+for (const modus of ['moll', 'dur']) werk('glass_' + modus, 'glass', 'Ostinato in seiner Art', [66, 108, 168], ostinato, { eigen: { n: 4, modus, ...OSTINATO[modus] }, rubato: .12, dick: .11, vamp: 6 });
+
+// stamm: womit ein Komponist sich vorstellt. Danach entscheidet das Licht zwischen Dur und Moll und der Wind zwischen ruhig und stürmisch
+export const REPERTOIRE = {
+  chopin: { stamm: 'nocturne', dur: [['nocturne', .62], ['minute', 2]], moll: [['cismoll', .6], ['revolution', 2]] }, tschaikowski: { stamm: 'schwanensee', dur: [['blumenwalzer', 2]], moll: [['schwanensee', 2]] }, debussy: { stamm: 'clair', dur: [['clair', .6], ['arabesque', 2]], moll: [['reverie', .6], ['passepied', 2]] },
+  vivaldi: { stamm: 'fruehling', dur: [['largo', .22], ['fruehling', 2]], moll: [['winter', .58], ['sommer', 2]] }, beethoven: { stamm: 'fuenfte', dur: [['ode', 2]], moll: [['mondschein', .27], ['fuenfte', 2]] }, glass: { stamm: 'glass_moll', dur: [['glass_dur', 2]], moll: [['glass_moll', 2]] },
+};
+// Steht das Licht in der Mitte, bleibt das Stück in seiner eigenen Tonart. Kleine Bewegungen der Lampen ändern nur die Farbe, erst ein deutlicher Schritt ruft das Geschwisterstück
+export function waehleWerk(stil, f, jetzt, modus) {
+  const R = REPERTOIRE[stil], selbst = jetzt?.stil === stil; modus ||= f.licht > .58 ? 'dur' : f.licht < .42 ? 'moll' : (selbst ? jetzt : WERKE[R.stamm]).modus;
+  const L = R[modus]; if (selbst && jetzt.modus === modus) { const i = L.findIndex(x => x[0] === jetzt.id); if (f.wind < L[i][1] + .05 && (!i || f.wind > L[i - 1][1] - .05)) return jetzt; } return WERKE[L.find(x => f.wind < x[1])[0]];
+}

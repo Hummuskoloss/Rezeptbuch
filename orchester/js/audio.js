@@ -1,12 +1,12 @@
 // Klang: lädt die Orchesteraufnahmen, spielt Töne mit nahtlosen Schleifen und stellt jede Gruppe in den Saal.
 
-// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut
+// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), gemessen an Orchesteraufnahmen
 const PLACES = {
-  violinen: { pan: -.34, tiefe: .16, g: 1.5, hz: [4200, 18000] },
-  bratschen: { pan: .16, tiefe: .26, g: 0.85, hz: [3600, 15000] },
-  celli: { pan: .36, tiefe: .16, g: 0.84, hz: [3000, 13000] },
+  violinen: { pan: -.34, tiefe: .16, g: 1.5, hz: [6400, 18500], hall: 1.3, luft: 4 },
+  bratschen: { pan: .16, tiefe: .26, g: 0.85, hz: [5200, 16000], hall: 1.3, luft: 4 },
+  celli: { pan: .36, tiefe: .16, g: 0.84, hz: [4200, 14000], hall: 1.25, luft: 3 },
   kontrabass: { pan: .5, tiefe: .38, g: 0.74, hz: [1600, 8000] },
-  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.5, hz: [5000, 17000] },
+  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.5, hz: [6200, 17000], hall: 1.45, luft: 2 },
   harfe: { pan: -.62, tiefe: .36, breite: .16, g: 0.56, hz: [3600, 15000] },
   fluegel: { pan: -.12, tiefe: .1, g: 1.15, hz: [3600, 16000] },
   cembalo: { pan: .06, tiefe: .3, breite: .12, g: 0.42, hz: [4500, 14000] },
@@ -73,8 +73,8 @@ export class Klang {
       const b = this.bus[id] = { p, level: 0 };
       b.filt = ctx.createBiquadFilter(); b.filt.type = 'lowpass'; b.filt.Q.value = .3; b.filt.frequency.value = p.hz[0];
       b.lev = g(0); b.duck = g(1); b.in = (p.breite ? [-1, 1] : [0]).map(s => { const q = ctx.createStereoPanner(); q.pan.value = clamp(p.pan + s * (p.breite || 0), -1, 1); q.connect(b.filt); return q; });
-      b.filt.connect(b.lev); b.lev.connect(b.duck);
-      b.dry = g(p.g * (.92 - .42 * p.tiefe)); b.wet = g(p.g * (.34 + .34 * p.tiefe)); b.duck.connect(b.dry); b.duck.connect(b.wet); b.dry.connect(this.trocken); b.wet.connect(this.hallIn);
+      if (p.luft) { const h = tief('highshelf', 4600, p.luft); b.filt.connect(h); h.connect(b.lev); } else b.filt.connect(b.lev); b.lev.connect(b.duck);
+      b.dry = g(p.g * (.92 - .42 * p.tiefe)); b.wet = g(p.g * (p.hall || 1) * (.34 + .34 * p.tiefe)); b.duck.connect(b.dry); b.duck.connect(b.wet); b.dry.connect(this.trocken); b.wet.connect(this.hallIn);
       this.voices[id] = [];
     }
   }
@@ -137,17 +137,25 @@ export class Klang {
     const rate = 2 ** ((midi - z.m) / 12 + (o.cents || 0) / 1200); t = Math.max(t, ctx.currentTime);
     if (o.gliss) { s.playbackRate.setValueAtTime(rate * 2 ** (o.gliss / 12), t); s.playbackRate.setTargetAtTime(rate, t + .03, .035); } else s.playbackRate.value = rate;
     let from = z.s + I.off, a = o.a ?? (loop ? .07 : .002);
-    if (loop) { s.loop = true; s.loopStart = z.ls + I.off; s.loopEnd = z.le + I.off; const at = z.at || 0; from += Math.max(0, at - (o.leg ? .04 : Math.max(a, Math.min(.34, (o.dur ?? 2) * .16)))); if (o.phase) from = z.ls + I.off + o.phase * (z.le - z.ls); }
+    if (loop) { s.loop = true; s.loopStart = z.ls + I.off; s.loopEnd = z.le + I.off; const at = z.at || 0; from += Math.max(0, at - (o.leg ? .04 : Math.max(a, Math.min(.34, (o.dur ?? 2) * .16)))); if (z.rs && o.leg) from += Math.random() * .8; if (o.phase) from = z.ls + I.off + o.phase * (z.le - z.ls); }
     if (o.dur) a = Math.min(a, o.dur * .6);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a);
     if (o.swell && o.dur > a) { const w = o.dur - a; g.gain.setTargetAtTime(v * (1 + o.swell), t + a, w * .28); g.gain.setTargetAtTime(v * (1 - o.swell * .3), t + a + w * .62, w * .25); }
-    const ein = this.bus[id].in; s.connect(g); g.connect(ein[(o.side ?? (Math.random() < .5 ? 0 : 1)) % ein.length]);
+    const eing = this.bus[id].in, ein = eing[(o.side ?? (Math.random() < .5 ? 0 : 1)) % eing.length]; s.connect(g); g.connect(ein);
     s.start(t, from); if (!loop) s.stop(t + Math.min(z.d / rate, (o.dur && o.choke ? o.dur + (o.rel ?? .3) * 2 : 99)));
     const voice = { s, g, t, v, id, midi, art, ende: loop ? Infinity : t + z.d / rate, rate };
-    voice.end = (te, rel = .25) => { if (voice.aus && voice.aus <= te) return; voice.aus = te = Math.max(te, t + a, ctx.currentTime); g.gain.cancelScheduledValues(te); g.gain.setTargetAtTime(0, te, rel / 3); try { s.stop(te + rel * 1.7); } catch {} voice.ende = Math.min(voice.ende, te + rel * 1.7); };
+    voice.end = (te, rel = .25) => {
+      if (voice.aus && voice.aus <= te) return; voice.aus = te = Math.max(te, t + a, ctx.currentTime); const echt = z.rs && rel > .1; g.gain.cancelScheduledValues(te); g.gain.setTargetAtTime(0, te, echt ? .045 + rel * .12 : rel / 3); const bis = te + (echt ? .3 + rel * .7 : rel * 1.7); try { s.stop(bis); } catch {} voice.ende = Math.min(voice.ende, bis);
+      if (voice.kling) { try { voice.kling.stop(); } catch {} voice.kling = null; } if (echt) voice.kling = this._ausklang(I, z, rate, g, ein, te, v, rel);
+    };
     voice.cents = (c, tt = ctx.currentTime, tau = .04) => s.playbackRate.setTargetAtTime(rate * 2 ** (c / 1200), tt, tau);
     if (o.dur && (loop || o.choke)) voice.end(t + o.dur, o.rel ?? .24);
     const list = this.voices[id]; list.push(voice); if (list.length > 8) this._trim(id, t); return voice;
+  }
+  // Das echte Ende des Tons: der Bogen verlässt die Saite, sie schwingt noch nach. Kurzes Loslassen nimmt nur ein wenig davon
+  _ausklang(I, z, rate, haupt, ziel, te, v, rel) {
+    const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), L = z.rl / rate, kurz = clamp(rel / .3, .35, 1); s.buffer = I.buf; s.playbackRate.value = rate; g.gain.setValueAtTime(0, te); g.gain.linearRampToValueAtTime(v * (.42 + .36 * kurz), te + .05);
+    if (kurz < 1) g.gain.setTargetAtTime(0, te + .1, .05 + .2 * kurz); s.connect(g); g.connect(ziel); s.start(te, z.rs + I.off); s.stop(te + L); return s;
   }
   _trim(id, t) {
     const list = this.voices[id] = this.voices[id].filter(v => v.ende > t), max = MAXV[id] || 16;
@@ -168,7 +176,7 @@ export class Klang {
     b.filt.frequency.setTargetAtTime(p.hz[0] * (p.hz[1] / p.hz[0]) ** clamp(v ** .9 + (b.hell || 0)), t, tau * 1.3);
   }
   // Nur dem Ohr näher holen oder wegrücken, unabhängig von der gespielten Lautstärke (Lausch-Licht beim Einspielen)
-  naehe(id, v, t = this.ctx.currentTime, tau = .25) { const b = this.bus[id], p = b.p, a = b.nah ?? 0; if (Math.abs(a - v) < .02) return; b.nah = v; for (const [n, z] of [[b.dry.gain, p.g * (.92 - .42 * p.tiefe) * (1 + 1.1 * v)], [b.wet.gain, p.g * (.34 + .34 * p.tiefe) * (1 - .35 * v)]]) { n.cancelScheduledValues(t); n.setTargetAtTime(z, t, tau); } }
+  naehe(id, v, t = this.ctx.currentTime, tau = .25) { const b = this.bus[id], p = b.p, a = b.nah ?? 0; if (Math.abs(a - v) < .02) return; b.nah = v; for (const [n, z] of [[b.dry.gain, p.g * (.92 - .42 * p.tiefe) * (1 + 1.1 * v)], [b.wet.gain, p.g * (p.hall || 1) * (.34 + .34 * p.tiefe) * (1 - .35 * v)]]) { n.cancelScheduledValues(t); n.setTargetAtTime(z, t, tau); } }
   duck(id, v, t = this.ctx.currentTime) { const g = this.bus[id].duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .25); }
 
   // Nebengeräusche des Saals

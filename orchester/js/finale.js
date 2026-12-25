@@ -4,19 +4,25 @@ import { SECTIONS, SEC, KOMP, GEFUEHLE } from './besetzung.js';
 import { hex, misch, wuerfel, maleLandschaft } from './saal.js';
 import { Leinwand } from './leinwand.js';
 import { SOLO } from './momente.js';
+import { WERKE } from './stile.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), WEISS_ = [1, .97, .88], OCKER = hex('#c79a52');
-const FORM = { vivaldi: 'Concerto', beethoven: 'Sinfonie', chopin: 'Nocturne', tschaikowski: 'Walzer', debussy: 'Prélude', glass: 'Ostinato' };
+const FORM = { nocturne: 'Nocturne', cismoll: 'Nocturne', minute: 'Walzer', revolution: 'Etüde', schwanensee: 'Ballett', blumenwalzer: 'Walzer', clair: 'Suite', arabesque: 'Arabeske', reverie: 'Träumerei', passepied: 'Tanz', fruehling: 'Concerto', largo: 'Largo', winter: 'Concerto', sommer: 'Concerto', fuenfte: 'Sinfonie', mondschein: 'Sonate', ode: 'Ode', glass_moll: 'Ostinato', glass_dur: 'Ostinato' };
 const STOFF = { glut: ['Asche', 'Feuer'], wind: ['Stille', 'Regen'], licht: ['Schatten', 'Gold'], dampf: ['Glas', 'Dampf'], sehn: ['Stein', 'Rosé'] };
 const ZAHL = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'dreizehn', 'vierzehn'], zahl = n => ZAHL[n] ?? String(n), mal = n => (n === 1 ? 'einmal' : n < 13 ? zahl(n) + 'mal' : n + '-mal'), gross = s => s[0].toUpperCase() + s.slice(1);
 
 export function auswertung(d, fermate) {
-  const T = d.takte, ende = d.ende_ ?? T.at(-1)?.t ?? 1, zeit = {}, folge = [], mittel = {}, hoch = {}, tief = {}; let summe = 0, auf = 0, ab = 0; for (const g of GEFUEHLE) { mittel[g.id] = 0; hoch[g.id] = { v: -1 }; tief[g.id] = { v: 2 }; }
-  T.forEach((t, i) => { const l = (T[i + 1]?.t ?? ende) - t.t; if (l <= 0) return; zeit[t.stil] = (zeit[t.stil] || 0) + l; summe += l; if (folge.at(-1) !== t.stil) folge.push(t.stil); if (i && T[i - 1].modus !== t.modus) t.modus === 'dur' ? auf++ : ab++; for (const g of GEFUEHLE) { const v = t.f[g.id]; mittel[g.id] += v * l; if (v > hoch[g.id].v) hoch[g.id] = { v, stil: t.stil }; if (v < tief[g.id].v) tief[g.id] = { v, stil: t.stil }; } });
+  const T = d.takte, ende = d.ende_ ?? T.at(-1)?.t ?? 1, zeit = {}, werke = {}, folge = [], mittel = {}, hoch = {}, tief = {}; let summe = 0, auf = 0, ab = 0; for (const g of GEFUEHLE) { mittel[g.id] = 0; hoch[g.id] = { v: -1 }; tief[g.id] = { v: 2 }; }
+  T.forEach((t, i) => { const l = (T[i + 1]?.t ?? ende) - t.t; if (l <= 0) return; zeit[t.stil] = (zeit[t.stil] || 0) + l; werke[t.werk] = (werke[t.werk] || 0) + l; summe += l; if (folge.at(-1) !== t.stil) folge.push(t.stil); if (i && T[i - 1].modus !== t.modus) t.modus === 'dur' ? auf++ : ab++; for (const g of GEFUEHLE) { const v = t.f[g.id]; mittel[g.id] += v * l; if (v > hoch[g.id].v) hoch[g.id] = { v, stil: t.stil }; if (v < tief[g.id].v) tief[g.id] = { v, stil: t.stil }; } });
   for (const g of GEFUEHLE) mittel[g.id] /= summe || 1; const rang = GEFUEHLE.map(g => [g.id, mittel[g.id] - .5]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-  return { zeit, folge, mittel, hoch, tief, auf, ab, rang, buch: d.m.buch, wellen: d.wellen, dauer: ende - d.beginn, ende, fermate, saat: d.noten.length, haupt: Object.entries(zeit).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'chopin' };
+  return { zeit, werke, folge, mittel, hoch, tief, auf, ab, rang, buch: d.m.buch, wellen: d.wellen, dauer: ende - d.beginn, ende, fermate, saat: d.noten.length, haupt: Object.entries(zeit).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'chopin' };
 }
-export function titel(a) { const w = ([id, v]) => STOFF[id][v >= 0 ? 1 : 0], n = Object.keys(a.zeit).length; return `${n >= 4 ? 'Fantasie' : FORM[a.haupt]} in ${w(a.rang[0])} und ${w(a.rang[1])}`; }
+export function titel(a) { const w = ([id, v]) => STOFF[id][v >= 0 ? 1 : 0], n = Object.keys(a.zeit).length; return `${n >= 4 ? 'Fantasie' : FORM[Object.entries(a.werke).filter(([w]) => WERKE[w].stil === a.haupt).sort((p, q) => q[1] - p[1])[0]?.[0]] ?? 'Fantasie'} in ${w(a.rang[0])} und ${w(a.rang[1])}`; }
+// Was gespielt wurde, in der Reihenfolge des Abends. Sehr kurze Anfänge zählen nicht
+export function programm(a) {
+  const lang = Object.entries(a.werke).filter(([, l]) => l > 6), W = lang.length ? lang : Object.entries(a.werke), je = {}; for (const [id] of W) (je[WERKE[id].stil] ||= []).push(WERKE[id].titel);
+  return 'Gespielt: ' + Object.entries(je).map(([s, t]) => `${KOMP[s].name}, ${[...new Set(t)].join(' und ')}`).join('. ') + '.';
+}
 export const minuten = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return (m ? (m === 1 ? '1 Minute' : `${m} Minuten`) + (r ? ' ' : '') : '') + (r || !m ? (r === 1 ? '1 Sekunde' : `${r} Sekunden`) : ''); };
 
 export function kritik(a) { // nur, was wirklich zu hören war
