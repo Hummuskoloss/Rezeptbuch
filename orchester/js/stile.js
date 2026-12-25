@@ -59,7 +59,7 @@ function folgt(K, k, wer, name, { okt = 0, v = .6, art, kurz = .24, nur, r = 2, 
     if (neben && !art) { triller(K, k, id, m, m0 < neben ? 1 : -1, neben + okt, { at, d, v, r }); continue; }
     const u = KURZ[id], knapp = art ? art === 'pizz' || art === 'spic' || art === 'stac' : lang < kurz && u && m >= u[0] - 2 && m <= u[1];
     if (knapp) K.ton(id, art || (STREICHT.has(id) ? 'spic' : 'stac'), m, { at, v, r });
-    else K.ton(id, art || 'sus', m, { at, d: d * laenge * (lang < .3 ? .94 : 1) + (lang > .5 ? .04 / k.d : 0), v, r, leg: lang > .1, a: a ?? clamp(lang * .14, .012, .12), rel: rel ?? clamp(lang * .5, .07, .4), swell: swell ?? (lang > .9 ? .25 : 0) });
+    else K.ton(id, art || 'sus', m, { at, d: d * laenge * (d < 1.1 && K.werk.trenn < .9 ? K.werk.trenn : lang < .3 ? .94 : 1) + (lang > .5 ? .04 / k.d : 0), v, r, leg: lang > .1, a: a ?? clamp(lang * .14, .012, .12), rel: rel ?? clamp(lang * .5, .07, d < 1.1 && K.werk.trenn < .9 ? .13 : .4), swell: swell ?? (lang > .9 ? .25 : 0) });
   }
 }
 export function triller(K, k, id, m, richtung, neben, { at, d, v, r }) { const n = Math.max(4, Math.round(d * k.d / TRILLER)) | 1, je = d / n; for (let i = 0; i < n; i++) K.ton(id, id === 'fluegel' ? 'ton' : 'sus', i % 2 ? neben : m, { at: at + i * je, d: je * (i === n - 1 ? .95 : 1.15), v: v * (i ? .78 : .95), r, leg: i > 0, a: .01, rel: .06 }); }
@@ -156,7 +156,7 @@ function orgelpunkt(K, k) { if (!k.neu) return; if (k.f.dampf > .6) K.halte('org
 const echo = t => (t >= 3 && t < 6 || t >= 9 && t < 13 ? .62 : 1);
 function fruehling(K, k) {
   const { f, b, takt } = k, G = f.glut, S = f.sehn, l = echo(takt), vogel = takt >= 13 && takt < 27, kurz = .2;
-  if (!vogel) { folgt(K, k, 'celli', 'b', { v: .7 * l, nur: m => m < 70 }); folgt(K, k, 'kontrabass', 'b', { v: .6 * l, okt: -12 }); folgt(K, k, 'celli', 'wb', { v: .7 }); folgt(K, k, 'kontrabass', 'wb', { v: .6, okt: -12 }); folgt(K, k, 'bratschen', 'va', { v: .62 * l, kurz }); folgt(K, k, 'bratschen', 'w3', { v: .6, kurz }); if (!k.begleitet) { folgt(K, k, 'violinen', 'v2', { v: .6 * l, kurz }); folgt(K, k, 'violinen', 'w0', { v: .55, kurz, nur: m => m >= 55 }); } continuo(K, k, .56 * l); if (G > .5) folgt(K, k, 'fagotte', 'b', { v: .5 * l }); }
+  if (!vogel) { folgt(K, k, 'celli', 'b', { v: .74 * l, okt: -12 }); folgt(K, k, 'kontrabass', 'b', { v: .62 * l, okt: -24 }); folgt(K, k, 'celli', 'wb', { v: .7 }); folgt(K, k, 'kontrabass', 'wb', { v: .6, okt: -12 }); folgt(K, k, 'bratschen', 'va', { v: .62 * l, kurz }); folgt(K, k, 'bratschen', 'w3', { v: .6, kurz }); if (!k.begleitet) { folgt(K, k, 'violinen', 'v2', { v: .5 * l, kurz }); folgt(K, k, 'violinen', 'w0', { v: .55, kurz, nur: m => m >= 55 }); } continuo(K, k, .56 * l); if (G > .5) folgt(K, k, 'fagotte', 'b', { v: .5 * l, okt: -12 }); }
   if (!k.begleitet || vogel) { if (vogel) { if (!k.begleitet) folgt(K, k, 'solovioline', 'w1', { v: .8, r: 1 }); folgt(K, k, 'violinen', 'w2', { v: .55 }); folgt(K, k, f.licht > .6 ? 'floeten' : 'violinen', 'w0', { v: .42, nur: m => m >= 62 }); folgt(K, k, 'solovioline', 'w3', { v: .4 }); } else { K.sing('violinen', k, { v: .9 * l, schwung: S * .3, kurz: true }); K.sing('solovioline', k, { v: .5 * l, still: true, kurz: true }); } }
   if (!vogel && !k.begleitet) { if (G > .4) K.sing('oboen', k, { v: .5 * G + .2, still: true, kurz: true }); if (G > .66) for (const m of K.lage('hrn', k.ch.pcs, 55, 67, 2)) K.ton('hoerner', 'stac', m, { v: .5 * l }); } orgelpunkt(K, k); pracht(K, k, { singt: !vogel, horn: 2, blech: .82, pauke: .62 });
 }
@@ -165,7 +165,7 @@ function largo(K, k) {
   if (b % 2 === 0) continuo(K, k, .3, 2); K.sing('solovioline', k, { okt: hoch, v: .92, schwung: S }); if (G > .42) K.sing('violinen', k, { v: .7 * G, still: true, schwung: S }); if (f.dampf > .45 && k.neu) K.halte('orgel', 'sus', K.lage('or', ch.pcs, 50, 65, 2), { v: .1 + .2 * f.dampf, a: .5 }); else if (k.neu) K.los('orgel'); pracht(K, k, { horn: .55, blech: .8, pauke: .62 });
 }
 function winter(K, k) { // Der Frost: eine Stimme nach der anderen friert ein. Dann fährt der Wind darüber, und alles stampft mit den Füßen
-  const { f, b, takt } = k, G = f.glut, S = f.sehn, solo = takt >= 11 && takt < 18, w = takt < 11 ? .34 + .05 * takt : solo ? .55 : .95, kurz = .34, eis = { v: w * .8, kurz };
+  const { f, b, takt } = k, G = f.glut, S = f.sehn, solo = takt >= 11 && takt < 18, w = takt < 11 ? .34 + .05 * takt : solo ? .55 : .95, kurz = .2, eis = { v: w * .8, kurz };
   folgt(K, k, 'celli', 'b', { ...eis, v: w }); folgt(K, k, 'kontrabass', 'b', { ...eis, okt: -12, v: w * .85, nur: m => m >= 36 }); folgt(K, k, 'bratschen', 'va', eis); folgt(K, k, 'violinen', 'v2', eis); if (!k.begleitet || takt < 11) folgt(K, k, 'violinen', 'v1', { ...eis, v: w * .85 }); if (takt >= 11 || k.vamp || G > .4) continuo(K, k, .3 + .3 * w, 2);
   if (!k.begleitet) { if (solo) folgt(K, k, 'solovioline', 'm', { v: .9, r: 1 }); else if (takt >= 3) folgt(K, k, 'solovioline', 'm', { v: w * .5, r: 1 }); } if (G > .45 && takt >= 18) { folgt(K, k, 'oboen', 'v1', { v: .5 * G, kurz }); folgt(K, k, 'fagotte', 'b', { v: .6 * G, kurz }); } orgelpunkt(K, k); pracht(K, k, { singt: false, horn: .55, blech: .74, pauke: .5 });
 }
@@ -225,7 +225,7 @@ const MIX = {
   beethoven: { violinen: .06, bratschen: .02, celli: .03, kontrabass: 0, hoerner: 0, trompeten: -.06, posaunen: -.06, pauken: .04, oboen: 0, klarinetten: 0, fagotte: 0, floeten: -.04, fluegel: .1 }, glass: { fluegel: .06, violinen: -.05, bratschen: -.1, celli: -.02, floeten: -.12, klarinetten: -.12, orgel: -.05, hoerner: -.06, trompeten: -.12, posaunen: -.08, solovioline: .02 },
 };
 const zeit = t => f => (f.wind < .35 ? zw(t[0], t[1], f.wind / .35) : zw(t[1], t[2], (f.wind - .35) / .65));
-export const WERKE = {}; const werk = (id, stil, titel, tempo, spiele, o = {}) => { const N = o.eigen || (P => ({ n: P.n, modus: P.modus, h: harmonie(P.h, P.modus), p: Object.fromEntries(Object.entries(P.p).map(([k, s]) => [k, stimme(s)])) }))(PARTITUR[id]), m = N.m || N.p.m; WERKE[id] = { id, stil, titel, lied: 0, vamp: o.lied || 0, zurueck: 0, rubato: .5, dick: .06, mix: MIX[stil], ...o, n: N.n, modus: N.modus, h: N.h, m, p: N.p || {}, takte: N.h.length, tempo: zeit(tempo), spiele, folge(t, i = 1) { let x = t; for (let j = 0; j < i; j++) x = x + 1 < this.takte ? x + 1 : this.zurueck; return x; } }; };
+export const WERKE = {}; const werk = (id, stil, titel, tempo, spiele, o = {}) => { const N = o.eigen || (P => ({ n: P.n, modus: P.modus, h: harmonie(P.h, P.modus), p: Object.fromEntries(Object.entries(P.p).map(([k, s]) => [k, stimme(s)])) }))(PARTITUR[id]), m = N.m || N.p.m; WERKE[id] = { id, stil, titel, lied: 0, vamp: o.lied || 0, zurueck: 0, rubato: .5, dick: .06, saal: { vivaldi: .32, beethoven: .55 }[stil] || 1, trenn: { vivaldi: .66, beethoven: .8 }[stil] || .92, mix: MIX[stil], ...o, n: N.n, modus: N.modus, h: N.h, m, p: N.p || {}, takte: N.h.length, tempo: zeit(tempo), spiele, folge(t, i = 1) { let x = t; for (let j = 0; j < i; j++) x = x + 1 < this.takte ? x + 1 : this.zurueck; return x; } }; };
 
 werk('nocturne', 'chopin', 'Nocturne op. 9 Nr. 2', [34, 46, 84], (K, k) => chopin(K, k), { rubato: 1, dick: .1, auftakt: ['fluegel', 69, 1 / 3], dyn: [[0, .9], [8, .95], [10, 1.1], [12, .95], [14, 1.08], [15, .85]] });
 werk('minute', 'chopin', 'Minutenwalzer', [176, 232, 288], (K, k) => chopin(K, k, { bass: 3 }), { rubato: .5, dick: .1, lied: 4, vamp: 4, zurueck: 4 });
@@ -237,13 +237,13 @@ werk('clair', 'debussy', 'Clair de lune', [35, 46, 82], clair, { rubato: .8 });
 werk('arabesque', 'debussy', 'Arabesque Nr. 1', [68, 92, 138], arabesque, { rubato: .6, lied: 5, vamp: 5 });
 werk('reverie', 'debussy', 'Rêverie', [54, 74, 116], reverie, { rubato: .7, lied: 2, vamp: 0 });
 werk('passepied', 'debussy', 'Passepied', [104, 132, 172], passepied, { rubato: .25, lied: 2, vamp: 0, zurueck: 2 });
-werk('fruehling', 'vivaldi', 'Der Frühling', [70, 104, 140], fruehling, { rubato: .2, auftakt: ['violinen', 74, .5] });
-werk('largo', 'vivaldi', 'Der Winter, Largo', [34, 46, 80], largo, { rubato: .45 });
-werk('winter', 'vivaldi', 'Der Winter', [64, 90, 128], winter, { rubato: .15, lied: 3, vamp: 0 });
-werk('sommer', 'vivaldi', 'Der Sommer, Gewitter', [112, 134, 168], sommer, { rubato: .1, vamp: 0, dyn: [[0, .72]] });
-werk('fuenfte', 'beethoven', 'Fünfte Sinfonie', [128, 196, 232], fuenfte, { rubato: .15, dick: .04, dyn: [[0, 1.25], [1.99, 1.25], [2, .72], [6.5, .8], [8, 1.1], [9, 1.25], [10.99, 1.25], [11, .75], [16, .8], [20, 1.15], [22, 1.25], [27.99, 1.25], [28, .78], [36, .9], [42, 1.1], [45, 1.25]], dehn: { 0: [1, 1, 1.5, 1.9], 1: [1, 1, 1.8, 2.3], 9: [1, 1, 1.4, 1.9], 10: [1, 1, 1.6, 2.1] } });
+werk('fruehling', 'vivaldi', 'Der Frühling', [70, 104, 140], fruehling, { rubato: .2, glanz: -4, auftakt: ['violinen', 74, .5] });
+werk('largo', 'vivaldi', 'Der Winter, Largo', [34, 46, 80], largo, { rubato: .45, glanz: -3 });
+werk('winter', 'vivaldi', 'Der Winter', [64, 90, 128], winter, { rubato: .15, glanz: 1, lied: 3, vamp: 0, kraft: .1, mix: { ...MIX.vivaldi, solovioline: .2, violinen: .12, cembalo: .12 } });
+werk('sommer', 'vivaldi', 'Der Sommer, Gewitter', [112, 134, 168], sommer, { rubato: .1, vamp: 0, kraft: .08, dyn: [[0, .72]] });
+werk('fuenfte', 'beethoven', 'Fünfte Sinfonie', [128, 196, 232], fuenfte, { glanz: 3, rubato: .15, dick: .04, dyn: [[0, 1.25], [1.99, 1.25], [2, .72], [6.5, .8], [8, 1.1], [9, 1.25], [10.99, 1.25], [11, .75], [16, .8], [20, 1.15], [22, 1.25], [27.99, 1.25], [28, .78], [36, .9], [42, 1.1], [45, 1.25]], dehn: { 0: [1, 1, 1.5, 1.9], 1: [1, 1, 1.8, 2.3], 9: [1, 1, 1.4, 1.9], 10: [1, 1, 1.6, 2.1] } });
 werk('mondschein', 'beethoven', 'Mondscheinsonate', [40, 54, 88], mondschein, { rubato: .5, lied: 4, vamp: 0, zurueck: 4 });
-werk('ode', 'beethoven', 'Ode an die Freude', [84, 134, 190], ode, { rubato: .2 });
+werk('ode', 'beethoven', 'Ode an die Freude', [84, 134, 190], ode, { kraft: .08, glanz: 4, rubato: .2 });
 for (const modus of ['moll', 'dur']) werk('glass_' + modus, 'glass', 'Ostinato in seiner Art', [66, 108, 168], ostinato, { eigen: { n: 4, modus, ...OSTINATO[modus] }, rubato: .12, dick: .11, vamp: 6 });
 
 // stamm: womit ein Komponist sich vorstellt. Danach entscheidet das Licht zwischen Dur und Moll und der Wind zwischen ruhig und stürmisch

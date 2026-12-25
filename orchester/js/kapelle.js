@@ -77,9 +77,9 @@ export class Kapelle {
 
   // Lautstärken: Glut gibt den Grund, Sehnsucht lässt die Phrasen schwellen, Berührungen schlagen Wellen
   _pegel(t, tau) {
-    const f = this.f, mx = this.werk?.mix || {}, n = this.werk?.n || 4, p = (mod(this.takt - (this.werk?.lied || 0), 8) + this.b / n) / 8, bogen = this.phase === 'fermate' ? 0 : f.sehn * .11 * (Math.sin(Math.PI * p) - .35), P = this.pegel_ = .37 + .42 * f.glut ** .9 - (this.werk?.dick || 0) * f.glut * f.wind + bogen + this.welle_ * .13;
+    const f = this.f, mx = this.werk?.mix || {}, n = this.werk?.n || 4, p = (mod(this.takt - (this.werk?.lied || 0), 8) + this.b / n) / 8, bogen = this.phase === 'fermate' ? 0 : f.sehn * .11 * (Math.sin(Math.PI * p) - .35), P = this.pegel_ = .37 + .42 * f.glut ** .9 - (this.werk?.dick || 0) * f.glut * f.wind + (this.werk?.kraft || 0) * (1 - f.glut) + bogen + this.welle_ * .13;
     for (const id in this.klang.bus) { const v = clamp(P + (mx[id] || 0) + (this.extra[PLATZ[id] || id] || 0) * .2 + this.m.pegel(id), .05, 1), b = this.klang.bus[id]; if (Math.abs(b.level - v) > .008) this.klang.level(id, v, t, tau); }
-    const d = f.dampf; if (this._d == null || Math.abs(this._d - d) > .01) { this._d = d; this.klang.dampf(d, t); }
+    const d = f.dampf, W = this.werk; if (this._d == null || Math.abs(this._d - d) > .01 || this._raum !== W) { this._d = d; this._raum = W; this.klang.dampf(d, t, .5, W?.saal, W?.glanz); }
     for (const s of SECTIONS) { const g = this.g[s.id]; g.eff = g.bis > t - .12 ? this.klang.bus[s.id].level : 0; g.motion = f.wind; }
   }
   welle(id, stark = 1) { this.wellen += stark; if (id) { this.extra[id] = Math.min(1.2, (this.extra[id] || 0) + .7 * stark); this.welle_ = Math.min(1, this.welle_ + .25 * stark); } else this.welle_ = Math.min(1.2, this.welle_ + .7 * stark); }
@@ -111,7 +111,7 @@ export class Kapelle {
     const Z = this.zuletztBei[id + okt] ||= { t: 0, m: 0 }, lagen = SEC[PLATZ[id] || id].lage; for (const n of k.mel) {
       let m = n.m + okt; while (m > lagen[1] + 3) m -= 12; while (m < lagen[0] - 5) m += 12; const t = k.t + n.at * k.d, lang = n.d * k.d, sprung = m - Z.m, bindet = !art && Math.abs(t - Z.t) < .09 && sprung !== 0, nochmal = n.danach === n.m,  hoehe = clamp((m - lagen[2]) / 24, -.5, .5) * .16, a = art || 'sus', gl = schwung > .5 && bindet && STREICHER.has(id) && lang > .7 && Math.abs(sprung) > 2 ? -Math.sign(sprung) * Math.min(.8, Math.abs(sprung) * .2) * schwung : 0;
       if (n.tr && a === 'sus') { triller(this, k, id, m, 1, n.tr + m - n.m, { at: n.at, d: n.d, v: v * .9, r: still ? 2 : 1 }); Z.t = t + lang; Z.m = m; continue; }
-      this.ton(id, a, m, { at: n.at, d: a === 'spic' ? 0 : n.d * (kurz && n.d < .6 ? .7 : nochmal ? .92 : 1) + (kurz || nochmal ? 0 : Math.min(.07, .05 / k.d)), v: v * (1 + hoehe) * (n.at === 0 ? (k.b === 0 ? 1.06 : 1) : .93), r: still ? 2 : 1, leg: bindet, a: Math.min(bindet ? .045 : .07, lang * .25), rel: kurz ? .12 : clamp(lang * .5, .09, .3), swell: lang > .42 ? .16 + .4 * schwung : 0, gliss: gl || undefined }); Z.t = t + lang; Z.m = m;
+      this.ton(id, a, m, { at: n.at, d: a === 'spic' ? 0 : n.d * (kurz && n.d < .6 ? .7 : kurz && n.d < 1.1 ? this.werk.trenn : nochmal ? .92 : 1) + (kurz || nochmal ? 0 : Math.min(.07, .05 / k.d)), v: v * (1 + hoehe) * (n.at === 0 ? (k.b === 0 ? 1.06 : 1) : .93), r: still ? 2 : 1, leg: bindet, a: Math.min(bindet ? .045 : .07, lang * .25), rel: kurz ? .12 : clamp(lang * .5, .09, .3), swell: lang > .42 ? .16 + .4 * schwung : 0, gliss: gl || undefined }); Z.t = t + lang; Z.m = m;
     }
   }
   // Eine Gegenstimme aus Leittönen, möglichst gegen die Richtung der Melodie

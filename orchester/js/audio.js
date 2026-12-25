@@ -1,12 +1,12 @@
 // Klang: lädt die Orchesteraufnahmen, spielt Töne mit nahtlosen Schleifen und stellt jede Gruppe in den Saal.
 
-// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), gemessen an Orchesteraufnahmen
+// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), nase der enge Ton um 1,5 kHz (dB), beides gemessen an Originalaufnahmen derselben Stücke
 const PLACES = {
-  violinen: { pan: -.34, tiefe: .16, g: 1.5, hz: [6400, 18500], hall: 1.3, luft: 4 },
-  bratschen: { pan: .16, tiefe: .26, g: 0.85, hz: [5200, 16000], hall: 1.3, luft: 4 },
-  celli: { pan: .36, tiefe: .16, g: 0.84, hz: [4200, 14000], hall: 1.25, luft: 3 },
+  violinen: { pan: -.34, tiefe: .16, g: 1.5, hz: [7600, 17000], hall: 1.3, luft: -4, nase: -3 },
+  bratschen: { pan: .16, tiefe: .26, g: 0.85, hz: [5200, 16000], hall: 1.3, luft: 1 },
+  celli: { pan: .36, tiefe: .16, g: 0.84, hz: [4200, 14000], hall: 1.25, luft: 1 },
   kontrabass: { pan: .5, tiefe: .38, g: 0.74, hz: [1600, 8000] },
-  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.5, hz: [6200, 17000], hall: 1.45, luft: 2 },
+  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.5, hz: [6200, 17000], hall: 1.45, luft: -9, nase: -8 },
   harfe: { pan: -.62, tiefe: .36, breite: .16, g: 0.56, hz: [3600, 15000] },
   fluegel: { pan: -.12, tiefe: .1, g: 1.15, hz: [3600, 16000] },
   cembalo: { pan: .06, tiefe: .3, breite: .12, g: 0.42, hz: [4500, 14000] },
@@ -73,7 +73,7 @@ export class Klang {
       const b = this.bus[id] = { p, level: 0 };
       b.filt = ctx.createBiquadFilter(); b.filt.type = 'lowpass'; b.filt.Q.value = .3; b.filt.frequency.value = p.hz[0];
       b.lev = g(0); b.duck = g(1); b.in = (p.breite ? [-1, 1] : [0]).map(s => { const q = ctx.createStereoPanner(); q.pan.value = clamp(p.pan + s * (p.breite || 0), -1, 1); q.connect(b.filt); return q; });
-      if (p.luft) { const h = tief('highshelf', 4600, p.luft); b.filt.connect(h); h.connect(b.lev); } else b.filt.connect(b.lev); b.lev.connect(b.duck);
+      let ende = b.filt; if (p.luft) { const h = tief('highshelf', 4600, p.luft); ende.connect(h); ende = h; } if (p.nase) { const n = tief('peaking', 1550, p.nase); n.Q.value = 1.8; ende.connect(n); ende = n; } ende.connect(b.lev); b.lev.connect(b.duck);
       b.dry = g(p.g * (.92 - .42 * p.tiefe)); b.wet = g(p.g * (p.hall || 1) * (.34 + .34 * p.tiefe)); b.duck.connect(b.dry); b.duck.connect(b.wet); b.dry.connect(this.trocken); b.wet.connect(this.hallIn);
       this.voices[id] = [];
     }
@@ -124,7 +124,8 @@ export class Klang {
     if (!this.sparsam) { this.fern = falt({ sek: 5.4, vor: .04, auf: .11, rt: [5, 5, 4.8, 4.4, 3.6, 2.4, 1.2, .6], ton: [-4, -1, 0, 0, -2, -7, -14, -22] }); this.hallMix.connect(this.fern); this.fern.connect(this.fernOut); }
   }
   // Dampf: der Klang tritt zurück in den Raum, verliert Kanten und schwebt länger nach
-  dampf(x, t = this.ctx.currentTime, tau = .5) { const p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }; p(this.trocken.gain, 1 - .42 * x * x); p(this.hallOut.gain, .8 + .5 * x + (this.sparsam ? .35 * x * x : 0)); p(this.fernOut.gain, .75 * x * x); p(this.schleier.frequency, 18000 * .2 ** (x * x)); }
+  // Dampf rückt alles in die Ferne. saal unter 1 ist ein kleinerer Raum mit weniger Nachhall, glanz hebt oder senkt die Höhen (dB)
+  dampf(x, t = this.ctx.currentTime, tau = .5, saal = 1, glanz = 0) { const S = saal + (1 - saal) * x ** 3, laut = 1 + .55 * (1 - S), p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }; p(this.trocken.gain, laut * (1 - .42 * x * x)); p(this.luft.gain, glanz - .5); p(this.hallOut.gain, laut * S * (.8 + .5 * x + (this.sparsam ? .35 * x * x : 0))); p(this.fernOut.gain, .75 * x * x); p(this.schleier.frequency, 18000 * .2 ** (x * x)); }
   teile(k) { this.idx = k.idx; this.inst = k.inst; this.saal = k.saal; this._raum(); this.rest = Promise.resolve(); } // gleiche Aufnahmen in einem zweiten Kontext nutzen
 
   has(id) { return !!this.inst[id]; }
@@ -154,8 +155,8 @@ export class Klang {
   }
   // Das echte Ende des Tons: der Bogen verlässt die Saite, sie schwingt noch nach. Kurzes Loslassen nimmt nur ein wenig davon
   _ausklang(I, z, rate, haupt, ziel, te, v, rel) {
-    const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), L = z.rl / rate, kurz = clamp(rel / .3, .35, 1); s.buffer = I.buf; s.playbackRate.value = rate; g.gain.setValueAtTime(0, te); g.gain.linearRampToValueAtTime(v * (.42 + .36 * kurz), te + .05);
-    if (kurz < 1) g.gain.setTargetAtTime(0, te + .1, .05 + .2 * kurz); s.connect(g); g.connect(ziel); s.start(te, z.rs + I.off); s.stop(te + L); return s;
+    const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), L = z.rl / rate, kurz = clamp(rel / .3, .35, 1); s.buffer = I.buf; s.playbackRate.value = rate; g.gain.setValueAtTime(0, te); g.gain.linearRampToValueAtTime(v * (kurz < .6 ? .7 * kurz : .42 + .36 * kurz), te + .05);
+    if (kurz < 1) g.gain.setTargetAtTime(0, te + (kurz < .6 ? .06 : .1), .05 + .2 * kurz); s.connect(g); g.connect(ziel); s.start(te, z.rs + I.off); s.stop(te + L); return s;
   }
   _trim(id, t) {
     const list = this.voices[id] = this.voices[id].filter(v => v.ende > t), max = MAXV[id] || 16;

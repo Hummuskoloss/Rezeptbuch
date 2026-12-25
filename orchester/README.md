@@ -79,7 +79,7 @@ Notenausgaben, aus denen die Töne übernommen sind:
 - [Mutopia Project](https://www.mutopiaproject.org): Ode an die Freude (Peter Chubb, CC0), Fünfte Sinfonie (Magnus Lewis-Smith, CC0), Mondscheinsonate (Chris Sawer und Stewart Holmes, CC BY-SA), Revolutionsetüde (Roland Goretzki, CC0), Nocturne op. 9 Nr. 2 (Renato Biolcati Rinaldi, CC BY-SA 4.0), Der Winter (anonym, CC BY-SA 4.0), Clair de lune und Arabesque Nr. 1 (Keith OHara, CC0)
 - [PDMX](https://zenodo.org/records/15571083) (Phillip Long, Zachary Novack, Julian McAuley, Taylor Berg-Kirkpatrick, Sammlung CC BY 4.0, Partituren gemeinfrei oder CC0): Der Frühling, Der Sommer, Schwanensee, Blumenwalzer, Nocturne cis-Moll, Minutenwalzer, Rêverie, Passepied
 
-Der Klang der Streicher ist an einer Orchesteraufnahme gemessen: Klangfarbe, Unruhe der Obertöne und wie Töne enden.
+Der Klang der Streicher ist an freien Aufnahmen gemessen, ohne dass Teile davon im Spiel stecken: Klangfarbe, Register, wie Töne enden und wie viel Saal dazugehört. Verglichen wurde mit Vivaldis Vier Jahreszeiten (John Harrison und die Wichita State University Chamber Players, CC BY-SA 3.0) und mit Orchesteraufnahmen von Musopen (Tschaikowskis Pathétique, Beethovens Coriolan, Suks Meditation, Griegs Peer Gynt). Vivaldi und Beethoven spielen deshalb in einem kleineren Raum als die Romantiker (`saal` und `glanz` in `js/stile.js`).
 
 Alle Aufnahmen sind geschnitten, gestimmt, teils gemischt, mit Schleifen versehen und als MP3 gespeichert:
 
