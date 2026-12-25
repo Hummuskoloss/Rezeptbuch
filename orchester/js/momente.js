@@ -11,9 +11,9 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mod = (a, n) => 
 const DUNKEL = { name: 'Dunkel', stufe: 0, pcs: [9, 0, 4], modus: 'moll' }, HELL = { name: 'Hell', stufe: 13, pcs: [9, 1, 4], modus: 'dur' };
 const MITTE = [{ name: 'Offen', stufe: 2, pcs: [9, 2, 4] }, { name: 'Drängend', stufe: 7, pcs: [9, 1, 7, 4] }, { name: 'Weich', stufe: 5, pcs: [9, 5, 0] }];
 const ZIEHT = { violinen: 72, klarinetten: 60, celli: 48, oboen: 72, hoerner: 48, trompeten: 60 }; // wer auf der Linie liegt, und wie hoch
-const WEG = [[['solocello', 'klarinetten', 'solovioline'], ['hoerner', 'oboen', 'floeten'], ['fagotte', 'klarinetten', 'solovioline']], [['solocello', 'hoerner', 'trompeten'], ['posaunen', 'klarinetten', 'violinen'], ['solocello', 'trompeten', 'floeten']]]; // wer danach vortritt, leise und laut
-export const SOLO = Object.fromEntries(Object.entries({ solovioline: 'die Solovioline', violinen: 'die Violinen', floeten: 'die Flöte', oboen: 'die Oboe', klarinetten: 'die Klarinette', fagotte: 'das Fagott', hoerner: 'das Horn', trompeten: 'die Trompete', posaunen: 'die Posaune', celli: 'die Celli', solocello: 'das Cello' }).map(([id, x]) => [id, { eine: x, n: x.slice(4), viele: id === 'violinen' || id === 'celli' }]));
-const PAAR = { solovioline: 'oboen', violinen: 'celli', floeten: 'klarinetten', oboen: 'klarinetten', klarinetten: 'fagotte', fagotte: 'klarinetten', hoerner: 'klarinetten', trompeten: 'hoerner', posaunen: 'hoerner', celli: 'fagotte', solocello: 'fagotte' };
+const WEG = [[['solocello', 'klarinetten', 'solovioline'], ['hoerner', 'oboen', 'floeten'], ['fagotte', 'klarinetten', 'chor']], [['solocello', 'hoerner', 'trompeten'], ['posaunen', 'chor', 'violinen'], ['solocello', 'trompeten', 'floeten']]]; // wer danach vortritt, leise und laut
+export const SOLO = Object.fromEntries(Object.entries({ solovioline: 'die Solovioline', violinen: 'die Violinen', floeten: 'die Flöte', oboen: 'die Oboe', klarinetten: 'die Klarinette', fagotte: 'das Fagott', chor: 'der Chor', hoerner: 'das Horn', trompeten: 'die Trompete', posaunen: 'die Posaune', celli: 'die Celli', solocello: 'das Cello' }).map(([id, x]) => [id, { eine: x, n: x.slice(4), viele: id === 'violinen' || id === 'celli' }]));
+const PAAR = { solovioline: 'oboen', violinen: 'celli', floeten: 'klarinetten', oboen: 'klarinetten', klarinetten: 'fagotte', fagotte: 'klarinetten', hoerner: 'klarinetten', trompeten: 'hoerner', posaunen: 'hoerner', celli: 'fagotte', solocello: 'fagotte', chor: 'klarinetten' };
 export const FLINK = new Set(['solovioline', 'violinen', 'floeten', 'klarinetten']);
 
 const taktzeit = K => K.werk.n * 60 / K.werk.tempo(K.f), LANGSAM = 2.7;
@@ -35,11 +35,11 @@ export class Momente {
   // ---- Akkorde formen
   _raster() { return taktzeit(this.K) > LANGSAM ? 4 : 8; }
   faellig() { // wird am Taktanfang gefragt
-    const K = this.K, z = K.takt - K.werk?.lied; if (K.phase !== 'spielt' || K.werk.frei || K.naechst || this.beschaeftigt || K.takte.length - K.seit < 3) return false;
+    const K = this.K, z = K.takt - K.werk?.lied; if (K.phase !== 'spielt' || K.naechst || this.beschaeftigt || K.takte.length - K.seit < 3) return false;
     if (this.wunsch) return taktzeit(K) > LANGSAM || z % 2 === 0; return K.t >= this.frei && z > 0 && z % this._raster() === 0;
   }
-  bremst(takt, rest) { const K = this.K, r = this.wunsch ? (taktzeit(K) > LANGSAM ? 1 : 2) : this._raster(); return !this.beschaeftigt && !K.werk.frei && !K.naechst && K.phase === 'spielt' && K.takte.length - K.seit >= 3 && takt + 1 > K.werk.lied && (takt + 1 - K.werk.lied) % r === 0 && (this.wunsch || K.t + rest >= this.frei); }
-  innehalten() { const t = this.K.klang.ctx.currentTime; if (this.K.werk?.frei || this.halt || this.wunsch || this.K.phase !== 'spielt' || this.solo && t < this.solo.t + 5) return false; this.wunsch = true; if (this.solo) this.solo.rest = 0; return true; }
+  bremst(takt, rest) { const K = this.K, r = this.wunsch ? (taktzeit(K) > LANGSAM ? 1 : 2) : this._raster(); return !this.beschaeftigt && !K.naechst && K.phase === 'spielt' && K.takte.length - K.seit >= 3 && takt + 1 > K.werk.lied && (takt + 1 - K.werk.lied) % r === 0 && (this.wunsch || K.t + rest >= this.frei); }
+  innehalten() { const t = this.K.klang.ctx.currentTime; if (this.halt || this.wunsch || this.K.phase !== 'spielt' || this.solo && t < this.solo.t + 5) return false; this.wunsch = true; if (this.solo) this.solo.rest = 0; return true; }
 
   beginneHalt(t) {
     const K = this.K, f = K.f, G = f.glut, nr = this.nr++, laut = G > .58 ? 1 : 0, da = id => K.an(id), W = WEG[laut][nr % 3], z = ['violinen', laut ? 'hoerner' : 'klarinetten', laut ? 'trompeten' : 'oboen', 'celli'][nr % 4], zieht = da(z) ? z : 'violinen';
@@ -53,6 +53,7 @@ export class Momente {
     const K = this.K, h = this.halt; if (!h || h.i === i || h.fest) return; const t = Math.max(jetzt + .02, h.t), W = h.wege[i], vor = h.wege[h.i]; K._k(t);
     for (const e of h.stimme) K._ende(e, t + .05, .3); const o = { t0: t, je: 1, lang: true, a: vor ? .09 : .5, leg: !!vor, gliss: vor ? -Math.sign(W.m - vor.m) * Math.min(.7, Math.abs(W.m - vor.m) * .15) : undefined }; h.stimme = [1, 0].map(r => K.ton(h.zieht, 'sus', W.m, { ...o, v: r ? .85 : .6, r })).filter(Boolean); h.i = i;
     const beb = K.f.wind > .6 ? 'trem' : 'sus', br = K.lage('halt_br', W.pcs, 53, 67, 2); h.atem = Math.max(h.atem, t + 1.9); K.halte('bratschen', beb, br, { v: .5, a: .25, rel: .5 }); const hoch = h.zieht === 'violinen' ? 'klarinetten' : 'violinen'; K.halte(hoch, hoch === 'violinen' ? beb : 'sus', K.lage('halt_h', W.pcs, 64, 77, 2), { v: .42, a: .25, rel: .5 });
+    if (K.an('chor')) K.halte('chor', 'sus', [45, ...K.lage('halt_c', W.pcs, 55, 72, 3)], { v: .4, a: .4, rel: .6 });
     if (vor) { this._stumm(h, t); leiter(W.pcs, 57, 88).forEach((m, j) => this._saiten(m, .03 + j * .055, { t0: t, v: .4 })); if (i === 2) K.ton('celesta', 'ton', 93, { t0: t, je: 1, at: .35, d: 2, v: .35 }); }
   }
   // Solange die Hand sucht, atmet der Akkord: leise Harfenwellen, damit nichts stehen bleibt

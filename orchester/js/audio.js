@@ -22,11 +22,12 @@ const PLACES = {
   posaunen: { pan: .44, tiefe: .74, g: 0.95, hz: [1500, 11000] },
   pauken: { pan: .04, tiefe: .8, breite: .05, g: 1.15, hz: [1100, 9000] },
   glocken: { pan: -.34, tiefe: .72, breite: .12, g: .9, hz: [7000, 17000] },
+  chor: { pan: 0, tiefe: .84, breite: .34, teilt: 62, g: 1, hz: [850, 15000], hall: 1.25 }, // Frauen links, Männer rechts. Leise schließt der Filter den Mund zum Summen
   orgel: { pan: 0, tiefe: .95, breite: .4, g: .7, hz: [1800, 10000] },
 };
 // Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher
-const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal']);
-const MAXV = { harfe: 26, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5, solocello: 5, schwebe: 9 };
+const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal', 'chor']);
+const MAXV = { harfe: 26, chor: 24, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5, solocello: 5, schwebe: 9 };
 const REIHUM = new Set(['spic', 'pizz']); // bei kurzen Tönen sind die beiden Lagen zwei verschiedene Bogenstriche, keine Lautstärken
 
 const ORDNER = new URL('../samples/', import.meta.url);
@@ -175,7 +176,7 @@ export class Klang {
     if (o.dur) a = Math.min(a, o.dur * .6);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a);
     if (o.swell && o.dur > a) { const w = o.dur - a; g.gain.setTargetAtTime(v * (1 + o.swell), t + a, w * .28); g.gain.setTargetAtTime(v * (1 - o.swell * .3), t + a + w * .62, w * .25); }
-    const eing = this.bus[id].in, ein = eing[(o.side ?? (Math.random() < .5 ? 0 : 1)) % eing.length]; s.connect(g); g.connect(ein);
+    const eing = this.bus[id].in, P = this.bus[id].p, ein = eing[(o.side ?? (P.teilt ? +(midi < P.teilt) : Math.random() < .5 ? 0 : 1)) % eing.length]; s.connect(g); g.connect(ein);
     s.start(t, from); if (!loop) s.stop(t + Math.min(z.d / rate, (o.dur && o.choke ? o.dur + (o.rel ?? .3) * 2 : 99)));
     let beb; if (o.vib && o.dur > .4) { beb = ctx.createOscillator(); const w = ctx.createGain(), ab = t + Math.min(.32, o.dur * .3); beb.frequency.value = 4.9 + Math.random() * .7; w.gain.setValueAtTime(0, ab); w.gain.linearRampToValueAtTime(rate * o.vib * .000578, ab + .45); beb.connect(w); w.connect(s.playbackRate); beb.start(ab); beb.stop(t + o.dur + 1.6); }
     const voice = { s, g, t, v, id, midi, art, ende: loop ? Infinity : t + z.d / rate, rate };

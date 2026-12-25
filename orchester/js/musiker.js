@@ -6,8 +6,8 @@ import { hex, misch } from './saal.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const zu = n => { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const HAUT = ['#f0c09a', '#d99f78', '#a86f50', '#7a4a36', '#f7d2b4', '#e4ad88'].map(hex), HAAR = ['#1e1418', '#4a2a1c', '#8a5a30', '#c99c5a', '#b8b2b4', '#5c2014', '#2a1c20', '#e0dcd8'].map(hex);
-const ROCK = ['#1c1717', '#231819', '#171b22', '#2a1c17', '#1e1a18'].map(hex), GLANZ = { kalt: hex('#76808a'), warm: hex('#d9954f') };
-const HOLZ = hex('#b8561f'), HOLZHELL = hex('#ffb35c'), HOLZTIEF = hex('#5a220f'), BLECH = hex('#e8ae3a'), BLECHHELL = hex('#fff0a8'), BLECHTIEF = hex('#8a541a'), SILBER = hex('#dfe8f2'), NOTE = hex('#fff2d2'), CREME = hex('#f7ead2');
+const ROCK = ['#1c1717', '#231819', '#171b22', '#2a1c17', '#1e1a18'].map(hex), ROBE = ['#43201f', '#4c2522', '#3c1c24', '#52291f', '#452226'].map(hex), GLANZ = { kalt: hex('#76808a'), warm: hex('#d9954f') };
+const HOLZ = hex('#b8561f'), HOLZHELL = hex('#ffb35c'), HOLZTIEF = hex('#5a220f'), BLECH = hex('#e8ae3a'), BLECHHELL = hex('#fff0a8'), BLECHTIEF = hex('#8a541a'), SILBER = hex('#dfe8f2'), NOTE = hex('#fff2d2'), MAPPE = hex('#33202c'), CREME = hex('#f7ead2');
 
 export class Hand {
   constructor(L) { this.L = L; }
@@ -23,7 +23,7 @@ export class Hand {
 
 // Körper: liefert die Ansatzpunkte für Arme und Instrument
 function leib(H, p, steht = 0) {
-  const { f, wiege: w, h: heb } = p, n = p.same, a = Math.abs(f), br = .115 * (1 - .28 * a), y0 = steht ? .85 : .46, sy = y0 + .56 + heb * .02, rock = ROCK[n % 5], sx = w * .07 + f * .02, kleid = zu(n * 3 + 1) > .56, lang = zu(n * 7 + 2) > .52, haar = HAAR[Math.floor(zu(n * 5 + 9) * 8)], haut = HAUT[Math.floor(zu(n * 11 + 4) * 6)], hx = sx + w * .03 + f * .05, hy = sy + .185, gl = p.licht;
+  const { f, wiege: w, h: heb } = p, n = p.same, a = Math.abs(f), br = .115 * (1 - .28 * a), y0 = steht ? .85 : .46, sy = y0 + .56 + heb * .02, rock = (p.robe || ROCK)[n % 5], sx = w * .07 + f * .02, kleid = p.frau ?? zu(n * 3 + 1) > .56, lang = p.frau ? zu(n * 7 + 2) > .2 : p.frau ?? zu(n * 7 + 2) > .52, haar = HAAR[Math.floor(zu(n * 5 + 9) * 8)], haut = HAUT[Math.floor(zu(n * 11 + 4) * 6)], hx = sx + w * .03 + f * .05, hy = sy + .185, gl = p.licht;
   H.t(f * .1, -.02, .74, .15, 0, [.10, .06, .16], .3, .55); // Schatten
   if (steht) { H.z(-.07, .9, -.09, .04, .13, rock); H.z(.07, .9, .1, .04, .13, misch(rock, [.05, .04, .1], .4)); if (kleid) H.z(0, .95, .02, .08, .3, rock, .05); }
   else { const kx = f * .34, ky = mix(.33, .44, a); H.z(-.09 * (1 - a), y0, kx - .1 * (1 - a * .6), ky, .15, rock); H.z(.09 * (1 - a), y0, kx + .1 * (1 - a * .6), ky - .01, .15, misch(rock, GLANZ.kalt, .12)); H.z(kx - .09, ky, kx - .1 + f * .02, .03, .1, misch(rock, [.03, .03, .08], .4)); H.z(kx + .09, ky, kx + .1 + f * .02, .03, .1, rock); }
@@ -82,6 +82,13 @@ const SPIEL = {
     H.z(-.36, mix(.86, .98 + l * .34, u), -.42, mix(.8, .72 + l * .52, u), .018, HOLZHELL, 0, 1); H.t(-.43, mix(.79, .69 + l * .54, u), .06, .055, 0, NOTE, 1); H.z(.36, mix(.86, .98 + r * .34, u), .42, mix(.8, .72 + r * .52, u), .018, HOLZHELL, 0, 1); H.t(.43, mix(.79, .69 + r * .54, u), .06, .055, 0, NOTE, 1);
   },
   glocken(H, p) { const k = leib(H, p, 1), u = p.h, l = p.schlag[0], r = p.schlag[1]; arm(H, k, k.sx - .14, k.sy - .03, -.17, mix(.9, 1 + l * .2, u), .2); arm(H, k, k.sx + .14, k.sy - .03, .17, mix(.9, 1 + r * .2, u), -.2); H.z(-.5, .72, .5, .72, .16, hex('#3a2430'), 0, .8); for (let i = 0; i < 9; i++) H.z(-.46 + i * .115, .7 - (i % 2) * .01, -.45 + i * .115, .86, .07, misch(i % 2 ? SILBER : BLECHHELL, [1, 1, .92], p.puls * zu(i + this_(p))), 0, 1); H.z(-.42, .64, -.46, .03, .035, [.16, .1, .16]); H.z(.42, .64, .46, .03, .035, [.16, .1, .16]); H.z(-.17, mix(.9, 1 + l * .2, u), -.22, mix(.88, .86 + l * .3, u), .015, NOTE, 0, 1); H.z(.17, mix(.9, 1 + r * .2, u), .24, mix(.88, .86 + r * .3, u), .015, NOTE, 0, 1); },
+  // Chorsängerin und Chorsänger: stehen, halten die Mappe vor der Brust und öffnen den Mund, je lauter, desto weiter
+  chor(H, p) {
+    const k = leib(H, p, 1), u = p.h, f = p.f, x = k.sx + f * .1, y = mix(.92, 1.1 + p.wiege * .02, u), n = misch([.40, .36, .36], NOTE, .55 + .45 * p.licht), m = MAPPE; H.z(-.12, 1.0, -.17, .12, .16, k.rock); H.z(.12, 1.0, .17, .12, .16, misch(k.rock, GLANZ.warm, .12)); H.z(0, 1.1, 0, .1, .24, k.rock); H.z(-.05, .85, -.08, .14, .035, misch(k.rock, GLANZ.warm, .3), 0, .8); // die Robe fällt bis zum Boden
+    H.z(k.sx - .1, k.sy + .03, k.sx + f * .04, k.sy - .13, .055, CREME, 0, .9); H.z(k.sx + .1, k.sy + .03, k.sx + f * .04, k.sy - .13, .055, CREME, 0, .9); arm(H, k, k.sx - .14, k.sy - .03, x - .13, y - .07, .22); arm(H, k, k.sx + .14, k.sy - .03, x + .13, y - .07, -.22);
+    H.z(x - .19, y + .035, x - .01, y, .17, m, .06, .9); H.z(x + .01, y, x + .19, y + .035, .17, misch(m, GLANZ.warm, .16), .06, .9); H.z(x - .19, y + .14, x - .015, y + .1, .065, n, .06, .95); H.z(x + .015, y + .1, x + .19, y + .14, .065, n, .06, .95);
+    if (u > .25) H.t(k.mx, k.hy - .055, .034, .02 + .05 * u * clamp(p.level * 1.1 + p.puls * .2), 0, [.24, .05, .06], .95);
+  },
   fluegel(H, p) { // schwarzer Flügel mit offenem Deckel, der Pianist sitzt links davor
     const S = hex('#15100f'), S2 = hex('#3a2a20'), G = hex('#e9b968'), l = p.licht, W = misch(G, NOTE, .3 + .5 * p.puls); H.t(.55, .02, 2.1, .2, 0, [.09, .06, .07], .3, .6); H.z(.12, 1.12, 1.5, 1.6, .26, S, -.16); H.z(.2, 1.24, 1.42, 1.66, .12, misch(S2, G, .12 + .25 * l), -.14); H.z(.05, 1.18, 1.52, 1.75, .032, misch(HOLZTIEF, G, .35 + .6 * l), -.16, 1); H.z(1.0, .92, 1.14, 1.5, .022, S2);
     H.z(-.1, .78, 1.5, .8, .3, S, .05); H.z(0, .67, 1.35, .66, .14, [.05, .035, .035]); H.z(.02, .955, 1.42, .965, .055, misch(HOLZ, G, .3 + .5 * p.puls), .02, 1); for (let i = 0; i < 7; i++) H.z(.2 + i * .16, .93, .28 + i * .16, .985, .012, misch(G, NOTE, p.puls * zu(i + p.takt)), 0, 1); H.z(-.12, .92, 1.5, .925, .022, W, .02, 1); H.z(.1, .74, 1.2, .745, .02, misch(S2, G, .2 + .3 * l), .03, .9);
@@ -106,7 +113,7 @@ export class Buehne {
   ton(v, st) { const l = v.licht, b = v.bunt * (1 - .88 * (v.aus || 0)), F = v.farbe, A = st.amb, dunkel = (.40 + .86 * l) * (1 - .34 * (v.aus || 0)); return c => { const g = c[0] * .3 + c[1] * .59 + c[2] * .11; let r = c[0], q = c[1], s = c[2]; r = (r * dunkel + F[0] * l * .2 * (.3 + g)) * A[0] + (1 - l) * .035; q = (q * dunkel + F[1] * l * .2 * (.3 + g)) * A[1] + (1 - l) * .03; s = (s * dunkel + F[2] * l * .2 * (.3 + g)) * A[2] + (1 - l) * .035; if (b < 1) { const k = (.12 + g * .8) * (.7 + .4 * l); r = mix(k * 1.02, r, b); q = mix(k * .95, q, b); s = mix(k * .88, s, b); } return [r, q, s]; }; }
   zeichne(t, st, ruhig) {
     const H = this.H, takt = ruhig ? 0 : Math.floor(t * 6); let n = 0; for (const s of this.raum.sitze) { const v = this.v[s.id]; n++; const same = (s.i * 37 + n * 101) & 1023; if (v.da < 1 && zu(same) > v.da * 1.02) continue; const art = SPIEL[s.art] ? s.art : s.id, eig = zu(same + 40), ph = v.phase + eig * 2.4, X = this.solist, vor = X && X.sitz === s ? X.a : 0, vl = X ? { ...v, licht: mix(v.licht * (1 - .5 * X.a), 1.05, vor) } : v; // wer ein Solo hat, tritt vor ins Licht, die anderen rücken ins Halbdunkel
-      const p = { f: s.blick, h: clamp(v.heb * 1.25 - eig * .25), wiege: Math.sin(ph * .9) * (.25 + v.level * .9) * v.heb, licht: vl.licht, farbe: v.farbe, same, takt, bogen: clamp(v.bogen + v.zittern + Math.sin(ph) * .06, -1, 1), phase: ph, puls: v.puls, schlag: v.schlag, becken: v.becken, level: v.level };
+      const p = { f: s.blick, h: clamp(v.heb * 1.25 - eig * .25), wiege: Math.sin(ph * .9) * (.25 + v.level * .9) * v.heb, licht: vl.licht, farbe: v.farbe, same, takt, frau: s.id === 'chor' ? s.art === 'frau' : undefined, robe: s.id === 'chor' ? ROBE : null, bogen: clamp(v.bogen + v.zittern + Math.sin(ph) * .06, -1, 1), phase: ph, puls: v.puls, schlag: v.schlag, becken: v.becken, level: v.level };
       H.an(s.sx, s.sy + s.s * .14 * vor, s.s * (1 + .2 * vor), same, takt + (same & 7), this.ton(vl, st), .007 + .008 * vl.licht); SPIEL[art](H, p); }
   }
   dirigent(t, st, arm_, ruhig) { // von hinten, am Pult; arm_: { x, y, druck, heb, links }
@@ -138,4 +145,4 @@ export class Buehne {
       if (jubel > .05) for (const sei of [-1, 1]) { const u = jubel * (.5 + .5 * Math.sin(t * 9 + q * 20)), hx = sei * (.05 + .1 * (1 - u)), hy = .5 + .28 * jubel; H.z(sei * .24, .12, sei * .2, .4, .08, ro); H.z(sei * .2, .4, hx, hy, .065, misch(ro, rand, .3)); H.t(hx, hy + .04, .07, .06, 1.2, misch(HAUT[n % 6], [1, .7, .4], .3), .9); } }
   }
 }
-export const AMB = { vivaldi: [1.06, 1.03, .96], beethoven: [1.0, .84, .74], chopin: [.86, .88, 1.0], tschaikowski: [1.12, .98, .84], debussy: [1.0, 1.03, 1.0], glass: [.94, .94, .94], frei: [1.05, 1.02, .97] };
+export const AMB = { vivaldi: [1.06, 1.03, .96], beethoven: [1.0, .84, .74], chopin: [.86, .88, 1.0], tschaikowski: [1.12, .98, .84], debussy: [1.0, 1.03, 1.0], glass: [.94, .94, .94] };

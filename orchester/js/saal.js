@@ -1,4 +1,4 @@
-// Der Saal: Sitzordnung und Perspektive, dazu die gemalten Vorlagen für die Architektur und die sieben Aussichten im Dunst.
+// Der Saal: Sitzordnung und Perspektive, dazu die gemalten Vorlagen für die Architektur und die sechs Aussichten im Dunst.
 
 import { SECTIONS, KOMPONISTEN } from './besetzung.js';
 
@@ -17,11 +17,10 @@ export const STIMMUNG = {
   tschaikowski: { schatten: [.25, .10, .09], licht: [1, .88, .60], ton: [1.08, .45, 1.08, 0], hell: .02 },
   debussy: { schatten: [.18, .25, .29], licht: [.99, .96, .84], ton: [.9, .48, 1.12, 0], hell: .08 },
   glass: { schatten: [.12, .125, .14], licht: [.90, .84, .70], ton: [.72, .58, .98, 0], hell: -.03 },
-  frei: { schatten: [.20, .22, .30], licht: [1, .96, .80], ton: [.98, .46, 1.10, 0], hell: .06 },
 };
 for (const [id, s] of Object.entries(STIMMUNG)) s.id = id;
 
-// ---------------------------------------------------------------- Sitzplätze im Halbkreis: Winkel, Radius, Podest
+// ---------------------------------------------------------------- Sitzplätze im Halbkreis: Winkel, Radius, Art, eigenes Podest
 const PLAN = {
   violinen: { h: 0, p: [[-81, 3.8], [-60, 3.7], [-40, 3.8], [-84, 5.6], [-70, 5.7], [-56, 5.7], [-42, 5.7], [-28, 5.6], [-40, 7.3], [-52, 7.4]] },
   bratschen: { h: 0, p: [[-8, 4.3], [12, 4.2], [-14, 6], [0, 6], [14, 5.9], [27, 5.7]] },
@@ -38,20 +37,22 @@ const PLAN = {
   posaunen: { h: 1.5, p: [[36, 10.8], [43, 10.8], [50, 10.8], [57, 10.8, 'tuba']] },
   pauken: { h: 2.7, p: [[-1, 13]] },
   glocken: { h: 2.3, p: [[-26, 12.6], [-17, 12.8, 'becken']] },
+  chor: { g: .9, p: [-1, 1].flatMap(s => [0, 1].flatMap(r => Array.from({ length: 9 - r }, (_, i) => [s * (32.5 + 3.4 * i + 1.7 * r), 12.5 + .8 * r, s < 0 ? 'frau' : 'mann', 1.55 + .72 * r]))) }, // steht in zwei Reihen hinten: links die Frauen, rechts die Männer
 };
 
 export class Raum {
   constructor(w, h) {
     Object.assign(this, { w, h }); const cam = this.cam = { y: 9.2, z: -13.5, ty: 1.1, tz: 5.6 }, dy = cam.ty - cam.y, dz = cam.tz - cam.z, l = Math.hypot(dy, dz); this.sp = -dy / l; this.cp = dz / l;
     this.F = 1; this.ox = 0; this.oy = 0; const roh = []; this.sitze = [];
-    for (const s of SECTIONS) for (const [a, b, art] of PLAN[s.id].p) { const x = Math.sin(a * Math.PI / 180) * b * 1.16, y = PLAN[s.id].h, z = Math.cos(a * Math.PI / 180) * b * .98; this.sitze.push({ id: s.id, i: s.i, x, y, z, art }); roh.push(this.P(x, y, z), this.P(x, y + 1.5, z)); }
+    for (const s of SECTIONS) for (const [a, b, art, ph] of PLAN[s.id].p) { const x = Math.sin(a * Math.PI / 180) * b * 1.16, y = ph ?? PLAN[s.id].h, z = Math.cos(a * Math.PI / 180) * b * .98; this.sitze.push({ id: s.id, i: s.i, x, y, z, art }); if (s.id !== 'chor') roh.push(this.P(x, y, z), this.P(x, y + 1.5, z)); }
     roh.push(this.P(0, 0, -.6)); const x0 = Math.min(...roh.map(p => p[0])), x1 = Math.max(...roh.map(p => p[0])), y0 = Math.min(...roh.map(p => p[1])), y1 = Math.max(...roh.map(p => p[1]));
     // Orchester in sein Feld einpassen
     const feld = { x: clamp(.5 - .70 * h / w, .05, .3), o: .385, u: .805 }; const fx = w * (1 - 2 * feld.x) / (x1 - x0), fy = h * (feld.u - feld.o) / (y1 - y0);
     this.F = Math.min(fx, fy * 1.16); const sy = Math.min(1.25, h * (feld.u - feld.o) / ((y1 - y0) * this.F)); this.sy = sy; this.ox = w / 2 - (x0 + x1) / 2 * this.F * .6; this.oy = h * feld.u - y1 * this.F * sy; this.fig = 1.55;
-    for (const s of this.sitze) { [s.sx, s.sy, s.s] = this.P(s.x, s.y, s.z); s.s *= this.fig; const r = Math.hypot(s.x, s.z); s.blick = clamp(-s.x / r * 1.05, -1, 1); }
+    for (const s of this.sitze) { [s.sx, s.sy, s.s] = this.P(s.x, s.y, s.z); s.s *= this.fig * (PLAN[s.id].g || 1); const r = Math.hypot(s.x, s.z); s.blick = clamp(-s.x / r * 1.05, -1, 1); }
     this.sitze.sort((a, b) => a.sy - b.sy || a.sx - b.sx); this.gruppen = {};
-    for (const s of SECTIONS) { const q = this.sitze.filter(t => t.id === s.id), cx = q.reduce((a, t) => a + t.sx, 0) / q.length, cy = q.reduce((a, t) => a + t.sy - t.s * .75, 0) / q.length; this.gruppen[s.id] = { x: cx, y: cy, s: q[0].s, sitze: q, r: Math.max(...q.map(t => Math.hypot(t.sx - cx, t.sy - t.s * .75 - cy))) + q[0].s * .7, rx: Math.max(...q.map(t => Math.abs(t.sx - cx))) + q[0].s * .62, ry: Math.max(...q.map(t => Math.abs(t.sy - t.s * .75 - cy))) + q[0].s * .66 }; }
+    const gruppe = q => { const cx = q.reduce((a, t) => a + t.sx, 0) / q.length, cy = q.reduce((a, t) => a + t.sy - t.s * .75, 0) / q.length; return { x: cx, y: cy, s: q[0].s, sitze: q, r: Math.max(...q.map(t => Math.hypot(t.sx - cx, t.sy - t.s * .75 - cy))) + q[0].s * .7, rx: Math.max(...q.map(t => Math.abs(t.sx - cx))) + q[0].s * .62, ry: Math.max(...q.map(t => Math.abs(t.sy - t.s * .75 - cy))) + q[0].s * .66 }; };
+    for (const s of SECTIONS) { const q = this.sitze.filter(t => t.id === s.id), T = s.id === 'chor' ? ['frau', 'mann'].map(a => gruppe(q.filter(t => t.art === a).sort((a, b) => a.sx - b.sx))) : null; this.gruppen[s.id] = T ? { ...T[0], teile: T } : gruppe(q); }
     this.pult = [w / 2, h * .85, this.P(0, 0, -.6)[2] * this.fig * .92]; this.fw = { x: .445 * w, y: h * .385 }; // Fluchtpunkt des Saals, etwas aus der Mitte wie bei Turner
     this.wand = { b: clamp(.46 * h, .2 * w, .31 * w), o: .07 * h, u: .45 * h };
     // Fries mit den Namen, wie an der Empore eines alten Konzerthauses. Jeder Name bekommt so viel Platz, wie er lang ist
@@ -61,18 +62,13 @@ export class Raum {
     const b = this.wand; this.bogen = { x: this.fw.x, b: b.b * .64, o: .095 * h, u: this.fries.y }; this.horizont = mix(this.bogen.o, this.bogen.u, .56); this.sonne = { x: this.fw.x + b.b * .12, y: mix(this.bogen.o, this.bogen.u, .46) };
     this.feuer = [this.fw.x + b.b * .04, this.fries.y + this.fries.h + h * .03];
     this.lampen = Array.from({ length: 5 }, (_, i) => { const br = clamp(w * .102, 150, 240); return { x: w / 2 + (i - 2) * br, y: h - 52, b: br, hub: clamp(h * .124, 84, 175) }; });
-    for (const id in this.gruppen) this._lichtplatz(id);
   }
   P(x, y, z) { const Y = y - this.cam.y, Z = z - this.cam.z, d = Z * this.cp - Y * this.sp, u = Y * this.cp + Z * this.sp, s = this.F / d; return [x * s + this.ox, -u * s * (this.sy || 1) + this.oy, s]; }
-  // Wo sitzen goldenes und silbernes Licht auf dem Kranz einer Gruppe? Dort, wo sie niemand anderen verdecken.
-  _lichtplatz(id) {
-    const g = this.gruppen[id], rand = 34, weit = (x, y, eigene) => { let m = 1e9; for (const t of this.sitze) if ((t.id === id) === eigene) m = Math.min(m, Math.hypot(x - t.sx, y - (t.sy - t.s * .7))); return m; }, orte = [];
-    for (let a = 0; a < 360; a += 10) for (const f of [1.02, 1.12]) { const x = g.x + Math.cos(a * Math.PI / 180) * g.rx * f, y = g.y + Math.sin(a * Math.PI / 180) * g.ry * f; if (x < rand || x > this.w - rand || y < rand) continue; const fremd = Math.min(weit(x, y, false), Math.hypot(x - this.pult[0], y - this.pult[1] + this.pult[2] * .9) * .8), eigen = weit(x, y, true); orte.push([x, y, Math.min(fremd, g.s) + Math.min(eigen, g.s * .5) * .8 - Math.max(0, eigen - g.s * .9) * 1.5 + (g.y - y) / g.s * 11]); }
-    const bester = wert => orte.reduce((b, o) => (wert(o) > wert(b) ? o : b)); const L = g.licht = bester(o => o[2]); g.licht2 = bester(o => o[2] + Math.min(Math.hypot(o[0] - L[0], o[1] - L[1]), g.s * 1.1) * 1.2);
-  }
   // Seitenwand: seite ±1, q Höhe 0..1, k Tiefe (1 = Rückwand, größer = näher)
   W(seite, q, k) { const w = this.wand; return [this.fw.x + seite * w.b * k, this.fw.y + (mix(w.u, w.o, q) - this.fw.y) * k]; }
   D(u, k) { const w = this.wand; return [this.fw.x + u * w.b * k, this.fw.y + (w.o - this.fw.y) * k]; }
+  // Der Chor steht in zwei Hälften: welche liegt näher bei x?
+  teil(id, x) { const g = this.gruppen[id]; return g.teile && Math.abs(x - g.teile[1].x) < Math.abs(x - g.x) ? g.teile[1] : g; }
   // Welche Gruppe liegt unter dem Zeiger?
   treffer(x, y) {
     let best = null, d0 = 1e9; for (const s of this.sitze) { const br = s.id === 'pauken' ? .5 : s.id === 'harfe' ? .75 : 1, dx = (x - s.sx) * br, dy = (y - (s.sy - s.s * .7)) * .82, d = Math.hypot(dx, dy) / s.s; if (d < d0) { d0 = d; best = s; } }
@@ -228,22 +224,11 @@ for (const [u, g, art] of [[-.62, 1, 'turm'], [-.42, .8, 'kuppel'], [-.8, .7, 'h
     for (let i = 0; i < 2900; i++) { const t = V.r() ** 1.2, x = z(0, w), y = y0 + t * (h - y0), g = .5 + t * 2, a = Math.atan2(y - sy, x - sx); V.tupf(x, y, a + z(-.25, .25), z(20, 44) * e * g, z(4, 8) * e * g, V.aus(Math.abs(x - sx) < (40 + t * 260) * e && V.r() < .55 ? PAL('#fff0a0', '#ffd75a', '#ffe98a') : V.r() < .24 ? PAL('#8a5aa0', '#c0503c', '#5a70b0') : PAL('#e8a02c', '#f6c044', '#d07c28', '#ffd35e', '#c98a30')), { a: .9 }); }
     scheibe(V, sx, sy, 24 * e, PAL('#fffbe6', '#fff6c4', '#ffffff'));
   },
-  frei(V, R) { // Sonnenaufgang über dem Fluss, eine blaue Burg, sonst fast nichts: Platz für Eigenes
-    const { w, h, horizont: y0, sonne: S, fw } = R, z = (a, b) => V.z(a, b), e = Math.sqrt(w * h) / 930; himmel(V, R, [[0, '#b9cbd6'], [.5, '#f3dfae'], [.85, '#f7e7bd'], [1, '#f0d59a']], y0);
-    for (let i = 0; i < 2300; i++) { const x = z(0, w), y = y0 * V.r() ** .8, n = clamp(1 - Math.hypot((x - S.x) * .7, (y - S.y) * 1.2) / (h * .36)); V.tupf(x, y, z(-.3, .3) + (y / y0 - .5) * .5, z(26, 66) * e, z(8, 16) * e, misch(V.aus(y < y0 * .45 ? PAL('#a9c0d0', '#c3d2d6', '#dcdcc8', '#9fb4c8') : PAL('#f2dca6', '#ecd3a0', '#e6c7a4', '#cfd0c4')), V.aus(PAL('#fff6d2', '#ffe9a4', '#fffbe8')), n ** .7), { a: .72, fein: .06 }); }
-    const bx = fw.x - R.wand.b * .30; for (let i = 0; i < 420; i++) { const u = z(-1, 1), hoehe = Math.max(0, 1 - Math.abs(u) ** 1.5) * 62 * e, t = V.r(); V.tupf(bx + u * R.wand.b * .74, y0 + 2 * e - hoehe * t, z(-.3, .3) - u * .5, z(16, 38) * e, z(6, 12) * e, V.aus(PAL('#6f93b8', '#86a5c4', '#5f7fa8', '#9db4c6', '#8a8fb0')), { a: .62, fein: .2 }); }
-    for (const [dx, br, ho] of [[-.05, 26, 58], [.06, 17, 40], [-.15, 14, 32]]) for (let j = 0; j < 9; j++) V.tupf(bx + dx * R.wand.b + z(-1, 1) * br * .28 * e, y0 - 56 * e - ho * e * z(-.1, .9), Math.PI / 2, z(16, 30) * e, br * .5 * e, V.aus(PAL('#4f74a4', '#5f86b2', '#6b7fae')), { a: .72, fein: .5 });
-    V.flaeche([[0, y0], [w, y0], [w, h], [0, h]], hex('#d9cfa8'), { w: 0 }); for (let i = 0; i < 2300; i++) { const t = V.r() ** 1.25, x = z(0, w), y = y0 + t * (h - y0), g = .5 + t * 2, sp = clamp(1 - Math.abs(x - bx) / (R.wand.b * .6)) * clamp(1 - t * 3.2); V.tupf(x, y, z(-.1, .1), z(20, 48) * e * g, z(4, 8) * e * g, misch(V.aus(PAL('#e8d9a8', '#f3e6bd', '#cfd0bc', '#b9c4c4', '#e0c08e', '#d8b98e')), V.aus(PAL('#7f9ec0', '#8fa8c4')), sp * .8), { a: .8, fein: .08 }); }
-    for (let i = 0; i < 240; i++) { const t = V.r() ** 1.4, y = y0 + 4 * e + t * (h - y0) * .9, g = .5 + t * 2; V.tupf(S.x + z(-16, 16) * e * (.6 + t * 3.4), y, z(-.1, .1), z(14, 32) * e * g, z(3.4, 6) * e * g, V.aus(PAL('#fff3bf', '#ffe08a', '#fffbe6', '#f7c977')), { fein: .5, a: clamp(1.15 - t) }); }
-    for (const s of [-1, 1]) for (let i = 0; i < 260; i++) { const t = V.r(), x = fw.x + s * (R.wand.b * (.55 + t * .4) + V.r() * w * .4), y = mix(y0 + 26 * e, h, t ** 1.3) + z(-10, 10) * e, g = .6 + t * 1.8; V.tupf(x, y, s * z(.0, .3), z(18, 40) * e * g, z(6, 11) * e * g, V.aus(PAL('#b07a48', '#8f6a4a', '#c99a5c', '#7a6a58', '#d8b070')), { a: .66, fein: .15 }); }
-    const kx = fw.x + R.wand.b * .16, ky = y0 + 30 * e; V.tupf(kx, ky, 0, 24 * e, 11 * e, hex('#7a3c22'), { fein: .7 }); V.tupf(kx - 13 * e, ky - 4 * e, .3, 9 * e, 7 * e, hex('#6a3420'), { fein: .7 }); for (const d of [-8, -4, 5, 9]) V.tupf(kx + d * e, ky + 9 * e, 1.57, 11 * e, 2.6 * e, hex('#5a2e1e'), { fein: .7 }); V.tupf(kx, ky + 19 * e, 0, 24 * e, 5 * e, hex('#a8795a'), { a: .5, fein: .4 }); // eine Kuh am Ufer
-    scheibe(V, S.x, S.y, 17 * e, PAL('#fffdf0', '#fff4c4', '#ffeaa0'));
-  },
 };
 function himmel(V, R, st, y0) { const g = V.f.createLinearGradient(0, 0, 0, y0 * V.k); for (const [p, c] of st) g.addColorStop(p, c); V.flaeche([[0, 0], [R.w, 0], [R.w, y0 + 2], [0, y0 + 2]], g, { w: 0 }); }
 function scheibe(V, x, y, r, pal) { for (let i = 0; i < 46; i++) { const a = V.z(0, 6.283), d = Math.sqrt(V.r()) * r * .82; V.tupf(x + Math.cos(a) * d, y + Math.sin(a) * d, a + Math.PI / 2, r * .7, r * .42, V.aus(pal, .03), { fein: .6 }); } }
 // Turners Palette über jede Aussicht: Umbra, Ocker, Rahmgelb, ein Rest Schieferblau, und um die Lichtquelle löst sich alles auf
-const DUNST = { vivaldi: [.22, .42, .34], beethoven: [.4, .34, .30], chopin: [.42, .42, .16], tschaikowski: [.40, .62, .42], debussy: [.30, .5, .36], glass: [.04, .16, .22], frei: [.14, .30, .40] };
+const DUNST = { vivaldi: [.22, .42, .34], beethoven: [.4, .34, .30], chopin: [.42, .42, .16], tschaikowski: [.40, .62, .42], debussy: [.30, .5, .36], glass: [.04, .16, .22] };
 function turner(V, R, id) {
   const [ramp, satt, licht] = DUNST[id], { W, H } = V, b = V.f.getImageData(0, 0, W, H), d = b.data, S = R.sonne, k = V.k, sx = S.x * k, sy = S.y * k, r = H * .52, m = ramp + .22, u = 1 - satt * .55, q = V.fein, welle = (n, a) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * a / q)), kosi = (n, a) => Float32Array.from({ length: n }, (_, i) => Math.cos(i * a / q));
   const s1 = welle(W, .031), c1 = kosi(W, .031), s2 = welle(H, .017), c2 = kosi(H, .017), s3 = welle(H, .043), c3 = kosi(H, .043), s4 = welle(W, .011), c4 = kosi(W, .011);

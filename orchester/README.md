@@ -1,6 +1,6 @@
 # Klangfarben
 
-Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass), dirigiert seine bekanntesten Stücke und formt mit fünf Lampen, wie sie klingen. Oder man wählt „Frei“, dann erfindet das Orchester selbst. Beides ist unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal.
+Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass), dirigiert seine bekanntesten Stücke und formt mit fünf Lampen, wie sie klingen. Hinter dem Orchester singt ein Chor. Komponist und Lampen sind unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal.
 
 Das Spiel ist für den Computer gemacht: großer Bildschirm, Maus und Kopfhörer.
 
@@ -37,24 +37,23 @@ Licht und Wind bestimmen zusammen das Stück. Jeder Komponist hat für jede Komb
 | | hell | Clair de lune | Arabesque Nr. 1 | Arabesque Nr. 2 |
 | Philip Glass (eigene Musik in seiner Art) | dunkel | Stille Kreise | Dunkler Strom | Züge bei Nacht |
 | | hell | Morgen am Fenster | Heller Strom | Fliegende Räder |
-| Frei | dunkel | Nachtwache | Unterwegs | Aufbruch |
-| | hell | Morgenluft | Spaziergang | Festtag |
 
 Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Das Orchester sammelt sich kurz auf dem A, der Neue kündigt sich mit einer typischen Geste an, und sein Stück beginnt. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf.
 
 **Instrumente antippen:** Ein Tipp holt eine Gruppe nach vorn, sie bekommt eine eigene, führende Stimme. Der zweite lässt sie schweigen, der dritte reiht sie wieder ein. Zwei Gruppen können zugleich vorn stehen: Die erste führt, die zweite antwortet.
 
-**Frei:** Das Orchester erfindet seine Melodie selbst, vier Takte davon stehen als goldene Noten im Bogen. Jede Lampe verändert sie auf dem nächsten Schlag, auch mitten in der Phrase. Dabei bleibt es derselbe Einfall, er verwandelt sich nur:
+**Der Chor** steht hinter dem Orchester, links die Frauen, rechts die Männer, und lässt sich antippen wie jede andere Gruppe. Er singt ohne Worte. Leise summt er, laut öffnet sich das Ah. Von sich aus hält er sich zurück und tritt mit Glut, Sehnsucht und Dampf hervor:
 
-| Lampe | Wirkung auf die Melodie |
+| Komponist | Was der Chor singt |
 | --- | --- |
-| Glut | Umfang und Sprünge, von einer None bis fast zwei Oktaven, dazu eine zweite Oktave |
-| Wind | von ruhigen Halben über punktierte Viertel bis zu laufenden Achteln und Sechzehnteln |
-| Licht | tief, fallend und in Moll oder hoch, steigend und in Dur |
-| Dampf | weniger Töne, mehr Pausen, Farbtöne und ein Echo |
-| Sehnsucht | streng mit wiederholten Tönen oder mit großem Aufschwung und Vorhalten, die sich spät lösen |
+| Beethoven | in der „Ode an die Freude“ den Chorsatz aus der Partitur, sobald die tiefen Streicher das Lied vorgestellt haben. Sonst liegende Harmonien |
+| Vivaldi | Akkorde, in den Soli leiser |
+| Tschaikowski | Akkorde und Vokalisen über den großen Melodien |
+| Debussy | wiegende Frauenstimmen wie in „Sirènes“ |
+| Chopin | ein leises Summen unter dem Flügel |
+| Philip Glass | gehaltene Dreiklänge, später den langen Gedanken |
 
-Die Instrumente holt man einzeln dazu. Wer vorn steht, singt die Melodie.
+Vorn singen Frauen und Männer die Melodie in Oktaven, neben dem Flügel von Chopin und Debussy eine eigene Stimme. Auch beim Einspielen kann man ihn antippen: Er übt „O Haupt voll Blut und Wunden“.
 
 Die goldenen Linien vom Einstimmen kehren im Konzert wieder. Die Geste bleibt gleich: ziehen, bis das Schweben aufhört.
 
@@ -86,14 +85,13 @@ Zum Testen: `?klein=0.2` malt mit fester kleiner Auflösung, `?probe` legt die i
 
 | Datei | Aufgabe |
 | --- | --- |
-| `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten und der Modus „Frei“ |
+| `js/besetzung.js` | 16 Gruppen mit dem Chor, fünf Gefühle, sechs Komponisten |
 | `js/noten.js` | die Stimmen der Stücke aus den Partituren, Takt für Takt |
 | `js/stile.js` | das Repertoire: wer welche Stimme spielt, Tempo, Dynamik, Fermaten und was die Lampen dazugeben |
 | `js/kapelle.js` | spielt das Stück und übersetzt die Gefühle live in Tempo, Dynamik, Besetzung und Stückwahl |
 | `js/gegenstimme.js` | schreibt den Streichern bei Chopin und Debussy eine eigene Stimme zur Klaviermelodie |
 | `js/momente.js` | Innehalten und Solo: was dabei klingt |
-| `js/frei.js` | „Frei“: erfindet Melodien und verändert sie mit den Lampen |
-| `js/notenbild.js` | „Frei“: die goldenen Noten im Bogen |
+| `js/chor.js` | was der Chor in jedem Stück singt |
 | `js/linien.js` | die goldenen Linien: Geste und Bild, auch beim Einstimmen |
 | `js/audio.js` | Sampler, Saalhall und Mischung |
 | `js/einstimmen.js` | Einspielen, Stimmen und Lampenprobe |
@@ -120,7 +118,7 @@ Bei Chopin und Debussy sind Tempo, Rubato, Lautstärkebögen, das Verhältnis vo
 Alle Aufnahmen sind geschnitten, gestimmt, teils gemischt, mit Schleifen versehen und als MP3 gespeichert:
 
 - [VSCO 2 Community Edition](http://vis.versilstudios.net/vsco-community.html) von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0 1.0
-- Sonatina Symphonic Orchestra von Mattias Westlund, [Creative Commons Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/), gehaltene Hörner unter [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (gilt damit auch für `samples/hoerner.mp3`), Celesta von stamperadam unter CC0
+- Sonatina Symphonic Orchestra von Mattias Westlund, daraus auch der Chor, [Creative Commons Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/), gehaltene Hörner unter [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (gilt damit auch für `samples/hoerner.mp3`), Celesta von stamperadam unter CC0
 - Solocello von flcellogrl (Freesound, Pack 12408), über die Sammlung [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Salamander Grand Piano von Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Applaus, Schritte, Husten und Saalgeräusche von Freesound, über die Sammlungen ESC-50 und MS-SNSD: 25292 freesound, 115921 issalcake, 138114 snakebarney, 149465 Clagnut, 221567 und 221568 AlaskaRobotics, 198962 Mydo1, 155858 und 51149 RutgerMuller, 98676 TheWah, 87795 aneolus (alle CC0), 189832, 189833 und 189838 klankbeeld, 262957 Cell31_Sound_Productions, 254160 rivernile7 (CC BY)

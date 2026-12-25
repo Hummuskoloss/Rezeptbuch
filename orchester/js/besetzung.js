@@ -1,4 +1,4 @@
-// Besetzung: die Gruppen des Orchesters, die fünf Gefühle, die sechs Komponisten und der Modus „Frei“. Alles ist frei kombinierbar.
+// Besetzung: die Gruppen des Orchesters mit dem Chor, die fünf Gefühle und die sechs Komponisten. Alles ist frei kombinierbar.
 
 export const SECTIONS = [
   { id: 'violinen', name: 'Violinen', eine: 'die Violinen', wem: 'den Violinen', farbe: '#f4a73c', lage: [62, 91, 76] },
@@ -16,6 +16,7 @@ export const SECTIONS = [
   { id: 'posaunen', name: 'Posaunen', eine: 'die Posaunen', wem: 'den Posaunen', farbe: '#b0458f', lage: [43, 67, 55] },
   { id: 'pauken', name: 'Pauken', eine: 'die Pauken', wem: 'den Pauken', farbe: '#3f63c9', lage: [41, 54, 47] },
   { id: 'glocken', name: 'Glockenspiel', eine: 'das Glockenspiel', wem: 'dem Glockenspiel', farbe: '#fff0a8', lage: [79, 100, 90] },
+  { id: 'chor', name: 'Chor', eine: 'der Chor', wem: 'dem Chor', farbe: '#c9b1f5', lage: [58, 81, 69] },
 ];
 export const SEC = Object.fromEntries(SECTIONS.map((s, i) => [s.id, Object.assign(s, { i })]));
 // Wer mitspielt, aber keinen eigenen Platz auf dem Bild hat
@@ -36,7 +37,6 @@ export const KOMPONISTEN = [
   { id: 'tschaikowski', name: 'Tschaikowski' },
   { id: 'debussy', name: 'Debussy' },
   { id: 'glass', name: 'Philip Glass' },
-  { id: 'frei', name: 'Frei' },
 ];
 export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i })]));
 // So stehen die Flammen, wenn man das Einstimmen überspringt: Jeder Komponist beginnt mit seinem bekanntesten Stück, wie es in den Noten steht
