@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Klangfarben, ein Orchesterspiel</title>
-<meta name="claude:search" content="Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich mit der Laterne beim Einspielen um und stimmt die Gruppen auf das A der Oboe ein. Dann wählt man einen Komponisten und dirigiert seine bekanntesten Stücke: Vivaldis Vier Jahreszeiten, Beethovens Fünfte, Chopins Nocturnes, Tschaikowskis Schwanensee und Blumenwalzer, Debussys Clair de lune oder ein Ostinato in der Art von Philip Glass. Mit fünf Lampen formt man den Klang frei: Glut, Wind, Licht, Dampf und Sehnsucht. Goldene Linien kehren im Konzert wieder: Man formt Akkorde, stimmt das Orchester in den nächsten Stil ein und führt Solisten. Chopin im Sturm geht genauso wie Vivaldi ganz still, gemalt als bewegtes Ölbild im Stil von William Turner in einem Konzertsaal. Musikspiel, Klangexperiment.">
+<meta name="claude:search" content="Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich mit der Laterne beim Einspielen um und stimmt die Gruppen auf das A der Oboe ein. Dann wählt man einen Komponisten und dirigiert seine bekanntesten Stücke: Vivaldis Vier Jahreszeiten, Beethovens Fünfte, Chopins Nocturnes, Tschaikowskis Schwanensee und Blumenwalzer, Debussys Clair de lune oder ein Ostinato in der Art von Philip Glass. Mit fünf Lampen formt man den Klang frei: Glut, Wind, Licht, Dampf und Sehnsucht. Goldene Linien kehren im Konzert wieder: Man formt Akkorde und führt Solisten. Im Modus Frei erfindet das Orchester eigene Melodien, die sich mit den Lampen verändern. Chopin im Sturm geht genauso wie Vivaldi ganz still, gemalt als bewegtes Ölbild im Stil von William Turner in einem Konzertsaal. Musikspiel, Klangexperiment.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1c1220">
@@ -37,7 +37,6 @@
 <nav id="leiste">
   <button id="klopfen" hidden>Ans Pult klopfen</button>
   <button id="ueberspringen" hidden>Überspringen</button>
-  <button id="wischen" hidden>Melodie löschen</button>
   <button id="tutti" hidden>Alle spielen</button>
   <button id="schluss" hidden>Schlussakkord</button>
   <button id="hilfe" hidden aria-expanded="false" aria-controls="spickzettel">Hilfe</button>
@@ -54,29 +53,21 @@
     <dt>Sehnsucht</dt><dd>streng und blass bis schwärmend: Die Töne fließen ineinander, das Zeitmaß atmet, die Farben glühen</dd>
     <dt>Die Namen am Fries</dt><dd>wechseln den Komponisten. Deine Flammen bleiben dabei, wie sie sind</dd>
     <dt>Das Orchester</dt><dd>Ein Tipp, und eine Gruppe tritt mit einer eigenen Stimme vor. Der zweite lässt sie schweigen, der dritte holt sie zurück. Zwei können zugleich vorn stehen: Die erste führt, die zweite antwortet. Streichst du darüber, blüht das Orchester auf</dd>
-    <dt>Die goldenen Linien</dt><dd>Zieh wie beim Einstimmen, bis das Schweben aufhört. Hält das Orchester inne, wählst du Farbe und Solisten. Beim Wechsel holst du drei verstimmte Gruppen in den neuen Stil</dd>
+    <dt>Die goldenen Linien</dt><dd>Zieh wie beim Einstimmen, bis das Schweben aufhört. Hält das Orchester inne, wählst du Farbe und Solisten</dd>
     <dt>Das Solo</dt><dd>Halt gedrückt und folge der Linie: Der Solist blüht auf, und das Orchester trägt ihn. Neben der Linie gerät er ins Wanken, ohne deine Hand spielt er brav vom Blatt</dd>
-    <dt>Das freie Spiel</dt><dd>Mal eine Melodie in den Bogen, sie läuft im Kreis. Ein Tipp auf einen Ton löscht ihn. Die Instrumente holst du einzeln dazu</dd>
+    <dt>Frei</dt><dd>Das Orchester erfindet seine Melodie selbst, und jede Flamme verändert sie sofort: Wind bringt mehr Töne, Dampf lässt welche weg, Glut macht die Sprünge größer, Licht hebt oder senkt die Stimme, Sehnsucht zieht die Bögen lang. Die Instrumente holst du einzeln dazu</dd>
     <dt>Das Pult</dt><dd>Ein Tipp darauf, und das Orchester hält am Ende der Phrase inne</dd>
     <dt>Tastatur</dt><dd>Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme oder die Linie, Enter schaltet eine Gruppe um oder lässt das Orchester innehalten, die Leertaste lässt alle aufblühen, F füllt den Bildschirm</dd>
   </dl>
   <section id="heft"><h3></h3><table><thead><tr><th scope="col">Wind</th><th scope="col">dunkel</th><th scope="col">hell</th></tr></thead><tbody></tbody></table></section>
+  <details class="dank"><summary>Aufnahmen und Noten</summary><p>VSCO 2 Community Edition von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0. Sonatina Symphonic Orchestra von Mattias Westlund, Creative Commons Sampling Plus 1.0, Hörner CC BY-SA 3.0, Celesta von stamperadam, CC0. Solocello von flcellogrl (Freesound), über tonejs-instruments, CC BY 3.0. Salamander Grand Piano von Alexander Holm, CC BY 3.0. Saal, Schritte und Applaus aus Freesound über ESC-50 und MS-SNSD: freesound, issalcake, snakebarney, Clagnut, AlaskaRobotics, Mydo1, RutgerMuller, TheWah, aneolus (CC0), klankbeeld, Cell31 Sound Productions, rivernile7 (CC BY). Alle Aufnahmen sind für das Spiel geschnitten, gestimmt und gemischt.</p><p>Die Stücke von Vivaldi, Beethoven, Chopin, Tschaikowski und Debussy sind gemeinfrei und stehen hier Note für Note, nach D versetzt und für dieses Orchester eingerichtet. Notenausgaben: Mutopia Project (Peter Chubb, Stewart Holmes, Chris Sawer, Magnus Lewis-Smith, Roland Goretzki, Renato Biolcati Rinaldi, Keith OHara, Knute Snortum, Glen Larsen und anonyme Ausgaben, CC0 und CC BY-SA) und die Sammlung PDMX (CC BY 4.0). Die Musik bei Philip Glass ist eigene Musik in seiner Art, kein Werk von ihm.</p></details>
   <button id="hilfezu">Weiter dirigieren</button>
 </aside>
 
-<main id="ende" hidden>
-  <div class="rahmen"><canvas id="blatt" role="img" aria-label="Gemälde deiner Aufführung"></canvas></div>
-  <article>
-    <h2 id="werk"></h2>
-    <p id="angaben"></p>
-    <p id="programm"></p>
-    <p id="kritik"></p>
-    <p id="lesart">Das Bild ist deine Aufführung, von links nach rechts: Regen, wo der Wind trieb, Feuer, wo es glühte, Schwaden, wo Dampf lag. Wo Melodie war, glimmt es golden, und die Sonne ist dein Schlussakkord.</p>
-    <div class="knoepfe"><button id="nochmal">Noch einmal dirigieren</button><button id="speichern" hidden>Bild speichern</button></div>
-    <p class="klein" id="meldung" role="status"></p>
-    <details class="klein dank"><summary>Aufnahmen und Noten</summary><p>VSCO 2 Community Edition von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0. Sonatina Symphonic Orchestra von Mattias Westlund, Creative Commons Sampling Plus 1.0, Hörner CC BY-SA 3.0, Celesta von stamperadam, CC0. Solocello von flcellogrl (Freesound), über tonejs-instruments, CC BY 3.0. Salamander Grand Piano von Alexander Holm, CC BY 3.0. Saal, Schritte und Applaus aus Freesound über ESC-50 und MS-SNSD: freesound, issalcake, snakebarney, Clagnut, AlaskaRobotics, Mydo1, RutgerMuller, TheWah, aneolus (CC0), klankbeeld, Cell31 Sound Productions, rivernile7 (CC BY). Alle Aufnahmen sind für das Spiel geschnitten, gestimmt und gemischt.</p><p>Die Stücke von Vivaldi, Beethoven, Chopin, Tschaikowski und Debussy sind gemeinfrei und stehen hier Note für Note, nach D versetzt und für dieses Orchester eingerichtet. Notenausgaben: Mutopia Project (Peter Chubb, Stewart Holmes, Chris Sawer, Magnus Lewis-Smith, Roland Goretzki, Renato Biolcati Rinaldi, Keith OHara, Knute Snortum, Glen Larsen und anonyme Ausgaben, CC0 und CC BY-SA) und die Sammlung PDMX (CC BY 4.0). Die Musik bei Philip Glass ist eigene Musik in seiner Art, kein Werk von ihm.</p></details>
-  </article>
-</main>
+<section id="ende" aria-label="Ende des Konzerts" hidden>
+  <p>Die Musiker sind noch da.<br>Lust auf eine Zugabe?</p>
+  <button id="nochmal" class="gross">Noch einmal dirigieren</button>
+</section>
 </div>
 
 <section id="fehler" hidden><p></p></section>

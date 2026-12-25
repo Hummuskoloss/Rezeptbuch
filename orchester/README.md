@@ -1,6 +1,6 @@
 # Klangfarben
 
-Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass) oder das freie Spiel, dirigiert seine bekanntesten Stücke und formt mit fünf Lampen, wie sie klingen. Beides ist unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal. Am Ende entsteht aus der eigenen Aufführung ein Gemälde.
+Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein. Dann wählt man einen Komponisten (Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass), dirigiert seine bekanntesten Stücke und formt mit fünf Lampen, wie sie klingen. Oder man wählt „Frei“, dann erfindet das Orchester selbst. Beides ist unabhängig voneinander: Chopin im Sturm geht genauso wie Vivaldi ganz still. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal.
 
 Das Spiel ist für den Computer gemacht: großer Bildschirm, Maus und Kopfhörer.
 
@@ -37,20 +37,31 @@ Licht und Wind bestimmen zusammen das Stück. Jeder Komponist hat für jede Komb
 | | hell | Clair de lune | Arabesque Nr. 1 | Arabesque Nr. 2 |
 | Philip Glass (eigene Musik in seiner Art) | dunkel | Stille Kreise | Dunkler Strom | Züge bei Nacht |
 | | hell | Morgen am Fenster | Heller Strom | Fliegende Räder |
+| Frei | dunkel | Nachtwache | Unterwegs | Aufbruch |
+| | hell | Morgenluft | Spaziergang | Festtag |
 
-Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf.
+Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Das Orchester sammelt sich kurz auf dem A, der Neue kündigt sich mit einer typischen Geste an, und sein Stück beginnt. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf.
 
 **Instrumente antippen:** Ein Tipp holt eine Gruppe nach vorn, sie bekommt eine eigene, führende Stimme. Der zweite lässt sie schweigen, der dritte reiht sie wieder ein. Zwei Gruppen können zugleich vorn stehen: Die erste führt, die zweite antwortet.
 
-**Freies Spiel:** Man malt eine Melodie in den Bogen über dem Orchester, sie läuft im Kreis. Harmonien, Bass und Begleitung richten sich danach und nach den Lampen. Die Instrumente holt man einzeln dazu.
+**Frei:** Das Orchester erfindet seine Melodie selbst, vier Takte davon stehen als goldene Noten im Bogen. Jede Lampe verändert sie auf dem nächsten Schlag, auch mitten in der Phrase. Dabei bleibt es derselbe Einfall, er verwandelt sich nur:
+
+| Lampe | Wirkung auf die Melodie |
+| --- | --- |
+| Glut | Umfang und Sprünge, von einer None bis fast zwei Oktaven, dazu eine zweite Oktave |
+| Wind | von ruhigen Halben über punktierte Viertel bis zu laufenden Achteln und Sechzehnteln |
+| Licht | tief, fallend und in Moll oder hoch, steigend und in Dur |
+| Dampf | weniger Töne, mehr Pausen, Farbtöne und ein Echo |
+| Sehnsucht | streng mit wiederholten Tönen oder mit großem Aufschwung und Vorhalten, die sich spät lösen |
+
+Die Instrumente holt man einzeln dazu. Wer vorn steht, singt die Melodie.
 
 Die goldenen Linien vom Einstimmen kehren im Konzert wieder. Die Geste bleibt gleich: ziehen, bis das Schweben aufhört.
 
 - **Akkorde formen:** Am Ende einer Phrase hält das Orchester inne, und drei goldene Linien erscheinen. Jede steht für eine Akkordfarbe und einen Solisten. Man zieht die schwebende Gruppe auf eine davon. Ein Tipp aufs Pult ruft diesen Moment selbst herbei.
 - **Solo führen:** Danach tritt der gewählte Solist ins Licht, und die goldene Linie läuft mit seiner Melodie. Wer gedrückt hält und ihr folgt, lässt das Solo aufblühen. Daneben gerät es ins Wanken, ohne Hand bleibt es brav.
-- **Übergänge stimmen:** Beim Wechsel des Komponisten schweben drei Gruppen zwischen den Stilen. Bis man sie auf die Linie zieht, reiben sie sich hörbar. Wer einrastet, spielt schon in der neuen Handschrift.
 
-Ohne Hand geht alles nach einigen Sekunden von selbst weiter. Zum Schluss den letzten Akkord halten und abwinken.
+Ohne Hand geht alles nach einigen Sekunden von selbst weiter. Zum Schluss den letzten Akkord halten und abwinken. Nach dem Applaus kann man gleich noch einmal dirigieren.
 
 **Tastatur:** Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme oder die Linie, Enter schaltet eine Gruppe um oder lässt das Orchester innehalten, die Leertaste lässt alle aufblühen, F füllt den Bildschirm.
 
@@ -75,12 +86,14 @@ Zum Testen: `?klein=0.2` malt mit fester kleiner Auflösung, `?probe` legt die i
 
 | Datei | Aufgabe |
 | --- | --- |
-| `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten und das freie Spiel |
+| `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten und der Modus „Frei“ |
 | `js/noten.js` | die Stimmen der Stücke aus den Partituren, Takt für Takt |
 | `js/stile.js` | das Repertoire: wer welche Stimme spielt, Tempo, Dynamik, Fermaten und was die Lampen dazugeben |
 | `js/kapelle.js` | spielt das Stück und übersetzt die Gefühle live in Tempo, Dynamik, Besetzung und Stückwahl |
-| `js/momente.js` | Innehalten, Solo und Übergang: was dabei klingt |
-| `js/frei.js` | freies Spiel: Melodie malen, hören, löschen |
+| `js/gegenstimme.js` | schreibt den Streichern bei Chopin und Debussy eine eigene Stimme zur Klaviermelodie |
+| `js/momente.js` | Innehalten und Solo: was dabei klingt |
+| `js/frei.js` | „Frei“: erfindet Melodien und verändert sie mit den Lampen |
+| `js/notenbild.js` | „Frei“: die goldenen Noten im Bogen |
 | `js/linien.js` | die goldenen Linien: Geste und Bild, auch beim Einstimmen |
 | `js/audio.js` | Sampler, Saalhall und Mischung |
 | `js/einstimmen.js` | Einspielen, Stimmen und Lampenprobe |
@@ -89,12 +102,11 @@ Zum Testen: `?klein=0.2` malt mit fester kleiner Auflösung, `?probe` legt die i
 | `js/fenster.js`, `js/guete.js` | Größe der Bühne im Fenster, Bildqualität nach Leistung der Grafikkarte |
 | `js/saal.js` | Konzertsaal, Sitzordnung und die Aussichten hinter dem Bogen |
 | `js/musiker.js`, `js/spuren.js` | Orchester, Dirigent und Publikum, Töne als Farbspuren |
-| `js/finale.js` | Gemälde, Titel und Kritik aus dem Mitschnitt der Aufführung |
 | `js/main.js` | Ablauf und Bedienung |
 
 ## Musik und Aufnahmen
 
-Die Stücke von Vivaldi, Beethoven, Chopin, Tschaikowski und Debussy sind gemeinfrei. Melodie, Bass und Begleitung stehen Note für Note in `js/noten.js`, alle nach D versetzt, damit man mitten im Stück wechseln kann. Die Klavierstücke von Chopin und Debussy spielt der Flügel, wie sie dastehen, und das Orchester färbt sie je nach Lampen ein. Kürzere Stücke laufen im Kreis. Die Musik von Philip Glass ist geschützt, deshalb klingt bei ihm eigene Musik in seiner Art.
+Die Stücke von Vivaldi, Beethoven, Chopin, Tschaikowski und Debussy sind gemeinfrei. Melodie, Bass und Begleitung stehen Note für Note in `js/noten.js`, alle nach D versetzt, damit man mitten im Stück wechseln kann. Die Klavierstücke von Chopin und Debussy spielt der Flügel, wie sie dastehen. Die Streicher spielen dort nicht dieselbe Melodie, sondern eine eigene Gegenstimme: Sie bewegt sich, wenn der Flügel ruht, und hält still, wenn er läuft. Kürzere Stücke laufen im Kreis. Die Musik von Philip Glass ist geschützt, deshalb klingt bei ihm eigene Musik in seiner Art.
 
 Notenausgaben, aus denen die Töne übernommen sind:
 

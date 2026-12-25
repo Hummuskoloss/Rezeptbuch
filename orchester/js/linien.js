@@ -1,7 +1,7 @@
 // Goldene Linien: die Geste des Einstimmens, im Vorspiel wie im Konzert dieselbe. Eine bunte Linie schwebt, die Hand zieht sie,
 // bis das Schweben aufhört und sie in der goldenen einrastet. Was dabei klingt, steht in momente.js.
 
-import { SEC, PLATZ } from './besetzung.js';
+import { PLATZ } from './besetzung.js';
 import { hex, misch } from './saal.js';
 import { GOLD, WEISS } from './spuren.js';
 import { SOLO } from './momente.js';
@@ -31,7 +31,7 @@ export function schwebelinie(L, R, yy, F, { am, ph, ver = 1, a = 1 }) {
 const VOR = 3.1, NACH = 1.6, HIER = .36; // so viele Sekunden Melodie liegen vor und hinter der Hand
 export class Linien {
   constructor(feld, { beginnt = () => {}, sitzt = () => {} } = {}) { Object.assign(this, { feld, beginnt, sitzt, art: null, d: null, an: 0, gelb: 0, gelbY: 0, hand: false, tasten: 0, ph: 0, t: 0, verlauf: [], schilder: [] }); for (let i = 0; i < 3; i++) { const s = document.createElement('p'); s.append(document.createElement('b'), document.createElement('span')); feld.append(s); this.schilder.push(s); } }
-  // Der Platz im Bogen über dem Fries. Quer auf dem Telefon rückt er bis an den oberen Rand
+  // Der Platz im Bogen über dem Fries
   _platz() { const b = this.raum.bogen, u = b.u - 12, o = Math.max(26, Math.min(b.o, u - 88)); return { o, u, h: u - o }; }
   get aktiv() { return !!this.art && this.art === this.will; }
   // Wer das Solo spielt, sitzt vorn in seiner Gruppe
@@ -40,7 +40,7 @@ export class Linien {
   get dunkel() { return this.art === 'solo' ? this.an : this.art ? this.an * .55 : 0; }
 
   tick(K, t, dt, raum, uhr) {
-    Object.assign(this, { raum, K, t, dt, uhr }); this.gelb *= Math.exp(-dt * 1.5); const X = K?.m, will = this.will = !X || K.phase !== 'spielt' ? null : X.halt && !X.halt.fest && t > X.halt.t ? 'halt' : X.vamp && t > X.vamp.t - .2 && X.vamp.stimmen.some(s => !s.fest) ? 'vamp' : X.solo && t > X.solo.t - 1 ? 'solo' : null;
+    Object.assign(this, { raum, K, t, dt, uhr }); this.gelb *= Math.exp(-dt * 1.5); const X = K?.m, will = this.will = !X || K.phase !== 'spielt' ? null : X.halt && !X.halt.fest && t > X.halt.t ? 'halt' : X.solo && t > X.solo.t - 1 ? 'solo' : null;
     const d = will && X[will]; if (will !== this.art || (d && d !== this.d)) { this.an -= dt * (will ? 1.8 : 1.1); if (this.an <= 0 || !this.art) { this.an = 0; this.art = will; this.d = d; if (will) this['_neu_' + will](d); } } else if (this.art) this.an = Math.min(1, this.an + dt * 1.6);
     if (this.art) this['_' + this.art](this.d, dt, this.aktiv); this._beschrifte();
   }
@@ -48,23 +48,12 @@ export class Linien {
   // ---- Akkorde formen: drei goldene Linien, p ist die Lage der Gruppe zwischen ihnen
   _neu_halt(h) { this.p = 1 + (this.K.m.start === 2 ? .42 : -.42); this.i = 1; this.ruhe = 0; this.angefasst = false; this.ziel = null; this.beginnt('halt', h); }
   _halt(h, dt, an) {
-    const X = this.K.m, frei = this.hand; if (this.fest !== h && h.fest) { this.fest = h; this.i = h.i; this.gelb = 1; this.gelbY = this._yHalt(h.i); this.sitzt('halt', h, this.gelbY); } if (h.fest || !an) { this.p = zu(this.p, this.i, dt, 9); this.ph += dt; return; }
+    const X = this.K.m, frei = this.hand; if (this.fest !== h && h.fest) { this.fest = h; this.i = h.i; this.gelb = 1; this.gelbY = this._yHalt(h.i); this.sitzt(h); } if (h.fest || !an) { this.p = zu(this.p, this.i, dt, 9); this.ph += dt; return; }
     if (this.tasten && this.ziel == null) this.ziel = this.i; if (this.ziel != null) { this.p = zu(this.p, this.ziel, dt, 7); } else if (!this.angefasst) this.p = 1 + (X.start === 2 ? 1 : -1) * (.36 + .07 * Math.sin(this.uhr * 1.1));
     const n = Math.round(clamp(this.p, 0, 2)); if (n !== this.i && Math.abs(this.p - this.i) > .56) { this.i = n; this.ruhe = 0; X.haltZu(n); } const x = this.p - this.i, nah = Math.abs(x) < .17; if (this.angefasst && this.ziel == null && (nah || !frei)) this.p = zu(this.p, this.i, dt, frei ? 3 : 7); X.schwebe(clamp(x, -.5, .5), this.angefasst);
     this.ruhe = this.angefasst && nah ? this.ruhe + dt * (frei ? 1 : 1.7) : 0; if (this.ruhe > (this.ziel != null ? 1.7 : 1)) X.haltFest(undefined, true); this.ph += dt * (1.2 + Math.abs(x) * 12);
   }
   _yHalt(i) { const { u, h } = this._platz(); return u - h * (.06 + .39 * i); }
-
-  // ---- Übergänge stimmen: eine goldene Linie, drei Stimmen finden nacheinander hinein
-  _neu_vamp(v) { this.s = v.stimmen.map(s => ({ q: s.q, z: s.q, ruhe: 0, ver: 1 })); this.w = null; this.beginnt('vamp', v); }
-  _vamp(v, dt, an) {
-    const X = this.K.m; this.ph += dt * 5; this.s.forEach((s, i) => {
-      const V = v.stimmen[i], mein = this.w === i && (this.hand || this.tasten); if (V.fest) { if (!s.da) { s.da = 1; this.gelb = Math.max(this.gelb, .75); this.gelbY = this._yVamp(0); if (this.w === i) this.w = null; this.sitzt('vamp', V, this.gelbY); } s.z = zu(s.z, 0, dt, 9); s.ver = Math.max(0, s.ver - dt * .8); return; }
-      if (mein && this.tasten) s.q -= Math.sign(s.q) * (this.tasten === -Math.sign(s.q) ? 1 : -1) * .85 * dt; const nah = Math.abs(s.q) < .13; if (nah || Math.abs(s.q) < .34 && !mein && s.beruehrt) s.q = zu(s.q, 0, dt, 5); s.ruhe = nah && s.beruehrt ? s.ruhe + dt : 0; if (an) { X.schwebeVamp(i, s.q, undefined, !mein); if (s.ruhe > .32) X.einrasten(i); } s.z = zu(s.z, s.q + .05 * Math.sin(this.uhr * 1.3 + i * 2) * Math.min(1, Math.abs(s.q) * 3), dt, 16);
-    });
-  }
-  _yVamp(q) { const { o, h } = this._platz(); return o + h * (.5 - .44 * q); }
-  _greif(y) { let b = 1e9; this.w = null; this.s.forEach((s, i) => { const a = Math.abs(this._yVamp(s.z) - y); if (!this.d.stimmen[i].fest && a < b) { b = a; this.w = i; } }); if (this.w != null) this.s[this.w].beruehrt = 1; }
 
   // ---- Solo führen: die goldene Linie ist die Melodie selbst und läuft der Hand entgegen
   _neu_solo(s) { this.y = null; this.verlauf = []; this.neuAb = 0; this.toene = []; this.beginnt('solo', s); }
@@ -78,13 +67,13 @@ export class Linien {
   _yTon(s, m) { const { u, h } = this._platz(), w = Math.max(9, s.bis - s.von); return u - h * (.08 + .84 * clamp((m - (s.von + s.bis) / 2) / w + .5)); }
 
   // ---- Hand und Tasten
-  packe(x, y) { if (!this.aktiv) return false; this.hand = true; if (this.art === 'halt') { this.angefasst = true; this.ziel = null; } else if (this.art === 'vamp') this._greif(y); else { this.y ??= this.soll; if (this.fuehrt < .3) this.y = this.soll; } return true; }
-  zieh(dy, y) {
-    if (!this.hand || !this.aktiv) return; const { h } = this._platz(); if (this.art === 'halt') this.p = clamp(this.p - dy / (h * .39), -.3, 2.3); else if (this.art === 'vamp') { if (this.w == null) { this.weg = (this.weg || 0) + Math.abs(dy); if (this.weg > 8) { this.weg = 0; this._greif(y); } return; } const s = this.s[this.w]; s.q = clamp(s.q - dy / (h * .44), -1.08, 1.08); } else if (this.y != null) this.y += dy;
+  packe(x, y) { if (!this.aktiv) return false; this.hand = true; if (this.art === 'halt') { this.angefasst = true; this.ziel = null; } else { this.y ??= this.soll; if (this.fuehrt < .3) this.y = this.soll; } return true; }
+  zieh(dy) {
+    if (!this.hand || !this.aktiv) return; const { h } = this._platz(); if (this.art === 'halt') this.p = clamp(this.p - dy / (h * .39), -.3, 2.3); else if (this.y != null) this.y += dy;
   }
-  los(kurz, y) { const war = this.hand; this.hand = false; if (war && kurz && this.art === 'halt' && this.aktiv) { let b = 1; for (let i = 0; i < 3; i++) if (Math.abs(this._yHalt(i) - y) < Math.abs(this._yHalt(b) - y)) b = i; if (Math.abs(this._yHalt(b) - y) < this._platz().h * .3) { this.ziel = b; this.ruhe = 0; } } if (this.art === 'vamp') this.w = null; }
+  los(kurz, y) { const war = this.hand; this.hand = false; if (war && kurz && this.art === 'halt' && this.aktiv) { let b = 1; for (let i = 0; i < 3; i++) if (Math.abs(this._yHalt(i) - y) < Math.abs(this._yHalt(b) - y)) b = i; if (Math.abs(this._yHalt(b) - y) < this._platz().h * .3) { this.ziel = b; this.ruhe = 0; } } }
   taste(r) { // r: 1 hinauf, -1 hinab
-    if (!this.aktiv) return false; if (this.art === 'halt') { this.angefasst = true; this.ziel = clamp((this.ziel ?? this.i) + r, 0, 2); this.ruhe = 0; return true; } if (this.art === 'vamp' && (this.w == null || this.d.stimmen[this.w].fest)) { this.w = this.s.findIndex((s, i) => !this.d.stimmen[i].fest); if (this.w >= 0) this.s[this.w].beruehrt = 1; } this.tasten = r; return true;
+    if (!this.aktiv) return false; if (this.art === 'halt') { this.angefasst = true; this.ziel = clamp((this.ziel ?? this.i) + r, 0, 2); this.ruhe = 0; return true; } this.tasten = r; return true;
   }
   bestaetige() { if (this.art !== 'halt' || !this.aktiv) return false; this.angefasst = true; this.K.m.haltFest(undefined, true); return true; }
 
@@ -93,14 +82,12 @@ export class Linien {
   _beschrifte() {
     const w = this.raum.w, a = this.an; for (let i = 0; i < 3; i++) {
       if (this.art === 'halt') { const h = this.d, W = h.wege[i], an = this.i === i; this._schreibe(i, w * .5, this._yHalt(i), a * (h.fest && !an ? 0 : 1), W.name, SOLO[W.wer].n, 'm'); this.schilder[i].classList.toggle('an', an); }
-      else if (this.art === 'vamp') { const s = this.s[i]; this._schreibe(i, w * [.2, .42, .61][i], this._yVamp(s.z), a * clamp(s.ver * 1.6 - .6), this.d.stimmen[i].name, '', 'm'); this.schilder[i].classList.remove('an'); }
       else this._schreibe(i, 0, 0, 0);
     }
   }
   male(L, farben, spuren, ruhig) {
     if (!this.art || this.an < .02) { if (this.gelb > .08 && this.raum && this.gelbY) goldlinie(L, this.raum, this.gelbY, this.t, { a: this.gelb, gelb: this.gelb, dick: this.gelb }); return; } const R = this.raum, e = mass(R), a = this.an, k = ruhig ? .5 : 1, t = this.t, bis = R.w * (.04 + .92 * Math.min(1, a * 1.2));
     if (this.art === 'halt') { const h = this.d; for (let i = 0; i < 3; i++) { const an = this.i === i; if (h.fest && !an) continue; goldlinie(L, R, this._yHalt(i), t + i * 3, { a, bis, dick: an ? .8 + .3 * clamp(this.ruhe) : .5, gelb: an ? Math.max(this.gelb, clamp(this.ruhe) * .22) : 0 }); } const x = this.p - this.i, F = this._farben(h.zieht, farben); schwebelinie(L, R, this._yHalt(0) + (this._yHalt(2) - this._yHalt(0)) * this.p / 2, F, { am: Math.min(15, Math.abs(x) * 34) * e * k, ph: this.ph, ver: h.fest ? Math.max(0, 1 - (t - h.fest) * 1.1) : a, a }); }
-    else if (this.art === 'vamp') { goldlinie(L, R, this._yVamp(0), t, { a, bis, dick: .85, gelb: this.gelb }); this.s.forEach((s, i) => { const V = this.d.stimmen[i]; schwebelinie(L, R, this._yVamp(s.z), V.ids.filter(x => x !== 'pauken' && x !== 'glocken').map(x => farben[x]), { am: Math.min(12, Math.abs(s.z) * 17) * e * k, ph: this.ph * (.8 + .5 * Math.abs(s.z)) + i * 2, ver: (this.w === i ? .85 : .62) * s.ver * a, a }); }); }
     else this._maleSolo(L, farben, spuren, ruhig, a, e);
   }
   _farben(id, farben) { const p = PLATZ[id] || id, f = farben[p], b = BUNT[p]; return b ? b.map(x => hex(x)) : [f, misch(f, [.12, .08, .16], .22), misch(f, WEISS, .2)]; }

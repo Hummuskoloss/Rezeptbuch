@@ -1,5 +1,5 @@
 // Momente: Die Geste des Einstimmens kehrt im Konzert wieder. Das Orchester hält inne und fragt nach einer Farbe,
-// ein Musiker tritt vor und lässt sich führen, und beim Wechsel des Komponisten steigt jede eingestimmte Gruppe in den neuen Stil ein.
+// und ein Musiker tritt vor und lässt sich führen.
 // Hier steht, was dabei klingt. Was man sieht und zieht, steht in linien.js. Ohne Hand am Pult geht alles nach kurzer Zeit von selbst weiter.
 
 import { SEC, PLATZ } from './besetzung.js';
@@ -16,25 +16,17 @@ export const SOLO = Object.fromEntries(Object.entries({ solovioline: 'die Solovi
 const PAAR = { solovioline: 'oboen', violinen: 'celli', floeten: 'klarinetten', oboen: 'klarinetten', klarinetten: 'fagotte', fagotte: 'klarinetten', hoerner: 'klarinetten', trompeten: 'hoerner', posaunen: 'hoerner', celli: 'fagotte', solocello: 'fagotte' };
 export const FLINK = new Set(['solovioline', 'violinen', 'floeten', 'klarinetten']);
 
-// Drei Stimmen zwischen zwei Komponisten. Rastet eine ein, spielen ihre Gruppen schon im neuen Stil
-const STIMMEN = [
-  { name: 'Tiefe Streicher', zieht: 'celli', toene: [45, 57], q: -.82, ids: ['celli', 'kontrabass', 'fagotte', 'posaunen', 'pauken'] },
-  { name: 'Bläser', zieht: 'klarinetten', toene: [57, 69], q: .42, ids: ['floeten', 'oboen', 'klarinetten', 'hoerner', 'trompeten', 'harfe', 'glocken'] },
-  { name: 'Hohe Streicher', zieht: 'violinen', toene: [69, 81], q: .88, ids: ['violinen', 'bratschen'] },
-];
-const KEIM = { tschaikowski: ['harfe', 'kontrabass'], debussy: ['harfe'], beethoven: ['bratschen'] }; // was vom neuen Stil sofort zu hören ist; Flügel und Cembalo sind es immer
 const taktzeit = K => K.werk.n * 60 / K.werk.tempo(K.f), LANGSAM = 2.7;
 
 export class Momente {
-  constructor(K) { Object.assign(this, { K, halt: null, vamp: null, solo: null, nr: 0, frei: Infinity, wunsch: false, sperre: null, buch: [] }); }
-  get beschaeftigt() { return !!(this.halt || this.vamp || this.solo); }
-  pegel(id) { const s = this.solo, h = this.halt; if (s) { const G = this.K.f.glut; const x = s.naeh - .22; return id === s.id ? .03 + (x > 0 ? .13 : .24) * x + .15 * G : -.03 - .13 * Math.max(0, x) - .11 * G; } const v = this.vamp; if (v) return v.stimmen.some(q => q.zieht === id && !q.fest) ? .2 : v.sperre.size ? -.06 : 0; return h && id === h.zieht ? .12 : 0; }
+  constructor(K) { Object.assign(this, { K, halt: null, solo: null, nr: 0, frei: Infinity, wunsch: false }); }
+  get beschaeftigt() { return !!(this.halt || this.solo); }
+  pegel(id) { const s = this.solo, h = this.halt; if (s) { const G = this.K.f.glut; const x = s.naeh - .22; return id === s.id ? .03 + (x > 0 ? .13 : .24) * x + .15 * G : -.03 - .13 * Math.max(0, x) - .11 * G; } return h && id === h.zieht ? .12 : 0; }
 
   // Jeden 45-ms-Takt: was ohne Hand von selbst weitergeht, und wie nah der Solist am Ohr steht
   tick(jetzt, dt) {
-    const K = this.K, h = this.halt, v = this.vamp, s = this.solo;
+    const K = this.K, h = this.halt, s = this.solo;
     if (h && jetzt > h.t && !h.fest) { if (K.naechst) { this._haltWeg(jetzt); K.t = Math.max(jetzt + .1, h.t + .2); K.b = 0; } else if (jetzt > h.t + (h.hand ? 9 : 6) && jetzt > h.hand + 3) this.haltFest(jetzt); else if (jetzt > h.atem) this._atmen(h, jetzt); }
-    if (v && jetzt > v.t) v.stimmen.forEach((q, i) => { if (!q.fest && jetzt > v.t + 7 + i * 1.7 && jetzt > v.hand + 3.4) this.einrasten(i, jetzt, true); });
     if (s && jetzt > s.t) { const nah = s.hand ? s.wert : .22; s.naeh += (nah - s.naeh) * Math.min(1, dt / .4); s.neben += ((s.hand ? s.ab : 0) - s.neben) * Math.min(1, dt / .14);
       const x = s.neben, c = Math.abs(x) < .02 ? 0 : x * 85 + Math.sin(jetzt * 34) * 16 * Math.abs(x); if (c || s.schief) { for (const v of K.klang.voices[s.id]) v.cents?.(c, jetzt, .05); s.schief = c; } // neben der Linie kommt der Ton ins Rutschen, der Hand hinterher
        s.eng = s.naeh > .7 ? s.eng + dt : Math.max(0, s.eng - dt * 2); if (s.hand) { s.summe += s.wert * dt; s.zeit += dt; } K.klang.naehe(s.id, s.hand ? -.45 + 1.45 * s.naeh : 0, jetzt, .3); }
@@ -47,7 +39,7 @@ export class Momente {
     if (this.wunsch) return taktzeit(K) > LANGSAM || z % 2 === 0; return K.t >= this.frei && z > 0 && z % this._raster() === 0;
   }
   bremst(takt, rest) { const K = this.K, r = this.wunsch ? (taktzeit(K) > LANGSAM ? 1 : 2) : this._raster(); return !this.beschaeftigt && !K.werk.frei && !K.naechst && K.phase === 'spielt' && K.takte.length - K.seit >= 3 && takt + 1 > K.werk.lied && (takt + 1 - K.werk.lied) % r === 0 && (this.wunsch || K.t + rest >= this.frei); }
-  innehalten() { const t = this.K.klang.ctx.currentTime; if (this.K.werk?.frei || this.halt || this.vamp || this.wunsch || this.K.phase !== 'spielt' || this.solo && t < this.solo.t + 5) return false; this.wunsch = true; if (this.solo) this.solo.rest = 0; return true; }
+  innehalten() { const t = this.K.klang.ctx.currentTime; if (this.K.werk?.frei || this.halt || this.wunsch || this.K.phase !== 'spielt' || this.solo && t < this.solo.t + 5) return false; this.wunsch = true; if (this.solo) this.solo.rest = 0; return true; }
 
   beginneHalt(t) {
     const K = this.K, f = K.f, G = f.glut, nr = this.nr++, laut = G > .58 ? 1 : 0, da = id => K.an(id), W = WEG[laut][nr % 3], z = ['violinen', laut ? 'hoerner' : 'klarinetten', laut ? 'trompeten' : 'oboen', 'celli'][nr % 4], zieht = da(z) ? z : 'violinen';
@@ -70,7 +62,7 @@ export class Momente {
   haltFest(jetzt = this.K.klang.ctx.currentTime, hand = false) {
     const K = this.K, h = this.halt; if (!h || h.fest) return; for (const e of h.stimme) for (const v of e.h.voices) v && v.cents(0, jetzt, .06); h.fest = jetzt; h.vonHand = hand; K.extra[h.zieht] = 1; K.welle_ = Math.min(1, K.welle_ + .35);
     // Dunkel und Hell rufen auch das passende Stück auf
-    const W = h.wege[h.i], st = Math.max(jetzt + 1.5, h.t + 2.2), G = K.f.glut, O = { t0: st, je: 1 }; K._k(jetzt); this.buch.push({ art: 'halt', wie: W.name, wer: W.wer, hand });
+    const W = h.wege[h.i], st = Math.max(jetzt + 1.5, h.t + 2.2), G = K.f.glut, O = { t0: st, je: 1 }; K._k(jetzt);
     const L = leiter([...new Set([...W.pcs, 9, 2])], 50, 91); this._anlauf(L, st, G);
     const alt = K.werk, z = alt.lied + Math.ceil(Math.max(0, K.takt - alt.lied) / 4) * 4; if (W.modus && (W.modus === 'dur') !== K.soll.licht > .5) { const L = W.modus === 'dur' ? .76 : .24; K.soll = { ...K.soll, licht: L }; K.onLicht(L); } const neu = waehleWerk(K.stil, K.soll, alt); K.losAlle(st + .04, .6); for (const e of h.stimme) K._ende(e, st + .04, .6); this._stumm(h, st); if (neu !== alt) K._nimm(neu, st, neu.lied); else { K.takt = z < alt.takte - 1 ? z : alt.lied; K.b = 0; K.t = st; } this.halt = null; this.zuletzt = h; this.beginneSolo(st, W.wer);
     const auf = 69; K.ton(W.wer, 'sus', K._in(W.wer, auf), { ...O, at: -.5, d: .55, v: .75, r: 1, a: .06, rel: .2 });
@@ -103,25 +95,10 @@ export class Momente {
   // hand: Ist sie überhaupt da? wert: wie nah an der Linie. ab: wie weit darüber oder darunter, -1 bis 1
   fuehre(wert, hand, ab = 0) { const s = this.solo; if (s) { s.wert = wert; s.hand = hand; s.ab = ab; } }
   endeSolo(t) {
-    const K = this.K, s = this.solo; if (!s) return; const schnitt = s.zeit > 2 ? s.summe / s.zeit : 0; this.solo = null; K.klang.naehe(s.id, 0, t, .8); if (s.schief) for (const v of K.klang.voices[s.id]) v.cents?.(0, t, .1); this.buch.push({ art: 'solo', wer: s.id, stil: K.stil, schnitt, hand: s.zeit > 2 }); this.frei = t + 42 + 16 * Math.random();
+    const K = this.K, s = this.solo; if (!s) return; const schnitt = s.zeit > 2 ? s.summe / s.zeit : 0; this.solo = null; K.klang.naehe(s.id, 0, t, .8); if (s.schief) for (const v of K.klang.voices[s.id]) v.cents?.(0, t, .1); this.frei = t + 42 + 16 * Math.random();
     if (schnitt > .55) { K.welle_ = 1.1; for (const id of ['violinen', 'hoerner', s.platz]) K.extra[id] = 1; this.gelungen = { t, wer: s.platz }; if (K.f.glut > .25) K.ton('glocken', 'crash', 0, { t0: t, je: 1, v: .22 + .4 * K.f.glut }); }
   }
 
-  // ---- Übergänge stimmen: Alles sammelt sich auf dem A. Der neue Stil läuft schon an, aber erst eingestimmte Gruppen spielen mit
-  uebergang(neu, W, t) {
-    const K = this.K, f = K.f, T = 1.15 + .3 * f.sehn; if (this.solo) this.endeSolo(t); this._haltWeg(t); this._vampWeg(t); this.wunsch = false; K._k(t); K.losAlle(t + .06, .7);
-    const O = { t0: t, je: 1 }, V = { t: t + T * .55, neu, hand: 0, noch: null, zahl: 0, sperre: new Set(STIMMEN.flatMap(s => s.ids)) }; for (const id of KEIM[neu] || []) V.sperre.delete(id); V.stimmen = STIMMEN.map((s, i) => ({ ...s, q: s.q * (Math.random() < .5 && i === 1 ? -1 : 1), fest: 0, toene: s.toene.map((m, j) => { const e = K.ton(s.zieht, 'sus', m, { ...O, at: i * .18, v: .8, a: .4, lang: true }); if (e) e.streu = [1, .58][j]; return e; }).filter(Boolean) }));
-    if (f.glut > .3) K.ton('pauken', 'roll', 45, { ...O, d: T, v: .2 + .3 * f.glut, a: .4, choke: true, rel: .5 }); K.ton('kontrabass', 'sus', 33, { ...O, d: T + .1, v: .5, a: .4, rel: .6 }); leiter([9, 4, 2], 45, 86).forEach((m, i) => K.ton('harfe', 'pluck', m, { ...O, at: .25 + i * .075, d: 1.2, v: .34, choke: true, rel: .4 })); this.vamp = V; V.stimmen.forEach((q, i) => this.schwebeVamp(i, q.q, t, true)); return T;
-  }
-  schwebeVamp(i, q, t = this.K.klang.ctx.currentTime, still = false) { const V = this.vamp, s = V?.stimmen[i]; if (!s || s.fest) return; s.q = q; if (!still) V.hand = t; const c = clamp(q * 88, -84, 84); for (const e of s.toene) e.h.voices.forEach(v => v && v.cents(c * e.streu, t, .05)); }
-  einrasten(i, t = this.K.klang.ctx.currentTime, selbst = false) {
-    const K = this.K, V = this.vamp, s = V?.stimmen[i]; if (!s || s.fest) return; s.fest = t; s.selbst = selbst; if (!selbst) V.hand = t; for (const id of s.ids) V.sperre.delete(id); V.frisch = true; K.extra[s.zieht] = .9; K.welle_ = Math.min(1, K.welle_ + .3); const bis = Math.max(t + 1.5, K.t + .12); K._k(t + .02); // Es rastet ein: Der Ton steht einen Moment lang ganz rein im Raum, darüber blitzt eine Quinte auf
-    [[62, 69, 74, 81], [69, 74, 81, 86], [74, 81, 86, 93]][i].forEach((m, j) => K.ton('harfe', 'pluck', m, { je: 1, at: j * .07, d: 1.4, v: .42, choke: true, rel: .5 })); K.ton('celesta', 'ton', [81, 86, 93][i], { je: 1, at: .22, d: 1.6, v: .5 }); K.klang.level(s.zieht, .8, t, .12); for (const e of s.toene) { e.h.voices.forEach(v => v && v.cents(0, t, .06)); K._ende(e, bis, .9); }
-    if (V.stimmen.every(q => q.fest)) this._oeffnen(t);
-  }
-  _oeffnen(t) { // alle stimmen: Anlauf der Harfe, ein Auftakt, dann beginnt das Stück
-    const K = this.K, V = this.vamp, G = K.f.glut, d = K._dauer(); V.noch = Math.max(0, Math.ceil((t + 1.05 - K.t) / d)); const st = K.t + V.noch * d; K._k(t); this._anlauf(leiter([9, 11, 1, 2, 4, 7], 45, 93), st, G); K._auftakt(K.werk, st); const hand = V.stimmen.filter(s => !s.selbst).length; if (hand > 1) { K.welle_ = 1.1; for (const id of ['violinen', 'celli', 'hoerner']) K.extra[id] = 1; this.gelungen = { t: st, wer: 'violinen' }; K.ton('glocken', 'crash', 0, { t0: st, je: 1, v: .2 + .35 * G }); } this.buch.push({ art: 'uebergang', neu: K.stil, hand });
-  }
-  _vampWeg(t) { const V = this.vamp; if (!V) return; for (const s of V.stimmen) if (!s.fest) for (const e of s.toene) this.K._ende(e, t + .1, .6); this.vamp = null; }
-  schluss(t) { this._haltWeg(t); this._vampWeg(t); if (this.solo) { this.solo.zeit = 0; this.endeSolo(t); } this.wunsch = false; }
+  // Der Komponist wechselt oder der Abend endet: Was gerade in der Schwebe ist, löst sich auf
+  raeume(t) { this._haltWeg(t); if (this.solo) { this.solo.zeit = 0; this.endeSolo(t); } this.wunsch = false; this.frei = Math.max(this.frei, t + 26); }
 }

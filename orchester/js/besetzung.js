@@ -1,4 +1,4 @@
-// Besetzung: die Gruppen des Orchesters, die fünf Gefühle, die sechs Komponisten und das freie Spiel. Alles ist frei kombinierbar.
+// Besetzung: die Gruppen des Orchesters, die fünf Gefühle, die sechs Komponisten und der Modus „Frei“. Alles ist frei kombinierbar.
 
 export const SECTIONS = [
   { id: 'violinen', name: 'Violinen', eine: 'die Violinen', wem: 'den Violinen', farbe: '#f4a73c', lage: [62, 91, 76] },
@@ -30,14 +30,14 @@ export const GEFUEHLE = [
 ];
 
 export const KOMPONISTEN = [
-  { id: 'vivaldi', name: 'Vivaldi', jahre: '1678 bis 1741' },
-  { id: 'beethoven', name: 'Beethoven', jahre: '1770 bis 1827' },
-  { id: 'chopin', name: 'Chopin', jahre: '1810 bis 1849' },
-  { id: 'tschaikowski', name: 'Tschaikowski', jahre: '1840 bis 1893' },
-  { id: 'debussy', name: 'Debussy', jahre: '1862 bis 1918' },
-  { id: 'glass', name: 'Philip Glass', jahre: 'geboren 1937' },
-  { id: 'frei', name: 'Freies Spiel', wen: 'das freie Spiel', bei: 'im freien Spiel', von: 'vom freien Spiel', zu: 'zum freien Spiel', jahre: 'deine eigene Musik' },
+  { id: 'vivaldi', name: 'Vivaldi' },
+  { id: 'beethoven', name: 'Beethoven' },
+  { id: 'chopin', name: 'Chopin' },
+  { id: 'tschaikowski', name: 'Tschaikowski' },
+  { id: 'debussy', name: 'Debussy' },
+  { id: 'glass', name: 'Philip Glass' },
+  { id: 'frei', name: 'Frei' },
 ];
-export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i, wen: k.wen || k.name, bei: k.bei || 'bei ' + k.name, von: k.von || 'von ' + k.name, zu: k.zu || 'zu ' + k.name })]));
+export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i })]));
 // So stehen die Flammen, wenn man das Einstimmen überspringt: Jeder Komponist beginnt mit seinem bekanntesten Stück, wie es in den Noten steht
 export const ANFANG = { glut: .3, wind: .35, licht: .5, dampf: .45, sehn: .7 };

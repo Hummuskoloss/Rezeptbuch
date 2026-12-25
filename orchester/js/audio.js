@@ -1,12 +1,12 @@
 // Klang: lädt die Orchesteraufnahmen, spielt Töne mit nahtlosen Schleifen und stellt jede Gruppe in den Saal.
 
-// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), nase der enge Ton um 1,5 kHz (dB), bauch die Wärme um 350 Hz (dB), gemessen an Originalaufnahmen derselben Stücke
+// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), nase der enge Ton um 1,5 kHz (dB), bauch die Wärme um 350 Hz (dB), steg das Strahlen um 2,8 kHz, an dem man eine Geige erkennt (dB), gemessen an Originalaufnahmen derselben Stücke
 const PLACES = {
-  violinen: { pan: -.34, tiefe: .16, g: 1.5, hz: [7600, 17000], hall: 1.3, luft: -4, nase: -3 },
+  violinen: { pan: -.34, tiefe: .16, g: 1.2, hz: [8000, 17000], hall: 1.3, luft: -3.2, nase: -2, steg: 2 },
   bratschen: { pan: .16, tiefe: .26, g: 0.85, hz: [5200, 16000], hall: 1.3, luft: 1 },
   celli: { pan: .36, tiefe: .16, g: 0.84, hz: [4200, 14000], hall: 1.25, luft: 1 },
   kontrabass: { pan: .5, tiefe: .38, g: 0.74, hz: [1600, 8000] },
-  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.45, hz: [5200, 14000], hall: 1.4, luft: -6, nase: -5, bauch: 2.5 },
+  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.2, hz: [5400, 14500], hall: 1.4, luft: -8, nase: -4, bauch: 1.4, steg: 1.2 },
   solocello: { pan: .3, tiefe: .06, breite: 0, g: 1.5, hz: [3400, 11000], hall: 1.35, luft: -4, bauch: 1.5 },
   schwebe: { pan: 0, tiefe: .42, breite: .6, g: .38, hz: [4200, 12000], hall: 1.1 },
   harfe: { pan: -.62, tiefe: .36, breite: .16, g: 0.56, hz: [3600, 15000] },
@@ -24,7 +24,7 @@ const PLACES = {
   glocken: { pan: -.34, tiefe: .72, breite: .12, g: .9, hz: [7000, 17000] },
   orgel: { pan: 0, tiefe: .95, breite: .4, g: .7, hz: [1800, 10000] },
 };
-// Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher; auf Handys alle bis auf die hellsten
+// Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher
 const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal']);
 const MAXV = { harfe: 26, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5, solocello: 5, schwebe: 9 };
 const REIHUM = new Set(['spic', 'pizz']); // bei kurzen Tönen sind die beiden Lagen zwei verschiedene Bogenstriche, keine Lautstärken
@@ -81,7 +81,7 @@ export class Klang {
       const b = this.bus[id] = { p, level: 0 };
       b.filt = ctx.createBiquadFilter(); b.filt.type = 'lowpass'; b.filt.Q.value = .3; b.filt.frequency.value = p.hz[0];
       b.lev = g(0); b.duck = g(1); b.in = (p.breite ? [-1, 1] : [0]).map(s => { const q = ctx.createStereoPanner(); q.pan.value = clamp(p.pan + s * (p.breite || 0), -1, 1); q.connect(b.filt); return q; });
-      let ende = b.filt; if (p.bauch) { const w = tief('peaking', 350, p.bauch); w.Q.value = .6; ende.connect(w); ende = w; } if (p.luft) { const h = tief('highshelf', 4600, p.luft); ende.connect(h); ende = h; } if (p.nase) { const n = tief('peaking', 1550, p.nase); n.Q.value = 1.8; ende.connect(n); ende = n; } ende.connect(b.lev); b.lev.connect(b.duck);
+      let ende = b.filt; if (p.bauch) { const w = tief('peaking', 350, p.bauch); w.Q.value = .6; ende.connect(w); ende = w; } if (p.luft) { const h = tief('highshelf', 4600, p.luft); ende.connect(h); ende = h; } if (p.steg) { const s = tief('peaking', 2800, p.steg); s.Q.value = .8; ende.connect(s); ende = s; } if (p.nase) { const n = tief('peaking', 1550, p.nase); n.Q.value = 1.8; ende.connect(n); ende = n; } ende.connect(b.lev); b.lev.connect(b.duck);
       b.dry = g(p.g * (.92 - .42 * p.tiefe)); b.wet = g(p.g * (p.hall || 1) * (.34 + .34 * p.tiefe)); b.duck.connect(b.dry); b.duck.connect(b.wet); b.dry.connect(this.trocken); b.wet.connect(this.hallIn);
       this.voices[id] = [];
     }
@@ -102,7 +102,7 @@ export class Klang {
       for (;;) { const { done: d, value } = await rd.read(); if (d) break; parts.push(value); len += value.length; if (zaehlt) onBytes(Math.min(1, (done += value.length) / total)); }
       const out = new Uint8Array(len); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer;
     };
-    // drei Downloads gleichzeitig, aber immer nur eine Datei auf einmal entpacken: das schont den Speicher auf Handys
+    // drei Downloads gleichzeitig, aber immer nur eine Datei auf einmal entpacken, das schont den Speicher
     let gate = Promise.resolve(); const lauf = async liste => { const queue = liste.slice(), worker = async () => { while (queue.length) { const n = queue.shift(); let data; try { data = await holen(n); } catch (e) { data = await holen(n); } gate = gate.then(() => this._unpack(n, data)).then(() => onReady(n)); await gate; } }; await Promise.all([worker(), worker(), worker()]); };
     await lauf(vorn); this.rest = lauf(names.slice(vorn.length)); this.rest.catch(() => {});
   }
@@ -139,7 +139,7 @@ export class Klang {
   }
   // Sehnsucht: streng klingt schlank und hell, schwärmend dunkel und voll
   waerme(x, t = this.ctx.currentTime, tau = .5) { this._sehn = x; this._farbe(t, tau); }
-  _farbe(t, tau) { const [glanz, d] = this._licht || [0, 0], x = this._sehn ?? .4, p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }; p(this.luft.gain, glanz + .6 - 2.6 * x); p(this.glut.gain, -1.6 + 4.2 * x + .8 * d); }
+  _farbe(t, tau) { const [glanz, d] = this._licht || [0, 0], x = this._sehn ?? .4, p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }; p(this.luft.gain, glanz + .6 - 1.7 * x); p(this.glut.gain, -1.4 + 3.6 * x + .8 * d); }
 
   // Ein Schleier aus Flageoletten für den Dampf, aus den echten Geigen gewonnen: Ihr Obertonbild bleibt, der Bogenstrich löst sich auf (Phasen zufällig, Ränder schließen nahtlos)
   async _schwebe() {

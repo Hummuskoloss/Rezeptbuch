@@ -1,69 +1,72 @@
-// Freies Spiel: Die Hand malt eine Melodie in den Bogen über dem Orchester. Von links nach rechts sind es vier Takte, ein Licht läuft hindurch,
-// und wer vorn steht, singt, was da steht. Jede Höhe wird zu einem Ton, der zur Harmonie gerade passt: Falsch malen kann man nicht.
+// Frei: Das Orchester erfindet seine Melodie selbst. Ein Einfall besteht aus einem Bogen (wohin die Linie will) und einem Rhythmuskern (welche Töne
+// wichtig sind). Daraus wächst eine Periode von acht Takten: Gedanke, Antwort, Steigerung, Schluss. Welche Töne wirklich klingen, entscheiden die
+// Lampen, und zwar auf jedem Schlag neu. Darum verwandelt sich dieselbe Melodie unter der Hand, statt von vorn zu beginnen:
+//   Glut       Umfang und Sprünge, von einer Quinte bis über zwei Oktaven
+//   Wind       wie viele Töne: ruhige Halbe, punktierte Viertel, laufende Achtel, Anläufe in Sechzehnteln
+//   Licht      Lage und Richtung: tief und fallend oder hoch und steigend
+//   Dampf      lässt Töne weg, macht Pausen und legt Farbtöne auf die schweren Zeiten
+//   Sehnsucht  streng mit wiederholten Tönen, schwärmend mit großem Aufschwung und Vorhalten, die sich erst spät lösen
 
 import { SEC, PLATZ } from './besetzung.js';
 import { leiter } from './stile.js';
-import { misch } from './saal.js';
-import { GOLD, WEISS } from './spuren.js';
+import { FLINK } from './momente.js';
 
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), SCHRITTE = 32, JE = 8; // vier Takte zu acht Achteln
-const naechster = (L, m) => L.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a), L[0]);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, wahl = (A, nicht) => { const B = A.filter(x => x !== nicht); return B[Math.floor(Math.random() * B.length)]; };
+// Wohin die Linie in zwei Takten will, ein Wert je halbem Takt: -1 ist tief, 1 ist hoch
+const BOEGEN = [[-.4, .3, .8, .1], [-.5, .9, .4, 0], [0, .5, -.3, .3], [.9, .5, .1, -.4], [-.8, -.2, .3, .7], [.1, -.25, .45, .1], [.4, -.5, .5, .9], [-.2, .6, .7, -.3]];
+// Welche Achtel im Takt der Einfall betont, für beide Takte: punktiert, daktylisch, 3+3+2, synkopisch, gerade
+const KERNE = [[[0, 3, 4, 7], [0, 3, 4]], [[0, 2, 3, 4, 6, 7], [0, 2, 4]], [[0, 3, 6], [0, 3, 6]], [[0, 1, 3, 4, 6], [0, 3, 4, 6]], [[0, 2, 4, 6], [0, 4, 6, 7]], [[0, 4, 5, 6, 7], [0, 2, 4]]];
+const GEWICHT = [1.1, .15, .5, .2, .8, .15, .45, .24]; // so schwer wiegt jedes Achtel im Takt
+const SEHNEN = [-.6, 1, .5, .05]; // der Aufschwung um eine Sexte oder Oktave, dann das lange Sinken
+const FLINKE = new Set([...FLINK, 'fluegel', 'harfe', 'glocken', 'oboen']);
 
 export class Frei {
-  constructor() { this.leeren(); this.an = 0; this.hand = null; this.schlaege = []; this.werk = null; this.uhr = 0; }
-  leeren() { this.q = Array(SCHRITTE).fill(null); this.neu = Array(SCHRITTE).fill(false); this.toene = []; this.stand = (this.stand || 0) + 1; }
-  get leer() { return this.q.every(x => x == null); }
-  get aktiv() { const K = this.K; return !!(K?.werk?.frei && K.phase === 'spielt' && !K.m.vamp && this.t >= K.werkSeit - .1); }
+  constructor() { Object.assign(this, { werk: null, nr: -1, thema: this._einfall(), gast: null, toene: [], letzter: null, danach: null, schlaege: [] }); this.jetzt = this.dann = this.thema; }
+  _einfall(vor) { return { bogen: wahl(BOEGEN, vor?.bogen).map(x => x + (Math.random() - .5) * .16), kern: wahl(KERNE, vor?.kern), stufe: wahl([-.35, .3, .4]), dreht: Math.random() < .4, w: Array.from({ length: 128 }, Math.random) }; }
+  // Die Form des Abends: Das Thema, noch einmal verziert, ein neuer Einfall, das Thema kehrt wieder. Nach zwei Runden übernimmt der letzte Einfall
+  _form(nr) { if (nr % 4 === 2) return (this.gast = this._einfall(this.thema)); if (nr && nr % 8 === 0) this.thema = this.gast; return this.thema; }
 
-  tick(K, t, dt, raum, uhr) {
-    Object.assign(this, { K, t, raum, uhr }); this.an = clamp(this.an + dt * (this.aktiv ? .9 : -1.6)); if (!K?.werk?.frei) { if (this.werk) { this.werk = null; this.schlaege = []; } if (K && K.malt === this._malt) K.malt = null; return; }
-    K.malt = this._malt ||= o => this._schlag(o); const s = K.singt(); if (this.werk !== K.werk || this.singt !== s) { this.werk = K.werk; this.singt = s; this._rechne(); }
-    while (this.schlaege.length > 1 && this.schlaege[1].t <= t) this.schlaege.shift();
+  // Wird auf jedem Schlag gefragt und gibt den ganzen Takt zurück: was schon klang, bleibt, alles Kommende entsteht aus den Lampen von jetzt
+  weiter(K) {
+    const { takt, b, werk: N } = K, x0 = takt * 4 + b; if (this.werk !== N) { this.werk = N; this.toene = []; if (this.nr < 0) this.nr = 0; } else if (!x0) { this.letzter = this.toene.at(-1)?.m ?? this.letzter; this.toene = []; this.nr++; this.jetzt = this.dann; this.dann = this._form(this.nr + 1); }
+    const id = this.singt = K.singt(), seite = (takt >> 2) * 16 + 16, da = this.toene.filter(q => q.x < x0 - 1e-6), plan = this._plane(K, id, x0, seite + 4, da.at(-1)?.m ?? this.letzter), l = da.at(-1), z = plan[0];
+    if (l && z && z.x < x0 + 1 && z.x < l.x + l.d - .05) { const t = K.t + (z.x - x0) * 60 / N.tempo(K.f); for (const e of K.noten.slice(-40)) if (e.r && e.bis > t + .05 && e.bis !== Infinity) K._ende(e, t, .1); l.d = z.x - l.x; } // die Hand hat die Melodie geändert, der lange Ton macht Platz
+    this.toene = [...da, ...plan.filter(q => q.x < seite)]; this.danach = plan.find(q => q.x >= takt * 4 + 4); return this.toene.filter(q => q.x >= takt * 4 && q.x < takt * 4 + 4).map(q => [q.x - takt * 4, q.d, q.m, q.tr]);
   }
-  // Der Raum für die Melodie: zwei Oktaven dort, wo die Stimme am schönsten klingt
-  _lage() { const L = SEC[PLATZ[this.singt] || this.singt].lage; return [Math.max(L[0] - 3, L[2] - 10), Math.min(L[1] + 2, L[2] + 13)]; }
-  _ton(i, takt) { // welcher Ton aus einer Höhe wird: auf den schweren Zeiten einer aus dem Akkord, dazwischen einer aus der Leiter
-    const N = this.werk, H = N.h[takt], ch = H[Math.floor(i % JE / JE * H.length)], [lo, hi] = this._lage(), m = lo + (hi - lo) * this.q[i], A = naechster(leiter(ch.pcs.slice(0, 4), lo - 2, hi + 2), m), S = naechster(leiter(ch.leiter, lo - 2, hi + 2), m); return i % 4 === 0 || this.neu[i] || Math.abs(A - m) < .8 ? (Math.abs(A - m) < 2.6 ? A : S) : S;
-  }
-  _rechne() { // gleiche Nachbarn werden ein langer Ton
-    const N = this.werk; if (!N) return; this.toene = Array.from({ length: N.takte }, () => []); let vor = null;
-    for (let x = 0; x < N.takte * JE; x++) { const i = x % SCHRITTE, takt = Math.floor(x / JE); if (this.q[i] == null) { vor = null; continue; } const m = this._ton(i, takt); if (vor && vor.m === m && !this.neu[i] && vor.d < 4) { vor.d += .5; continue; } if (vor) vor.danach = m; vor = { p: x % JE / 2, d: .5, m, i }; this.toene[takt].push(vor); }
-  }
-  _schlag({ takt, b, t, d }) { this.schlaege.push({ t, d, b, takt }); if (this.schlaege.length > 40) this.schlaege.shift(); return (this.toene[takt] || []).filter(q => q.p >= b && q.p < b + 1).map(q => ({ at: q.p - b, d: q.d, m: q.m, danach: q.danach })); }
-  get ort() { const s = this.schlaege[0]; return s && s.t <= this.t ? { takt: s.takt, x: s.takt % 4 * JE + (s.b + clamp((this.t - s.t) / s.d)) * 2 } : null; } // wo das Licht gerade steht
+  // Für das Bild: was auf jedem Schlag galt
+  merke(t, d, x) { this.schlaege.push({ t, d, x, toene: this.toene }); if (this.schlaege.length > 60) this.schlaege.shift(); }
 
-  // ---- Hand
-  _feld() { const b = this.raum.bogen, u = b.u - 14, o = Math.max(30, Math.min(b.o, u - 88)), w = this.raum.w; return { o, u, x0: w * .05, x1: w * .95 }; }
-  _x(i) { const F = this._feld(); return F.x0 + (F.x1 - F.x0) * i / SCHRITTE; }
-  _y(m) { const F = this._feld(), [lo, hi] = this._lage(); return F.u - (F.u - F.o) * (.06 + .88 * clamp((m - lo) / (hi - lo))); }
-  _ab(x, y) { const F = this._feld(); return [clamp(Math.floor((x - F.x0) / (F.x1 - F.x0) * SCHRITTE), 0, SCHRITTE - 1), clamp(((F.u - y) / (F.u - F.o) - .06) / .88)]; }
-  packe(x, y) { if (!this.aktiv || y > this.raum.fries.y - 4) return false; const [i, q] = this._ab(x, y); this.hand = { i, q, x, y, alt: { q: this.q.slice(), neu: this.neu.slice() }, von: i }; this._setze(i, q, true); this._hoere(i); return true; }
-  _setze(i, q, neu) { this.q[i] = q; this.neu[i] = neu; if (i + 1 < SCHRITTE && this.q[i + 1] != null && !this.hand?.bis) this.neu[i + 1] = true; this.stand++; }
-  zieh(x, y) {
-    const H = this.hand; if (!H) return; const [i, q] = this._ab(x, y), r = Math.sign(i - H.i); Object.assign(H, { x, y }); if (!r) { this.q[i] = q; this._rechne(); this._hoere(i); return; }
-    for (let k = H.i + r; ; k += r) { const u = (k - H.i) / (i - H.i); this.q[k] = H.q + (q - H.q) * u; this.neu[k] = false; if (r < 0) { this.neu[k] = true; this.neu[k + 1] = false; } if (k === i) break; } H.i = i; H.q = q; this._rechne(); this._hoere(i);
+  // Höhe der Linie zu Beginn des halben Taktes i, 0 bis 15
+  _hoehe(M, i, f, zier) {
+    const Z = i >> 2, j = i % 4, A = M.bogen, q = clamp((f.sehn - .45) / .55) * .8; let h = Z === 0 ? A[j] : Z === 1 ? (zier && M.dreht ? -.8 : .85) * A[j] + M.stufe : Z === 2 ? .75 * A[(zier ? 2 : 0) + (j & 1)] + (j > 1 ? .6 : .15) : [.7, .25, -.1, -.35][j] + (zier ? .25 : 0);
+    if (Z < 3) h = mix(h, SEHNEN[j] + [0, M.stufe * .7, .35][Z], q); return h + (f.licht - .5) * 1.2 * (j / 3 - .5);
   }
-  los(kurz) { // ein Tipp auf einen Ton nimmt ihn weg, ein Tipp daneben setzt einen neuen
-    const H = this.hand; if (!H) return; this.hand = null; if (kurz) { const alt = H.alt, i = H.von; this.q = alt.q; this.neu = alt.neu; if (alt.q[i] != null && Math.abs(alt.q[i] - H.q) < .16) { let a = i, b = i; while (a > 0 && !this.neu[a] && this.q[a - 1] != null) a--; while (b < SCHRITTE - 1 && this.q[b + 1] != null && !this.neu[b + 1]) b++; if (b - a > 7) { a = Math.max(a, i - 1); b = Math.min(b, i + 1); } for (let k = a; k <= b; k++) this.q[k] = null; if (b + 1 < SCHRITTE) this.neu[b + 1] = true; } else { this.q[i] = H.q; this.neu[i] = true; if (i + 1 < SCHRITTE && this.q[i + 1] == null) { this.q[i + 1] = H.q; this.neu[i + 1] = false; } else if (i + 1 < SCHRITTE) this.neu[i + 1] = true; } }
-    this.stand++; this._rechne();
-  }
-  _hoere(i) { this._rechne(); const K = this.K, z = this.ort, takt = (z && z.takt > 3 ? 4 : 0) + Math.floor(i / JE), m = this._ton(i, takt); if (m === this.gehoert && this.hand?.gehoert) return; this.gehoert = m; if (this.hand) this.hand.gehoert = 1; const s = this.singt, art = s === 'fluegel' ? 'ton' : s === 'harfe' ? 'pluck' : s === 'glocken' ? 'glock' : 'sus'; K.ton(s, art, K._in(s, m), { t0: K.klang.ctx.currentTime + .01, je: 1, d: .2, v: .4, r: 2, a: .02, rel: .16, choke: true }); }
-
-  // ---- Bild
-  male(L, farben, spuren, ruhig) {
-    const a = this.an * (this.werk ? 1 : 0); if (a < .02 || !this.raum) return; const R = this.raum, F = this._feld(), e = Math.sqrt(R.w * R.h) / 930, h = F.u - F.o, z = this.ort, jetzt = z?.x ?? -9, halb = z && z.takt > 3 ? 4 : 0, f = farben[PLATZ[this.singt] || this.singt] || GOLD, uhr = this.uhr;
-    // Ein Schleier aus Dämmerung dahinter, damit die Töne leuchten
-    const m = 70, zufall = i => Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1; for (let i = 0; i < m; i++) { const q = zufall(i), r = zufall(i + 300), s = zufall(i + 600), v = (i + .5) / m; L.strich(F.x0 + (F.x1 - F.x0) * ((i * .618034) % 1) + Math.sin(uhr * .13 + i) * 9 * e, F.o + h * (.02 + .94 * v), (r - .5) * .5, (F.x1 - F.x0) * (.16 + .16 * s), h * (.16 + .12 * r), (s - .5) * .6, q, .55, ...misch([.17, .10, .13], [.30, .17, .12], q), .30 * a); }
-    // Fünf feine Notenlinien und vier Taktstriche, wie mit trockenem Pinsel gezogen
-    const n = Math.round((F.x1 - F.x0) / (30 * e)); for (let l = 0; l < 5; l++) { const y = F.u - h * (.12 + .19 * l); for (let i = 0; i < n; i++) { const q = Math.sin(i * 12.9 + l * 7) * .5 + .5, x = F.x0 + (F.x1 - F.x0) * (i + .5) / n; if (x > F.x0 + (F.x1 - F.x0) * a * 1.1) break; L.strich(x, y + Math.sin(i * 2.7 + l + uhr * .6) * 1.4 * e, Math.sin(i * 1.9) * .05, (24 + 12 * q) * e, 2.2 * e, .05, q, .8, ...misch(GOLD, [.5, .36, .2], .25 + .3 * q), .42 * a); } }
-    for (let t = 0; t <= 4; t++) for (let i = 0; i < 6; i++) L.strich(this._x(t * JE), F.u - h * (.12 + .76 * (i + .5) / 6), 1.571, h * .15, 2.4 * e, 0, (i * .37 + t * .2) % 1, .8, ...misch(GOLD, [.5, .36, .2], .3), .4 * a);
-    // Das Licht, das durch die Takte läuft
-    if (z) { const x = this._x(jetzt); for (let i = 0; i < 9; i++) { const u = (i + .5) / 9; L.strich(x + Math.sin(uhr * 2 + i) * 1.6 * e, F.o + h * u, 1.571 + Math.sin(i * 3 + uhr) * .04, h * .17, (7 - 3 * Math.abs(u - .5)) * e, 0, (i * .31) % 1, .7, ...misch([1, .92, .7], WEISS, .3), .34 * a); } }
-    for (let takt = halb; takt < halb + 4; takt++) for (const q of this.toene[takt] || []) {
-      const x0 = this._x(q.i + .12), x1 = this._x(Math.min(SCHRITTE, q.i + q.d * 2) - .12), y = this._y(q.m), spielt = jetzt >= q.i && jetzt < q.i + q.d * 2, g = spielt ? 1 : 0, l = x1 - x0, m = Math.max(1, Math.round(l / (17 * e))); L.strich((x0 + x1) / 2, y + 2.5 * e, 0, l + 8 * e, (15 + 7 * g) * e, .05, .3, .6, ...misch([.30, .14, .08], f, .15), .75 * a);
-      for (let i = 0; i < m; i++) { const r = Math.sin(i * 7.7 + q.i) * .5 + .5; L.strich(x0 + l * (i + .5) / m, y + Math.sin(uhr * 9 + i) * 1.6 * g * e, Math.sin(i * 3 + q.i) * .08, l / m + (10 + 5 * r) * e, (8 + 3 * r + 4 * g) * e, .1, r, 1, ...misch(misch(f, GOLD, .5 + .2 * r), WEISS, .2 + .3 * r + .4 * g), a); }
-      if (spielt) { L.farbfleck(this._x(jetzt), y, 20 * e, .035 * a, [1, .82, .46]); if (!ruhig && Math.random() < .3) spuren.funke(this._x(jetzt), y, misch(misch(f, GOLD, .5), WEISS, Math.random() * .7), .8, 1.3, 46); }
+  // Erst der Rhythmus: Jeder Einfall gewichtet die Achtel seiner zwei Takte, die Lampen legen fest, ab welchem Gewicht ein Ton klingt
+  _rhythmus(f, von, bis, flink) {
+    const { glut: G, wind: W, dampf: D, sehn: S } = f, O = [], schwelle = clamp(.76 - .66 * W + .38 * D ** 1.3 + .05 * S - .05 * G, flink ? .08 : .17, .99);
+    for (let T = Math.floor(von / 4); T * 4 < bis; T++) {
+      const t = T % 8, M = T > 7 ? this.dann : this.jetzt, zier = (this.nr + (T > 7)) % 4 === 1, kern = M.kern[t & 1], ende = t % 4 === 3, lauf = Math.floor(M.w[70 + (t >> 1)] * 8), duenn = D > .42 + .5 * M.w[80 + t] && t & 1, breit = ende && M.w[90 + (t >> 2)] < .5;
+      for (let s = 0; s < 16; s++) {
+        const w = M.w[(t & 1) * 16 + s], renn = flink && lauf === (t & 1) * 4 + (s >> 2) ? .16 : 0, g = s % 2 ? renn || (flink && s % 4 === 3 ? .02 + .11 * w : 0) : Math.max(renn, GEWICHT[s / 2] + (kern.includes(s / 2) ? .27 : -.1) + (w - .5) * .12 + (zier ? .07 : 0) + (t >> 1 === 2 ? .06 : 0));
+        if (g < schwelle || duenn && s > 7 || ende && (breit ? s > 0 : s > 8) && !(W > .72 && s >= (t === 7 ? 14 : 12) && !(s % 2))) continue; O.push({ x: T * 4 + s / 4, s, t, M, zier, ende, w: M.w[32 + (t & 3) * 8 + (s >> 1)] });
+      }
     }
-    if (this.hand) { const H = this.hand; for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) { const w = i / 9 * 6.283 + uhr * (r ? -1.6 : 2.2), Q = (r ? 15 : 7) * e; L.strich(H.x + Math.cos(w) * Q, H.y + Math.sin(w) * Q, w + 1.57, 11 * e, (r ? 3.4 : 6) * e, .4, (i * .137) % 1, 1, ...misch(GOLD, WEISS, r ? .2 : .7), .9 * a); } }
+    O.forEach((q, n) => { q.d = Math.min((O[n + 1]?.x ?? 1e9) - q.x, 4 - q.s / 4, q.ende ? (q.s ? 1.5 : 3) - .6 * D : D > .5 ? 3.2 : 4); });
+    // Schwärmend stehen die schweren Töne erst einen Schritt zu hoch und sinken spät in den Akkord
+    return O.flatMap(q => { if (S < .45 || q.s % 8 || q.d < 1.4 || q.w > (S - .38) * 1.6) return [q]; const v = q.d >= 3 ? 1.5 : q.d >= 2 ? 1 : .5; return [{ ...q, d: v, vorhalt: 1 }, { ...q, x: q.x + v, s: q.s + v * 4, d: q.d - v, loest: 1 }]; }).filter(q => q.x >= von - 1e-6);
+  }
+  // Dann die Töne: Jeder sucht sich den besten Platz auf dem Bogen, auf schweren Zeiten im Akkord, dazwischen in Schritten
+  _plane(K, id, von, bis, vor) {
+    const N = this.werk, f = K.f, { glut: G, wind: W, licht: Li, dampf: D, sehn: S } = f, [lo, hi, mi] = SEC[PLATZ[id] || id].lage, flink = FLINKE.has(id), c = mi + (Li - .5) * 11, R = 2.4 + 9.1 * G + 2 * D, sprung = 4 + 8 * G + 5 * S * S + 4 * D, P = this._rhythmus(f, von, bis, flink); let m = vor;
+    for (const q of P) { const i = Math.min(15, Math.floor(q.t * 2 + q.s / 8)), a = this._hoehe(q.M, i, f, q.zier), b = i < 15 ? this._hoehe(q.M, i + 1, f, q.zier) : this._hoehe(this.dann, 0, f, false); q.stark = q.s % 8 === 0 || q.d >= 1 && q.s % 4 === 0; q.zack = !q.stark && W > .55 && G > .45 ? (q.s % 4 ? 1 : -1) * (1.5 + 6 * G * (W - .5)) : 0; q.ziel = clamp(c + R * mix(a, b, q.s % 8 / 8) + q.zack, lo - 1, hi + 2); }
+    return P.map((q, n) => {
+      const H = N.h[q.t], ch = H[Math.floor(q.s / 16 * H.length)], L = leiter(ch.leiter, lo - 2, hi + 3), drin = x => ch.pcs.includes(x % 12), nochmal = !q.stark && S < .35 && q.w < .6 * (1 - S / .35), weiter = P[n + 1]?.ziel; let best = m ?? 74, kosten = 1e9;
+      if (q.loest && m != null && !drin(m)) { const x = [m - 1, m - 2, m + 1].find(x => drin(x)); if (x) { m = x; return { x: q.x, d: q.d, m }; } }
+      for (const x of L) {
+        const da = drin(x), farbe = !da && !ch.pcs.includes((x + 11) % 12), weit = m == null ? 0 : Math.abs(x - m); let k = Math.abs(x - q.ziel) + (da ? 0 : q.stark ? (farbe ? 4.5 - 5 * D : 8) : q.zack ? 2.5 : .3) + (x === m ? (nochmal ? -6 : 3 + 1.5 * G) : 0) + Math.max(0, weit - sprung) * 1.5;
+        if (!da && weiter != null && Math.abs(weiter - x) > 2.8) k += 4; if (weit === 6 || weit === 11 || weit === 10) k += 2.5; if (k < kosten) { kosten = k; best = x; }
+      }
+      const e = { x: q.x, d: q.d, m: best }, hoch = L.find(x => x > best); if (q.vorhalt && hoch && hoch - best < 3 && drin(best) && !drin(hoch)) e.m = hoch; else if (q.t === 7 && W > .45 && D < .5 && q.d >= 1.4 && flink && hoch) e.tr = hoch - best; m = e.m; return e;
+    });
   }
 }

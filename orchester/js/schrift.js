@@ -1,6 +1,6 @@
 // Schriftzug: baut ein Wort aus Pinselstrichen, die dem Verlauf der Buchstaben folgen.
 
-import { hex, misch, wuerfel } from './saal.js';
+import { hex, wuerfel } from './saal.js';
 
 export class Schriftzug {
   constructor(text, breite, schrift, saat = 5) {

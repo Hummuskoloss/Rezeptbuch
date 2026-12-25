@@ -5,12 +5,14 @@ import { SECTIONS, SEC, PLATZ } from './besetzung.js';
 import { WERKE } from './stile.js';
 import { goldlinie, schwebelinie } from './linien.js';
 
+// c: so viele Cent zu tief beginnt die Gruppe. Von ganz unten steigt ihre Linie durch den Saal hinauf zur goldenen
 export const GRUPPEN = [
-  { name: 'das Holz', fertig: 'Das Holz stimmt.', ids: ['floeten', 'oboen', 'klarinetten', 'fagotte'], toene: { floeten: [81], klarinetten: [69], fagotte: [57] }, c: -88 },
-  { name: 'das Blech', fertig: 'Das Blech stimmt.', ids: ['hoerner', 'trompeten', 'posaunen'], toene: { hoerner: [57], trompeten: [69], posaunen: [45, 57] }, c: 76 },
-  { name: 'die tiefen Streicher', fertig: 'Celli und Bässe stimmen.', ids: ['celli', 'kontrabass', 'pauken', 'fluegel'], toene: { celli: [45, 57], kontrabass: [33] }, c: -96 },
-  { name: 'die hohen Streicher', fertig: 'Jetzt stimmt das ganze Orchester.', ids: ['violinen', 'bratschen', 'harfe', 'glocken'], toene: { violinen: [69, 81], bratschen: [57] }, c: 70 },
+  { name: 'das Holz', fertig: 'Das Holz stimmt.', ids: ['floeten', 'oboen', 'klarinetten', 'fagotte'], toene: { floeten: [81], klarinetten: [69], fagotte: [57] }, c: 94 },
+  { name: 'das Blech', fertig: 'Das Blech stimmt.', ids: ['hoerner', 'trompeten', 'posaunen'], toene: { hoerner: [57], trompeten: [69], posaunen: [45, 57] }, c: 103 },
+  { name: 'die tiefen Streicher', fertig: 'Celli und Bässe stimmen.', ids: ['celli', 'kontrabass', 'pauken', 'fluegel'], toene: { celli: [45, 57], kontrabass: [33] }, c: 112 },
+  { name: 'die hohen Streicher', fertig: 'Jetzt stimmt das ganze Orchester.', ids: ['violinen', 'bratschen', 'harfe', 'glocken'], toene: { violinen: [69, 81], bratschen: [57] }, c: 98 },
 ];
+const TIEF = 124, HOCH = 56; // so weit lässt sich eine Gruppe verstimmen, in Cent
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rnd = a => (Math.random() * 2 - 1) * a, wahl = a => a[Math.floor(Math.random() * a.length)];
 // Wer beim Einspielen heimlich schon an wessen Stück übt, und welche Takte daraus
 export const UEBT = { fluegel: 'chopin', violinen: 'vivaldi', celli: 'tschaikowski', hoerner: 'beethoven', floeten: 'debussy', klarinetten: 'glass' };
@@ -79,14 +81,14 @@ export class Einstimmung {
   stille(t) { this.lausche(null); this.solist = null; this.klang.stille(t + .25, .5); this.schritt = 'still'; this.seit = t; this.ereignisse = this.ereignisse.filter(e => e.t < t + .3); this.ereignisse.forEach(e => (e.bis = Math.min(e.bis, t + .5))); }
   oboe(t) { this.klang.level('oboen', .62, t, .1); this.a = this._note('oboen', 'stim', 69, t, { v: .95, a: .12, lang: true }); this.schritt = 'oboe'; this.seit = t; }
   gruppe(t) {
-    const G = GRUPPEN[++this.n]; this.G = G; this.c = this.zeigC = Math.random() < .5 ? -Math.abs(G.c) : Math.abs(G.c) * .78; this.griff = null; /* darüber ist im Bild weniger Platz */ this.schritt = 'ziehen'; this.seit = t; this.ruhe = 0; this.amp = 0; this.teile = [];
+    const G = GRUPPEN[++this.n]; this.G = G; this.c = this.zeigC = -G.c - rnd(5); this.griff = null; this.schritt = 'ziehen'; this.seit = t; this.ruhe = 0; this.amp = 0; this.teile = [];
     for (const [id, tn] of Object.entries(G.toene)) { this.klang.level(id, .5, t, .1); tn.forEach(m => { const f = STREUT[this.teile.length % STREUT.length], c0 = this.c * f, h = this._note(id, 'sus', m, t + .05 + Math.random() * .25, { v: .62, a: .3, cents: c0, lang: true }); this.teile.push({ h, f, c0 }); this.griffe.push({ id, h }); }); }
     if (this.teile.length < 3) { const [id, [m]] = Object.entries(G.toene).at(-1), f = STREUT[2], c0 = this.c * f; const h = this._note(id, 'sus', m, t + .2, { v: .4, a: .3, cents: c0, lang: true }); this.teile.push({ h, f, c0 }); this.griffe.push({ id, h }); }
   }
-  zieh(dc) { if (this.schritt === 'ziehen') { this.c = clamp(this.c + dc, -112, 112); this.hand = 1; } }
+  zieh(dc) { if (this.schritt === 'ziehen') { this.c = clamp(this.c + dc, -TIEF, HOCH); this.hand = 1; } }
   // Die Hand darf überall zufassen, die Linie geht mit. Wer dicht daneben greift, dem kommt sie beim Ziehen entgegen, und dicht an der goldenen hält sie von selbst
   fass(x, y) { if (this.schritt === 'ziehen') { this.hand = 1; this.griff = { x, y, ab: y - (this.hoehe() - this.c * this.jeCent()) }; } }
-  fuehr(x, y) { const g = this.griff; if (!g || this.schritt !== 'ziehen') return; if (Math.abs(g.ab) < 70 && (y - g.y) * g.ab > 0) g.ab *= Math.exp(-Math.abs(y - g.y) / 45); g.x = x; g.y = y; const z = clamp((this.hoehe() - (y - g.ab)) / this.jeCent(), -112, 112); this.c = Math.abs(z) < 9 ? z * .2 : z; }
+  fuehr(x, y) { const g = this.griff; if (!g || this.schritt !== 'ziehen') return; if (Math.abs(g.ab) < 70 && (y - g.y) * g.ab > 0) g.ab *= Math.exp(-Math.abs(y - g.y) / 45); g.x = x; g.y = y; const z = clamp((this.hoehe() - (y - g.ab)) / this.jeCent(), -TIEF, HOCH); this.c = Math.abs(z) < 9 ? z * .2 : z; }
   lass() { this.griff = null; }
   tick(t, dt) {
     this.t = t; if (this.solist && t > this.solistBis + .2) { this.solist = null; this.naechst = 0; }
@@ -125,7 +127,7 @@ export class Einstimmung {
 
   // Goldene Linie des A, darüber die wackelnde Linie der Gruppe
   hoehe() { const R = this.raum; return R.bogen.o + (R.bogen.u - R.bogen.o) * .84; }
-  jeCent() { return Math.min(this.raum.h * .0019, (this.hoehe() - 22) / 112); }
+  jeCent() { return Math.min(this.raum.h * .0036, (this.hoehe() - 22) / (TIEF * .62)); } // auch die Stimme, die zu hoch steht, bleibt im Bild
   male(L, farben) {
     const t = this.t || 0, R = this.raum, a = this.linie, y0 = this.hoehe(); if (a < .02) return; goldlinie(L, R, y0, t, { a, gelb: this.gelb, bis: R.w * (.04 + .92 * Math.min(1, a * 1.15)) });
     if (this.schritt !== 'ziehen' && this.schritt !== 'sitzt') return; const c = this.zeigC, schweb = 440 * (2 ** (c / 1200) - 1); const ver = this.schritt === 'sitzt' ? Math.max(0, 1 - (t - this.seit) * 1.2) : 1, F = this.G.ids.map(id => farben[id]); this.teile.forEach(({ f }, i) => { if (i && Math.abs(c) > 3) schwebelinie(L, R, y0 - c * f * this.jeCent(), [F[i % F.length], F[(i + 1) % F.length]], { am: Math.min(12, Math.abs(c * f) * .3) * Math.sqrt(R.w * R.h) / 930 * this.amp, ph: t * (3 + i * 1.7) + i * 2, ver: .5 * ver, a: .62 * Math.min(1, Math.abs(c) / 14) }); }); schwebelinie(L, R, y0 - c * this.jeCent(), F, { am: Math.min(26, Math.abs(c) * .8) * Math.sqrt(R.w * R.h) / 930 * this.amp, ph: t * Math.min(16, Math.abs(schweb) * 2.4), ver });
