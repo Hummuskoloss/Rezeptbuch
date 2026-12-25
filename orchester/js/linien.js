@@ -91,9 +91,9 @@ export class Linien {
   // ---- Bild
   _schreibe(i, x, y, a, name, zusatz, wo) { const s = this.schilder[i]; if (a < .02) { if (s.a) { s.a = 0; s.style.opacity = 0; } return; } const n = name + '|' + zusatz; if (s.n !== n) { s.n = n; s.firstChild.textContent = name; s.lastChild.textContent = zusatz; } s.a = a; s.style.opacity = a.toFixed(2); s.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(${wo === 'r' ? '-100%' : wo === 'm' ? '-50%' : '0'}, -50%)`; }
   _beschrifte() {
-    const w = this.raum.w, a = this.an, weit = w >= 700; for (let i = 0; i < 3; i++) {
+    const w = this.raum.w, a = this.an; for (let i = 0; i < 3; i++) {
       if (this.art === 'halt') { const h = this.d, W = h.wege[i], an = this.i === i; this._schreibe(i, w * .5, this._yHalt(i), a * (h.fest && !an ? 0 : 1), W.name, SOLO[W.wer].n, 'm'); this.schilder[i].classList.toggle('an', an); }
-      else if (this.art === 'vamp') { const s = this.s[i]; this._schreibe(i, w * (weit ? [.2, .42, .61] : [.03, .5, .97])[i], this._yVamp(s.z), a * clamp(s.ver * 1.6 - .6), this.d.stimmen[i].name, '', weit ? 'm' : 'lmr'[i]); this.schilder[i].classList.remove('an'); }
+      else if (this.art === 'vamp') { const s = this.s[i]; this._schreibe(i, w * [.2, .42, .61][i], this._yVamp(s.z), a * clamp(s.ver * 1.6 - .6), this.d.stimmen[i].name, '', 'm'); this.schilder[i].classList.remove('an'); }
       else this._schreibe(i, 0, 0, 0);
     }
   }

@@ -21,8 +21,8 @@ export const STIMMUNG = {
 };
 for (const [id, s] of Object.entries(STIMMUNG)) s.id = id;
 
-// ---------------------------------------------------------------- Sitzplätze. Breitbild: Halbkreis (Winkel, Radius, Podest); Hochformat: vier Reihen (x, z, Podest)
-const BREIT = {
+// ---------------------------------------------------------------- Sitzplätze im Halbkreis: Winkel, Radius, Podest
+const PLAN = {
   violinen: { h: 0, p: [[-81, 3.8], [-60, 3.7], [-40, 3.8], [-84, 5.6], [-70, 5.7], [-56, 5.7], [-42, 5.7], [-28, 5.6], [-40, 7.3], [-52, 7.4]] },
   bratschen: { h: 0, p: [[-8, 4.3], [12, 4.2], [-14, 6], [0, 6], [14, 5.9], [27, 5.7]] },
   celli: { h: 0, p: [[38, 3.9], [58, 3.8], [79, 3.9], [43, 5.9], [57, 5.9], [71, 5.9]] },
@@ -39,48 +39,28 @@ const BREIT = {
   pauken: { h: 2.7, p: [[-1, 13]] },
   glocken: { h: 2.3, p: [[-26, 12.6], [-17, 12.8, 'becken']] },
 };
-const HOCH = {
-  violinen: { h: 0, p: [[-3.9, 1.1], [-2.65, 1.5], [-1.5, 2.3], [-4.1, 3], [-2.9, 3.3], [-1.75, 3.9]] },
-  bratschen: { h: 0, p: [[-.45, 3.3], [.65, 3.2], [-.5, 4.9], [.7, 4.9]] },
-  celli: { h: 0, p: [[1.75, 2.1], [3, 1.4], [1.95, 3.8], [3.25, 3.1], [4.25, 2.5]] },
-  kontrabass: { h: .5, p: [[2.75, 6], [3.65, 5.7], [4.5, 5.3]] },
-  harfe: { h: .45, p: [[-4.45, 5.3]] },
-  fluegel: { h: .45, p: [[-3.1, 6.1]] },
-  floeten: { h: .6, p: [[-1.85, 6.8], [-.8, 6.9]] },
-  oboen: { h: .6, p: [[.45, 6.9], [1.5, 6.8]] },
-  klarinetten: { h: 1.5, p: [[-1.7, 9.4], [-.7, 9.5]] },
-  fagotte: { h: 1.5, p: [[.5, 9.5], [1.5, 9.4]] },
-  hoerner: { h: 1.4, p: [[-4.45, 8.4], [-3.55, 8.7], [-2.65, 9]] },
-  posaunen: { h: 1.4, p: [[2.6, 9], [3.5, 8.8], [4.4, 8.4, 'tuba']] },
-  glocken: { h: 2.6, p: [[-3.3, 12], [-2.1, 12.2, 'becken']] },
-  pauken: { h: 2.8, p: [[0, 12.6]] },
-  trompeten: { h: 2.6, p: [[2, 12.2], [2.95, 12], [3.9, 11.8]] },
-};
 
 export class Raum {
   constructor(w, h) {
-    Object.assign(this, { w, h }); const v = w / h, hoch = this.hoch = v < 1.15, k = this.k = clamp((1.15 - v) / .65); // k: 0 quadratisch, 1 schmales Telefon
-    const cam = this.cam = hoch ? { y: 14, z: -11, ty: 1, tz: 6 } : { y: 9.2, z: -13.5, ty: 1.1, tz: 5.6 }; const dy = cam.ty - cam.y, dz = cam.tz - cam.z, l = Math.hypot(dy, dz); this.sp = -dy / l; this.cp = dz / l;
-    this.F = 1; this.ox = 0; this.oy = 0; const plan = hoch ? HOCH : BREIT, roh = []; this.sitze = [];
-    for (const s of SECTIONS) for (const [a, b, art] of plan[s.id].p) { const x = hoch ? a : Math.sin(a * Math.PI / 180) * b * 1.16, z = hoch ? b - .05 * a * a : Math.cos(a * Math.PI / 180) * b * .98; this.sitze.push({ id: s.id, i: s.i, x, y: plan[s.id].h, z, art }); roh.push(this.P(x, plan[s.id].h, z), this.P(x, plan[s.id].h + 1.5, z)); }
+    Object.assign(this, { w, h }); const cam = this.cam = { y: 9.2, z: -13.5, ty: 1.1, tz: 5.6 }, dy = cam.ty - cam.y, dz = cam.tz - cam.z, l = Math.hypot(dy, dz); this.sp = -dy / l; this.cp = dz / l;
+    this.F = 1; this.ox = 0; this.oy = 0; const roh = []; this.sitze = [];
+    for (const s of SECTIONS) for (const [a, b, art] of PLAN[s.id].p) { const x = Math.sin(a * Math.PI / 180) * b * 1.16, y = PLAN[s.id].h, z = Math.cos(a * Math.PI / 180) * b * .98; this.sitze.push({ id: s.id, i: s.i, x, y, z, art }); roh.push(this.P(x, y, z), this.P(x, y + 1.5, z)); }
     roh.push(this.P(0, 0, -.6)); const x0 = Math.min(...roh.map(p => p[0])), x1 = Math.max(...roh.map(p => p[0])), y0 = Math.min(...roh.map(p => p[1])), y1 = Math.max(...roh.map(p => p[1]));
     // Orchester in sein Feld einpassen
-    const feld = hoch ? { x: .055, o: mix(.375, .40, k), u: mix(.745, .705, k) } : { x: clamp(.5 - .70 * h / w, .05, .3), o: .385, u: .805 }; const fx = w * (1 - 2 * feld.x) / (x1 - x0), fy = h * (feld.u - feld.o) / (y1 - y0);
-    this.F = Math.min(fx, fy * 1.16); const sy = Math.min(1.25, h * (feld.u - feld.o) / ((y1 - y0) * this.F)); this.sy = sy; this.ox = w / 2 - (x0 + x1) / 2 * this.F * (hoch ? 1 : .6); this.oy = h * feld.u - y1 * this.F * sy; this.fig = hoch ? 1.48 : 1.55;
+    const feld = { x: clamp(.5 - .70 * h / w, .05, .3), o: .385, u: .805 }; const fx = w * (1 - 2 * feld.x) / (x1 - x0), fy = h * (feld.u - feld.o) / (y1 - y0);
+    this.F = Math.min(fx, fy * 1.16); const sy = Math.min(1.25, h * (feld.u - feld.o) / ((y1 - y0) * this.F)); this.sy = sy; this.ox = w / 2 - (x0 + x1) / 2 * this.F * .6; this.oy = h * feld.u - y1 * this.F * sy; this.fig = 1.55;
     for (const s of this.sitze) { [s.sx, s.sy, s.s] = this.P(s.x, s.y, s.z); s.s *= this.fig; const r = Math.hypot(s.x, s.z); s.blick = clamp(-s.x / r * 1.05, -1, 1); }
     this.sitze.sort((a, b) => a.sy - b.sy || a.sx - b.sx); this.gruppen = {};
     for (const s of SECTIONS) { const q = this.sitze.filter(t => t.id === s.id), cx = q.reduce((a, t) => a + t.sx, 0) / q.length, cy = q.reduce((a, t) => a + t.sy - t.s * .75, 0) / q.length; this.gruppen[s.id] = { x: cx, y: cy, s: q[0].s, sitze: q, r: Math.max(...q.map(t => Math.hypot(t.sx - cx, t.sy - t.s * .75 - cy))) + q[0].s * .7, rx: Math.max(...q.map(t => Math.abs(t.sx - cx))) + q[0].s * .62, ry: Math.max(...q.map(t => Math.abs(t.sy - t.s * .75 - cy))) + q[0].s * .66 }; }
-    this.pult = [w / 2, h * (hoch ? mix(.79, .785, k) : .85), this.P(0, 0, -.6)[2] * this.fig * (hoch ? 1.0 : .92)]; this.fw = { x: (hoch ? .47 : .445) * w, y: h * (hoch ? .335 : .385) }; // Fluchtpunkt des Saals, etwas aus der Mitte wie bei Turner
-    this.wand = hoch ? { b: mix(.34, .42, k) * w, o: mix(.07, .075, k) * h, u: .42 * h } : { b: clamp(.46 * h, .2 * w, .31 * w), o: .07 * h, u: .45 * h };
-    // Fries mit den Namen, wie an der Empore eines alten Konzerthauses: eine Reihe, auf dem Telefon zwei
-    const zeilen = hoch ? 2 : 1, fh = hoch ? clamp(.047 * h, 36, 44) : clamp(.055 * h, 32, 48), fb = hoch ? w * .95 : Math.min(w * .88, Math.max(660, h * 1.12)), fu = h * (feld.o - (hoch ? .012 : .022)), fx0 = clamp(this.fw.x - fb / 2, w * .02, w * .98 - fb), felder = [];
-    for (let z = 0; z < zeilen; z++) { // jeder Name bekommt so viel Platz, wie er lang ist
-      const N = KOMPONISTEN.slice(hoch && z ? 3 : 0, hoch && !z ? 3 : 7).map(k => (hoch && k.kurz) || k.name), br = N.map(n => Math.max(6, n.length) + 2.2), sum = br.reduce((a, b) => a + b); let x = fx0; N.forEach((n, i) => { const b = br[i] / sum * fb; felder.push({ name: n, x: x + b / 2, y: fu - fh * zeilen + (z + .5) * fh, b: b - fb * .008, h: fh * .86 }); x += b; });
-    }
-    const gr = Math.min(fh * .5, 26, ...felder.map(f => f.b / (f.name.length + 1.1) / .53)); for (const f of felder) f.gr = gr; this.fries = { x: fx0, y: fu - fh * zeilen, b: fb, h: fh * zeilen, felder };
-    const b = this.wand; this.bogen = { x: this.fw.x, b: b.b * (hoch ? .74 : .64), o: hoch ? .105 * h : .095 * h, u: this.fries.y }; this.horizont = mix(this.bogen.o, this.bogen.u, .56); this.sonne = { x: this.fw.x + b.b * .12, y: mix(this.bogen.o, this.bogen.u, .46) };
-    this.feuer = [this.fw.x + b.b * .04, this.fries.y + this.fries.h + h * (hoch ? .018 : .03)];
-    this.lampen = Array.from({ length: 5 }, (_, i) => { const br = Math.min(w / 5.15, 168); return { x: w / 2 + (i - 2) * br, y: h - (h < 480 ? 34 : 50), b: br, hub: clamp(h * .13, 62, 118) }; });
+    this.pult = [w / 2, h * .85, this.P(0, 0, -.6)[2] * this.fig * .92]; this.fw = { x: .445 * w, y: h * .385 }; // Fluchtpunkt des Saals, etwas aus der Mitte wie bei Turner
+    this.wand = { b: clamp(.46 * h, .2 * w, .31 * w), o: .07 * h, u: .45 * h };
+    // Fries mit den Namen, wie an der Empore eines alten Konzerthauses. Jeder Name bekommt so viel Platz, wie er lang ist
+    const fh = clamp(.055 * h, 34, 56), fb = Math.min(w * .88, Math.max(760, h * 1.12)), fu = h * (feld.o - .022), fx0 = clamp(this.fw.x - fb / 2, w * .02, w * .98 - fb), br = KOMPONISTEN.map(k => Math.max(6, k.name.length) + 2.2), sum = br.reduce((a, b) => a + b), felder = [];
+    let fx1 = fx0; KOMPONISTEN.forEach((k, i) => { const b = br[i] / sum * fb; felder.push({ name: k.name, x: fx1 + b / 2, y: fu - fh / 2, b: b - fb * .008, h: fh * .86 }); fx1 += b; });
+    const gr = Math.min(fh * .5, 28, ...felder.map(f => f.b / (f.name.length + 1.1) / .53)); for (const f of felder) f.gr = gr; this.fries = { x: fx0, y: fu - fh, b: fb, h: fh, felder };
+    const b = this.wand; this.bogen = { x: this.fw.x, b: b.b * .64, o: .095 * h, u: this.fries.y }; this.horizont = mix(this.bogen.o, this.bogen.u, .56); this.sonne = { x: this.fw.x + b.b * .12, y: mix(this.bogen.o, this.bogen.u, .46) };
+    this.feuer = [this.fw.x + b.b * .04, this.fries.y + this.fries.h + h * .03];
+    this.lampen = Array.from({ length: 5 }, (_, i) => { const br = clamp(w * .102, 150, 240); return { x: w / 2 + (i - 2) * br, y: h - 52, b: br, hub: clamp(h * .124, 84, 175) }; });
     for (const id in this.gruppen) this._lichtplatz(id);
   }
   P(x, y, z) { const Y = y - this.cam.y, Z = z - this.cam.z, d = Z * this.cp - Y * this.sp, u = Y * this.cp + Z * this.sp, s = this.F / d; return [x * s + this.ox, -u * s * (this.sy || 1) + this.oy, s]; }
@@ -94,17 +74,17 @@ export class Raum {
   W(seite, q, k) { const w = this.wand; return [this.fw.x + seite * w.b * k, this.fw.y + (mix(w.u, w.o, q) - this.fw.y) * k]; }
   D(u, k) { const w = this.wand; return [this.fw.x + u * w.b * k, this.fw.y + (w.o - this.fw.y) * k]; }
   // Welche Gruppe liegt unter dem Zeiger?
-  treffer(x, y, grob = 0, nah = 1.05) {
+  treffer(x, y) {
     let best = null, d0 = 1e9; for (const s of this.sitze) { const br = s.id === 'pauken' ? .5 : s.id === 'harfe' ? .75 : 1, dx = (x - s.sx) * br, dy = (y - (s.sy - s.s * .7)) * .82, d = Math.hypot(dx, dy) / s.s; if (d < d0) { d0 = d; best = s; } }
-    const grenze = nah + grob / best.s; return d0 < grenze ? best.id : null;
+    return d0 < 1.05 + 5 / best.s ? best.id : null;
   }
 }
 
 // ---------------------------------------------------------------- Vorlagen: drei Zeichenflächen gleichzeitig (Farbe, Strichrichtung + Feinheit, Maske)
 class Vorlage {
   constructor(raum, saat) {
-    this.r = wuerfel(saat); const v = raum.w / raum.h, W = this.W = Math.round(Math.sqrt(300000 * v)), H = this.H = Math.round(W / v); this.k = W / raum.w; const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { alpha: false, willReadFrequently: true }); x.lineCap = 'round'; x.lineJoin = 'round'; return x; };
-    this.f = mk(); this.a = mk(); this.m = mk(); this.m.fillStyle = '#000'; this.m.fillRect(0, 0, W, H); this.mk = W / 730; // Strichmaß relativ zur Vorlage
+    this.r = wuerfel(saat); const v = raum.w / raum.h, W = this.W = Math.round(Math.sqrt(960000 * v)), H = this.H = Math.round(W / v); this.k = W / raum.w; this.fein = Math.sqrt(960000 / 300000); const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { alpha: false, willReadFrequently: true }); x.lineCap = 'round'; x.lineJoin = 'round'; return x; };
+    this.f = mk(); this.a = mk(); this.m = mk(); this.m.fillStyle = '#000'; this.m.fillRect(0, 0, W, H);
   }
   richt(w, fein) { const q = -2 * w; return css([Math.cos(q) * .5 + .5, Math.sin(q) * .5 + .5, fein]); }
   _pfad(c, p) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(q[0] * this.k, q[1] * this.k) : c.moveTo(q[0] * this.k, q[1] * this.k))); c.closePath(); }
@@ -118,14 +98,21 @@ class Vorlage {
   }
   z(a, b) { return a + (b - a) * this.r(); }
   aus(pal, streu = .06) { const c = pal[Math.floor(this.r() * pal.length)], h = (this.r() - .5) * streu * 2; return c.map(x => x + h + (this.r() - .5) * streu); }
-  schaerfe(stark, kontrast) { // Wo Formen aneinanderstoßen, malt der feine Pinsel: Kanten der Farbe in den Kanal für Feinheit übertragen
-    const { W, H } = this, F = this.f.getImageData(0, 0, W, H), d = F.data, A = this.a.getImageData(0, 0, W, H), g = new Float32Array(W * H), k = new Float32Array(W * H), q = 3, r = Math.max(3, Math.round(W / 170)); for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 255;
-    for (let y = q; y < H - q; y++) for (let x = q; x < W - q; x++) { const i = y * W + x; k[i] = Math.max(Math.abs(g[i + q] - g[i - q]), Math.abs(g[i + q * W] - g[i - q * W])); }
-    const kasten = (k, r) => { const n = 2 * r + 1, t = new Float32Array(W * H), o = new Float32Array(W * H), c = (v, m) => (v < 0 ? 0 : v > m ? m : v); for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x <= r; x++) s += k[y * W + c(x, W - 1)]; for (let x = 0; x < W; x++) { t[y * W + x] = s / n; s += k[y * W + c(x + r + 1, W - 1)] - k[y * W + c(x - r, W - 1)]; } } for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[c(y, H - 1) * W + x]; for (let y = 0; y < H; y++) { o[y * W + x] = s / n; s += t[c(y + r + 1, H - 1) * W + x] - t[c(y - r, H - 1) * W + x]; } } return o; };
-    const breit = kasten(g, Math.round(W / 45)), K = kasten(k, r); for (let i = 0; i < g.length; i++) { const v = (g[i] - breit[i]) * 255 * kontrast; for (let c = 0; c < 3; c++) d[i * 4 + c] += v; } this.f.putImageData(F, 0, 0);
-    for (let y = 0, i = 0; y < H; y++) { const st = stark(y / this.k); for (let x = 0; x < W; x++, i++) { const v = clamp((K[i] - .045) / .10); A.data[i * 4 + 2] = Math.max(A.data[i * 4 + 2], 255 * st * v * v * (3 - 2 * v)); } } this.a.putImageData(A, 0, 0);
+  // Wo Formen aneinanderstoßen, malt der feine Pinsel: Kanten der Farbe in den Kanal für Feinheit übertragen
+  schaerfe(stark, kontrast) {
+    const { W, H } = this, F = this.f.getImageData(0, 0, W, H), d = F.data, A = this.a.getImageData(0, 0, W, H), ad = A.data, n = W * H, g = new Float32Array(n), k = new Float32Array(n), q = Math.round(3 * this.fein); for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = (d[j] * .3 + d[j + 1] * .59 + d[j + 2] * .11) / 255;
+    for (let y = q; y < H - q; y++) for (let i = y * W + q, e = y * W + W - q, o = q * W; i < e; i++) { const a = Math.abs(g[i + q] - g[i - q]), b = Math.abs(g[i + o] - g[i - o]); k[i] = a > b ? a : b; }
+    const breit = kasten(g, W, H, Math.round(W / 45)), K = kasten(k, W, H, Math.max(3, Math.round(W / 170))), z = 255 * kontrast; for (let i = 0, j = 0; i < n; i++, j += 4) { const v = (g[i] - breit[i]) * z; d[j] += v; d[j + 1] += v; d[j + 2] += v; } this.f.putImageData(F, 0, 0);
+    for (let y = 0, i = 0; y < H; y++) { const st = 255 * stark(y / this.k); for (let x = 0; x < W; x++, i++) { const v = clamp((K[i] - .045) / .10), w = st * v * v * (3 - 2 * v), j = i * 4 + 2; if (w > ad[j]) ad[j] = w; } } this.a.putImageData(A, 0, 0);
   }
   fertig(maske) { const o = { farbe: this.f.canvas, art: this.a.canvas }; if (maske) o.maske = this.m.canvas; return o; }
+}
+// Mittelwert über ein Quadrat, erst zeilenweise, dann mit einer laufenden Summe je Spalte
+function kasten(k, W, H, r) {
+  const n = 1 / (2 * r + 1), t = new Float32Array(W * H), o = new Float32Array(W * H), S = new Float64Array(W), X = W - 1, Y = H - 1;
+  for (let y = 0; y < H; y++) { const z = y * W; let s = k[z] * r; for (let x = 0; x <= r; x++) s += k[z + (x < X ? x : X)]; for (let x = 0; x < W; x++) { t[z + x] = s * n; s += k[z + (x + r + 1 < X ? x + r + 1 : X)] - k[z + (x > r ? x - r : 0)]; } }
+  for (let y = -r; y <= r; y++) { const z = (y < 0 ? 0 : y > Y ? Y : y) * W; for (let x = 0; x < W; x++) S[x] += t[z + x]; }
+  for (let y = 0; y < H; y++) { const z = y * W, a = (y + r + 1 < Y ? y + r + 1 : Y) * W, b = (y > r ? y - r : 0) * W; for (let x = 0; x < W; x++) { o[z + x] = S[x] * n; S[x] += t[a + x] - t[b + x]; } } return o;
 }
 const PAL = (...h) => h.map(hex);
 
@@ -161,10 +148,10 @@ export function maleSaal(R) {
   V.flaeche(bog(B.b + 15 * e, B.o - 12 * e), dunst(hex('#8a5c2e'), B.x, B.o, 1.5), { w: 0, fein: .4, offen: .1, licht: .95 }); V.flaeche(bog(B.b, B.o), hex('#f3dfae'), { w: 0, fein: .05, offen: 1, licht: .5 });
   const rr = Math.min(B.b, (B.u - B.o) * .8); for (let i = 0; i < 90; i++) { const a = Math.PI * (1 + i / 89), x = B.x + Math.cos(a) * (B.b + 8 * e), y = B.o + rr + Math.sin(a) * (rr + 7 * e); V.tupf(x, y, Math.atan2(Math.cos(a) * rr, -Math.sin(a) * B.b), 15 * e, 9 * e, V.aus(PAL('#f6e3b0', '#d9ae62', '#f0cf8a', '#a8773a')), { fein: .55, maske: [.12, 1, .15] }); }
   // Bühne: Podeste als dunkle, feuchte Schienen, auf denen das Licht liegt
-  const ring = (r, y, n = 30) => { const p = []; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, a = t * 1.62; p.push(R.hoch ? R.P(t * 9, y, r - .05 * 81 * t * t) : R.P(Math.sin(a) * r * 1.2, y, Math.cos(a) * r)); } return p; }, unten = [[w * 1.2, h * 1.1], [-w * .2, h * 1.1]];
-  const stufen = R.hoch ? [[14.3, 2.7], [10.9, 1.45], [8, .55], [5.9, 0]] : [[14.6, 2.6], [11.5, 1.7], [9, .8], [7.1, 0]];
+  const ring = (r, y, n = 30) => { const p = []; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, a = t * 1.62; p.push(R.P(Math.sin(a) * r * 1.2, y, Math.cos(a) * r)); } return p; }, unten = [[w * 1.2, h * 1.1], [-w * .2, h * 1.1]];
+  const stufen = [[14.6, 2.6], [11.5, 1.7], [9, .8], [7.1, 0]];
   stufen.forEach(([r, y], i) => { const p = ring(r, y).map(q => [q[0], q[1]]); V.flaeche([...p, ...unten], misch(hex('#4a3226'), hex('#8a6038'), i / 3), { w: .12, fein: .2, offen: .08, licht: .8 }); for (let j = 0; j < p.length - 1; j++) { const w0 = Math.atan2(p[j + 1][1] - p[j][1], p[j + 1][0] - p[j][0]), l = Math.hypot(p[j + 1][1] - p[j][1], p[j + 1][0] - p[j][0]), x = (p[j][0] + p[j + 1][0]) / 2, y1 = (p[j][1] + p[j + 1][1]) / 2; V.tupf(x, y1 + 6 * e, w0, l * 1.2, 11 * e, V.aus(PAL('#3a2620', '#4a3020', '#2e2224')), { fein: .5 }); V.tupf(x, y1 - 1.5 * e, w0, l * 1.1, 4 * e, V.aus(PAL('#f0cf8a', '#d9a552', '#f6e3b0')), { fein: .55, a: .4 + .6 * clamp(1 - Math.abs(x - S.x) / (w * .42)) }); } });
-  for (let i = 0; i < 760; i++) { const x = z(-.02, 1.02) * w, y = mix(wand.u, h * .97, V.r() ** .9), a = Math.atan2(y - S.y, x - S.x), bahn = clamp(1 - Math.abs(x - S.x - (y - S.y) * .32) / (w * (R.hoch ? .3 : .17))) * V.r(); V.tupf(x, y, V.r() < .65 ? a : z(-.12, .2), 40 * e, 10 * e, misch(V.aus(PAL('#5d4028', '#6e4d30', '#4a3528', '#7f6040', '#585250', '#8a6a42')), V.aus(PAL('#f7e2ac', '#e8bf74', '#fbf0cf', '#d8a45a')), clamp(bahn * 1.2)), { fein: .15, a: .84 }); }
+  for (let i = 0; i < 760; i++) { const x = z(-.02, 1.02) * w, y = mix(wand.u, h * .97, V.r() ** .9), a = Math.atan2(y - S.y, x - S.x), bahn = clamp(1 - Math.abs(x - S.x - (y - S.y) * .32) / (w * .17)) * V.r(); V.tupf(x, y, V.r() < .65 ? a : z(-.12, .2), 40 * e, 10 * e, misch(V.aus(PAL('#5d4028', '#6e4d30', '#4a3528', '#7f6040', '#585250', '#8a6a42')), V.aus(PAL('#f7e2ac', '#e8bf74', '#fbf0cf', '#d8a45a')), clamp(bahn * 1.2)), { fein: .15, a: .84 }); }
   // Der Fries mit den Namen
   const Q = R.fries; V.flaeche([[Q.x - 10 * e, Q.y - 5 * e], [Q.x + Q.b + 10 * e, Q.y - 5 * e], [Q.x + Q.b + 10 * e, Q.y + Q.h + 5 * e], [Q.x - 10 * e, Q.y + Q.h + 5 * e]], hex('#3d291c'), { w: 0, fein: .35, offen: 0, licht: 1 });
   for (let i = 0; i < 170; i++) V.tupf(z(Q.x, Q.x + Q.b), z(Q.y, Q.y + Q.h), z(-.08, .08), 34 * e, 9 * e, V.aus(PAL('#3f2a1d', '#4d3422', '#33231b', '#5a3e26')), { fein: .35, a: .8 }); for (const f of Q.felder) { const x0 = f.x - f.b / 2, x1 = f.x + f.b / 2, y0 = f.y - f.h / 2, y1 = f.y + f.h / 2; V.flaeche([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], hex('#2b1c17'), { w: 0, fein: .4, offen: 0, licht: 1 }); }
@@ -172,7 +159,7 @@ export function maleSaal(R) {
   // Rampe mit Messinggeländer, davor das dunkle Parkett
   const ry = R.lampen[0].y; V.flaeche([[0, ry - 6 * e], [w, ry - 6 * e], [w, h], [0, h]], hex('#231713'), { w: 0, fein: .3, offen: 0, licht: .8 }); for (let i = 0; i < 260; i++) V.tupf(z(0, w), z(ry, h), z(-.12, .12), 36 * e, 13 * e, V.aus(PAL('#2a1b16', '#38241a', '#1d1517', '#46301f')), { fein: .3 }); for (let i = 0; i < 100; i++) V.tupf(z(0, w), ry - 5 * e + z(-2, 3) * e, z(-.03, .03), 44 * e, 6 * e, V.aus(PAL('#c99648', '#8f6230', '#f0d08c', '#5f4024')), { fein: .5 });
   // Kronleuchter: nur noch Lichtknäuel
-  R.leuchter = []; for (const [u, k, g] of R.hoch ? [[-.55, 1.5, 1], [.55, 1.5, 1], [-.62, 2.4, 1.6], [.62, 2.4, 1.6]] : [[-.55, 1.34, .8], [.55, 1.34, .8], [-.82, 2, 1.4], [.82, 2, 1.4]]) { const d = R.D(u, k), y = d[1] + (R.hoch ? 52 : 58) * e * g, gr = 27 * e * g; if (y < gr * .4 || d[0] < -gr || d[0] > w + gr) continue; R.leuchter.push([d[0], y, gr]);
+  R.leuchter = []; for (const [u, k, g] of [[-.55, 1.34, .8], [.55, 1.34, .8], [-.82, 2, 1.4], [.82, 2, 1.4]]) { const d = R.D(u, k), y = d[1] + 58 * e * g, gr = 27 * e * g; if (y < gr * .4 || d[0] < -gr || d[0] > w + gr) continue; R.leuchter.push([d[0], y, gr]);
     for (let i = 0; i < 30; i++) { const a = z(0, 6.283), q = gr * z(1, 2.1); V.tupf(d[0] + Math.cos(a) * q, y + Math.sin(a) * q * .8, a + 1.57, 24 * e * g, 10 * e * g, V.aus(PAL('#f5e2ae', '#edcb86')), { a: .3, fein: .1, maske: [.2, .8, .5] }); } for (let i = 0; i < 70; i++) { const a = z(0, 6.283), q = Math.sqrt(V.r()); V.tupf(d[0] + Math.cos(a) * gr * q, y + Math.sin(a) * gr * .62 * q + gr * .25 * (1 - q), z(1.1, 2), z(6, 14) * e * g, z(4, 7) * e * g, V.aus(PAL('#fffbe6', '#fff0c0', '#ffe39a', '#f6c873'), .06), { fein: .6, maske: [.05, .75, 1] }); } }
   V.schaerfe(y => (y < wand.u ? .82 : .30), .75); return V.fertig(true);
 }
@@ -258,12 +245,16 @@ function scheibe(V, x, y, r, pal) { for (let i = 0; i < 46; i++) { const a = V.z
 // Turners Palette über jede Aussicht: Umbra, Ocker, Rahmgelb, ein Rest Schieferblau, und um die Lichtquelle löst sich alles auf
 const DUNST = { vivaldi: [.22, .42, .34], beethoven: [.4, .34, .30], chopin: [.42, .42, .16], tschaikowski: [.40, .62, .42], debussy: [.30, .5, .36], glass: [.04, .16, .22], frei: [.14, .30, .40] };
 function turner(V, R, id) {
-  const [ramp, satt, licht] = DUNST[id], { W, H } = V, b = V.f.getImageData(0, 0, W, H), d = b.data, S = R.sonne, k = V.k, U = [30, 22, 24], O = [158, 120, 72], L = [250, 236, 198], M = [112, 122, 132], sx = S.x * k, sy = S.y * k, r = H * .52;
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const g = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255, kalt = clamp((d[i + 2] - d[i]) / 130) * .75, q = Math.hypot((x - sx) * .8, y - sy) / r + Math.sin(x * .031 + y * .017) * .05 + Math.sin(y * .043 - x * .011) * .05, n = clamp(1 - q) ** 1.5 * licht;
-    for (let c = 0; c < 3; c++) { const m = O[c] + (M[c] - O[c]) * kalt, z = g < .45 ? U[c] + (m - U[c]) * g / .45 : m + (L[c] - m) * (g - .45) / .55, grau = g * 255; let v = grau + (d[i + c] - grau) * (1 - satt * .55); v += (z - v) * (ramp + .22); d[i + c] = v + (L[c] - v) * n; }
+  const [ramp, satt, licht] = DUNST[id], { W, H } = V, b = V.f.getImageData(0, 0, W, H), d = b.data, S = R.sonne, k = V.k, sx = S.x * k, sy = S.y * k, r = H * .52, m = ramp + .22, u = 1 - satt * .55, q = V.fein, welle = (n, a) => Float32Array.from({ length: n }, (_, i) => Math.sin(i * a / q)), kosi = (n, a) => Float32Array.from({ length: n }, (_, i) => Math.cos(i * a / q));
+  const s1 = welle(W, .031), c1 = kosi(W, .031), s2 = welle(H, .017), c2 = kosi(H, .017), s3 = welle(H, .043), c3 = kosi(H, .043), s4 = welle(W, .011), c4 = kosi(W, .011);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0, dy = (y - sy) ** 2; x < W; x++, i += 4) {
+    const R0 = d[i], G0 = d[i + 1], B0 = d[i + 2], grau = R0 * .3 + G0 * .59 + B0 * .11, g = grau / 255, kalt = clamp((B0 - R0) / 130) * .75, dx = (x - sx) * .8, n0 = 1 - Math.sqrt(dx * dx + dy) / r - (s1[x] * c2[y] + c1[x] * s2[y] + s3[y] * c4[x] - c3[y] * s4[x]) * .05, n = n0 > 0 ? n0 * Math.sqrt(n0) * licht : 0;
+    const t = g < .45 ? g / .45 : (g - .45) / .55, mr = 158 - 46 * kalt, mg = 120 + 2 * kalt, mb = 72 + 60 * kalt; let zr, zg, zb; if (g < .45) { zr = 30 + (mr - 30) * t; zg = 22 + (mg - 22) * t; zb = 24 + (mb - 24) * t; } else { zr = mr + (250 - mr) * t; zg = mg + (236 - mg) * t; zb = mb + (198 - mb) * t; }
+    let v = grau + (R0 - grau) * u; v += (zr - v) * m; d[i] = v + (250 - v) * n; v = grau + (G0 - grau) * u; v += (zg - v) * m; d[i + 1] = v + (236 - v) * n; v = grau + (B0 - grau) * u; v += (zb - v) * m; d[i + 2] = v + (198 - v) * n;
   }
   V.f.putImageData(b, 0, 0); const e = Math.sqrt(R.w * R.h) / 930, z = (a, c) => V.z(a, c); // Schwaden, die quer durchs Bild ziehen
   for (let i = 0; i < 420; i++) { const x = z(-.05, 1.05) * R.w, y = R.horizont + z(-1, 1) * z(0, .3) * R.h, n = clamp(1 - Math.hypot((x - S.x) * .6, y - S.y) / (R.h * .6)); V.f.globalAlpha = 1; V.tupf(x, y, z(-.35, .15), z(50, 120) * e, z(12, 30) * e, V.aus(n > .5 ? PAL('#fbeecb', '#f6e2b0', '#fff6dd') : PAL('#d8cba6', '#c2bda9', '#a9aeac', '#e6d6aa')), { a: (.07 + .16 * n) * (id === 'glass' ? .5 : 1), fein: .08 }); }
 }
-export function maleLandschaft(id, R) { const V = new Vorlage(R, 97 + id.length * 13); LAND[id](V, R); turner(V, R, id); V.schaerfe(() => .75, 1.1); return V.fertig(false); }
+// In drei Schritten, damit zwischen ihnen ein Bild gezeigt werden kann
+export function* landschaft(id, R) { const V = new Vorlage(R, 97 + id.length * 13); LAND[id](V, R); yield; turner(V, R, id); yield; V.schaerfe(() => .75, 1.1); return V.fertig(false); }
+export function maleLandschaft(id, R) { const g = landschaft(id, R); let q; do q = g.next(); while (!q.done); return q.value; }

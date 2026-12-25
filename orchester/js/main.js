@@ -4,7 +4,7 @@ import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE, ANFANG } from './besetzung.
 import { waehleWerk, WERKE, MAPPE } from './stile.js';
 import { Klang } from './audio.js';
 import { Kapelle } from './kapelle.js';
-import { Raum, maleSaal, maleLandschaft, STIMMUNG, hex, misch } from './saal.js';
+import { Raum, maleSaal, maleLandschaft, landschaft, STIMMUNG, hex, misch } from './saal.js';
 import { Leinwand } from './leinwand.js';
 import { Buehne, AMB } from './musiker.js';
 import { Spuren, GOLD, WEISS } from './spuren.js';
@@ -13,13 +13,14 @@ import { Einstimmung, GRUPPEN } from './einstimmen.js';
 import { Lampen, Fries } from './lampen.js';
 import { Linien } from './linien.js';
 import { SOLO } from './momente.js';
+import { fenster, miss, punkt, telefon } from './fenster.js';
+import { Guete, STUFEN } from './guete.js';
 import { Frei } from './frei.js';
 import { Blatt, auswertung, programm, titel, kritik, minuten } from './finale.js';
 
 const $ = id => document.getElementById(id), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, frage = new URLSearchParams(location.search), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const klein = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620;
 
-let ctx, klang, L, raum, buehne, spuren, kapelle = null, stimmung = null, schrift = null, blatt = null, phase = 'laden', seit = 0, uhr = 0, letzte = 0, laut = 0, gelernt = false, kannLinien = false, allesDa = false;
+let ctx, klang, L, regler, raum, buehne, spuren, kapelle = null, stimmung = null, schrift = null, blatt = null, phase = 'laden', seit = 0, uhr = 0, letzte = 0, laut = 0, gelernt = false, kannLinien = false, allesDa = false;
 // Das Bild und wohin es sich bewegt. gl, wi, li, da, se sind die fünf Gefühle
 const bild = { a: STIMMUNG.chopin, b: STIMMUNG.chopin, wechsel: 0, offen: .1, bunt: 0, saallicht: .8, puls: .2, nebel: 1, herd: [.5, .15], zug: .3, kraft: 0, trift: .4, lebhaft: ruhig ? .45 : 1, werden: 0, dunkel: 0, rand: 0, gl: .25, wi: .2, li: .55, da: .5, se: .5, quelle: [.45, .75, .45, .55] }, soll = { offen: .2, bunt: .9, saallicht: .85, dunkel: 0, gl: .3, wi: .25, li: .62, da: .5, se: .5 };
 const zeiger = { x: 0, y: 0, unten: false, gruppe: null, zuletzt: 0 }, arm = { x: 0, y: 0, heb: 0, druck: false, links: 0, wiege: 0 };
@@ -27,7 +28,7 @@ const stat = { gelernt: {} }; let jubel = 0, jubelSoll = 0, jubelAb = 0, tasteGr
 
 // ---------------------------------------------------------------- Oberfläche
 const hin = $('hinweis'); let hinText = '', hinBis = 0;
-function hinweis(text, dauer = 0) { if (text !== hinText) { hinText = text; if (text) { hin.style.width = ''; hin.textContent = text; const r = document.createRange(); r.selectNodeContents(hin); hin.style.width = Math.ceil(r.getBoundingClientRect().width) + 38 + 'px'; } hin.classList.toggle('da', !!text); } hinBis = text && dauer ? uhr + dauer : 0; }
+function hinweis(text, dauer = 0) { if (text !== hinText) { hinText = text; if (text) { hin.style.width = ''; hin.textContent = text; const r = document.createRange(); r.selectNodeContents(hin); hin.style.width = Math.ceil(r.getBoundingClientRect().width / fenster.s) + 38 + 'px'; } hin.classList.toggle('da', !!text); } hinBis = text && dauer ? uhr + dauer : 0; }
 // Unter dem Namen steht das Stück. Licht und Wind können ein anderes desselben Komponisten aufrufen
 const stueck = id => (kapelle?.stil === id && kapelle.werk && (phase === 'spiel' || phase === 'fermate') ? kapelle.werk : waehleWerk(id, lampen.werte, null)).titel;
 function szene(id) { const s = KOMP[id], e = $('szene'); szene.id = id; szene.satz = stueck(id); szene.neu = 0; e.querySelector('.name').textContent = s.name; e.querySelector('.zusatz').textContent = szene.satz; e.classList.add('da'); e.classList.remove('klein'); clearTimeout(szene.t); szene.t = setTimeout(() => e.classList.add('klein'), 6000); }
@@ -73,19 +74,24 @@ const zusatz = id => { const z = kapelle?.zustand(id), n = kapelle?.vorn.indexOf
 
 // ---------------------------------------------------------------- Saal aufbauen
 function baue() {
-  const w = innerWidth, h = innerHeight; raum = new Raum(w, h); L.groesse(w, h, Math.min(devicePixelRatio || 1, 2)); L.vorlage('saal', maleSaal(raum)); aussicht(true); bild.herd = [raum.fw.x / w, 1 - raum.fries.y / h]; bild.quelle = [raum.sonne.x / w, 1 - raum.sonne.y / h, raum.feuer[0] / w, 1 - raum.feuer[1] / h];
-  if (!buehne) { buehne = new Buehne(raum, L); spuren = new Spuren(L, raum); for (const id in buehne.v) { buehne.v[id].da = 0; buehne.v[id].kommt = false; } } else { buehne.raum = spuren.raum = raum; if (stimmung) stimmung.raum = raum; } const s = Math.min(w * (raum.hoch ? .92 : .60), h * 1.05); schrift = new Schriftzug('Klangfarben', s, '"Old Standard TT", "Bodoni 72", Didot, Georgia, serif'); plaetzeSetzen(); lampen.ordne(raum); fries.ordne(raum); hin.style.setProperty('--mitte', Math.round(raum.fries.y + raum.fries.h + 12) + 'px');
+  const { w, h } = miss($('buehne')); raum = new Raum(w, h); richte(); L.vorlage('saal', maleSaal(raum)); aussicht(true); bild.herd = [raum.fw.x / w, 1 - raum.fries.y / h]; bild.quelle = [raum.sonne.x / w, 1 - raum.sonne.y / h, raum.feuer[0] / w, 1 - raum.feuer[1] / h];
+  if (!buehne) { buehne = new Buehne(raum, L); spuren = new Spuren(L, raum); for (const id in buehne.v) { buehne.v[id].da = 0; buehne.v[id].kommt = false; } } else { buehne.raum = spuren.raum = raum; if (stimmung) stimmung.raum = raum; } const s = Math.min(w * .60, h * 1.05); schrift = new Schriftzug('Klangfarben', s, '"Old Standard TT", "Bodoni 72", Didot, Georgia, serif'); plaetzeSetzen(); lampen.ordne(raum); fries.ordne(raum); hin.style.setProperty('--mitte', Math.round(raum.fries.y + raum.fries.h + 12) + 'px');
 }
-// Die Aussichten entstehen eine nach der anderen, damit nichts ruckelt; die gerade sichtbare zuerst
-let offeneAussichten = []; const maleAussicht = id => { offeneAussichten = offeneAussichten.filter(x => x !== id); L.vorlage(id, maleLandschaft(id, raum)); };
-function aussicht(neu) { if (neu) { const jetzt = [...new Set([bild.a.id, bild.b.id])]; offeneAussichten = Object.keys(STIMMUNG); jetzt.forEach(maleAussicht); clearTimeout(aussicht.t); } else if (offeneAussichten.length) maleAussicht(offeneAussichten[0]); if (offeneAussichten.length) aussicht.t = setTimeout(aussicht, 220); }
-let bauZeit; addEventListener('resize', () => { clearTimeout(bauZeit); bauZeit = setTimeout(() => raum && (raum.w !== innerWidth || raum.h !== innerHeight) && baue(), 180); });
-function wechsle(p) { phase = p; seit = uhr; const tief = p === 'ruhe' || p === 'stimmen' || (p === 'gewusel' && innerHeight < 500); hin.classList.toggle('tief', tief); $('leiste').classList.toggle('eng', p === 'spiel'); $('fries').classList.toggle('leise', p === 'ruhe' || p === 'stimmen' || p === 'quinten'); }
+const dichte = () => (devicePixelRatio || 1) * fenster.s, richte = () => L.groesse(raum.w, raum.h, dichte());
+function stelle([punkte, d, fein, mager]) { Object.assign(L, { punkte, dichte: d, feinst: !!fein, mager: !!mager }); if (raum) richte(); }
+// Die Aussichten entstehen eine nach der anderen und jede in drei Schritten, damit nichts ruckelt; die gerade sichtbare zuerst
+let offeneAussichten = [], inArbeit = null; const maleAussicht = id => { offeneAussichten = offeneAussichten.filter(x => x !== id); if (inArbeit?.id === id) inArbeit = null; L.vorlage(id, maleLandschaft(id, raum)); };
+function aussicht(neu) {
+  clearTimeout(aussicht.t); if (neu) { inArbeit = null; offeneAussichten = Object.keys(STIMMUNG); [...new Set([bild.a.id, bild.b.id])].forEach(maleAussicht); } else if (offeneAussichten.length) { inArbeit ||= { id: offeneAussichten[0], g: landschaft(offeneAussichten[0], raum) }; const q = inArbeit.g.next(); if (q.done) { offeneAussichten = offeneAussichten.filter(x => x !== inArbeit.id); L.vorlage(inArbeit.id, q.value); inArbeit = null; } }
+  if (offeneAussichten.length) aussicht.t = setTimeout(aussicht, 90);
+}
+let bauZeit; addEventListener('resize', () => { clearTimeout(bauZeit); bauZeit = setTimeout(() => { if (!raum) return; const { w, h } = miss($('buehne')); if (raum.w !== w || raum.h !== h) baue(); else richte(); }, 180); });
+function wechsle(p) { phase = p; seit = uhr; const tief = p === 'ruhe' || p === 'stimmen'; hin.classList.toggle('tief', tief); $('fries').classList.toggle('leise', p === 'ruhe' || p === 'stimmen' || p === 'quinten'); }
 
 // ---------------------------------------------------------------- Ablauf
 const FRUEH = ['violinen', 'floeten', 'oboen', 'saal', 'klarinetten', 'solocello'], SPAET = ['celli', 'fluegel', 'harfe', 'hoerner', 'bratschen', 'solovioline', 'kontrabass', 'trompeten', 'fagotte', 'pauken', 'posaunen', 'glocken', 'celesta', 'cembalo', 'orgel'];
 async function lade() {
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); klang = new Klang(ctx, { sparsam: klein || (navigator.deviceMemory || 8) <= 4 }); const los = $('los');
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); klang = new Klang(ctx); const los = $('los');
   await klang.load({ order: [...FRUEH, ...SPAET], erst: FRUEH.length, onBytes: a => { los.lastElementChild.style.transform = `scaleX(${a.toFixed(3)})`; }, onReady: id => { if (buehne.v[id]) buehne.v[id].kommt = true; } });
   klang.rest.then(() => { allesDa = true; }, e => { console.error(e); fehler('Ein Teil der Aufnahmen fehlt. Prüf deine Verbindung und lade die Seite neu.'); }); los.disabled = false; los.firstElementChild.textContent = 'Das Licht geht aus'; if (phase === 'laden') wechsle('titel');
 }
@@ -119,7 +125,7 @@ function winkAb() {
 }
 function zeigeEnde() {
   if (phase !== 'applaus') return; const a = auswertung(kapelle, stat.fermate), n = titel(a); $('ende').hidden = false; $('werk').textContent = n; $('angaben').textContent = `${new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}, ${minuten(a.dauer)}`; $('programm').textContent = programm(a); $('kritik').textContent = kritik(a); $('blatt').setAttribute('aria-label', `Gemälde deiner Aufführung: ${n}`); $('meldung').textContent = '';
-  const c = $('blatt'), neu = c.cloneNode(); c.replaceWith(neu); try { blatt = new Blatt(neu, kapelle, a, Math.min(2, Math.max(1.35, devicePixelRatio || 1))); blatt.name = n; blatt.start = performance.now(); } catch (e) { console.error(e); blatt = null; } wechsle('ende'); gelernt = true; kannLinien ||= kapelle.m.buch.length > 1; try { localStorage.setItem('klangfarben', kannLinien ? '4' : '2'); } catch {}
+  const c = $('blatt'), neu = c.cloneNode(); c.replaceWith(neu); try { blatt = new Blatt(neu, kapelle, a, Math.min(3, Math.max(2, dichte() * 1.25))); blatt.name = n; blatt.start = performance.now(); } catch (e) { console.error(e); blatt = null; } wechsle('ende'); gelernt = true; kannLinien ||= kapelle.m.buch.length > 1; try { localStorage.setItem('klangfarben', kannLinien ? '4' : '2'); } catch {}
 }
 $('nochmal').onclick = () => { blatt?.frei(); blatt = null; $('ende').hidden = true; jubelSoll = jubel = 0; kapelle = null; bild.a = bild.b = STIMMUNG[wahl]; bild.wechsel = 0; spuren.p = []; spuren.klang = []; klang.stille(ctx.currentTime, .3); bereit(); };
 let downloads = null; (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch {} $('speichern').hidden = !downloads; })();
@@ -139,7 +145,7 @@ function lehre() {
 }
 
 // ---------------------------------------------------------------- Zeiger auf dem Bild: Laterne beim Einspielen, Wellen im Konzert
-const cv = $('bild'), amPult = (x, y) => !!raum && Math.abs(x - raum.pult[0]) < raum.pult[2] * .75 && y > raum.pult[1] - raum.pult[2] * 1.9 && y < raum.pult[1] + raum.pult[2] * .35, wer = (x, y, grob) => raum?.treffer(x, y, grob ? 16 : 5);
+const cv = $('bild'), amPult = (x, y) => !!raum && Math.abs(x - raum.pult[0]) < raum.pult[2] * .75 && y > raum.pult[1] - raum.pult[2] * 1.9 && y < raum.pult[1] + raum.pult[2] * .35, wer = (x, y) => raum?.treffer(x, y);
 function beruehre(id, stark) { // eine Gruppe aufblühen oder vorspielen lassen
   const g = id && raum.gruppen[id]; if (phase === 'gewusel') { if (!g || !(buehne.v[id].da > .3) || !klang.has(id)) return; const st = stimmung.solo(id, ctx.currentTime); stimmung.lausche(id); stat.solo = (stat.solo || 0) + 1; if (st && fries.entdecke(st)) { stat.funde = (stat.funde || 0) + 1; hinweis(stat.funde === 6 ? 'Alle sechs gefunden. Klopf ans Pult, dann wird es still.' : `Das klingt nach ${KOMP[st].name}.`, 5); const f = raum.fries.felder[KOMP[st].i]; for (let i = 0; i < 26; i++) spuren.funke(f.x + (Math.random() - .5) * f.b, f.y + (Math.random() - .5) * f.h, misch(GOLD, WEISS, Math.random()), .9, 1.6, 60); } return; }
   if (phase !== 'spiel') return; kapelle.welle(id, stark); if (g) for (let i = 0; i < 5 + 12 * stark; i++) spuren.funke(g.x + (Math.random() - .5) * g.r * 1.3, g.y + (Math.random() - .5) * g.ry, misch(misch(buehne.v[id].farbe, GOLD, .4), WEISS, Math.random() * .6), 1.1, 1.5, 80); else for (let i = 0; i < 6; i++) spuren.funke(zeiger.x, zeiger.y, misch(GOLD, WEISS, Math.random()), 1, 1.2, 70);
@@ -147,24 +153,27 @@ function beruehre(id, stark) { // eine Gruppe aufblühen oder vorspielen lassen
 // Ein Tipp aufs Pult: am Ende der Phrase hält das Orchester inne
 function halteInne() { if (!kapelle.m.innehalten()) return; stat.gelernt.pult = 1; hinweis('Gleich hält das Orchester inne.', 3); for (let i = 0; i < 16; i++) spuren.funke(raum.pult[0], raum.pult[1] - raum.pult[2] * 1.2, misch(GOLD, WEISS, Math.random()), 1, 1.2, 80); }
 cv.addEventListener('pointerdown', e => {
-  if (zeiger.unten) return; const x = e.clientX, y = e.clientY, grob = e.pointerType !== 'mouse'; Object.assign(zeiger, { x, y, unten: true, id: e.pointerId, x0: x, y0: y, ly: y, weit: 0, grob, zuletzt: uhr }); try { cv.setPointerCapture(e.pointerId); } catch {} if (ctx && ctx.state !== 'running' && phase !== 'laden' && phase !== 'titel') ctx.resume();
+  if (zeiger.unten) return; if (e.button) return; const [x, y] = punkt(e); Object.assign(zeiger, { x, y, unten: true, id: e.pointerId, x0: x, y0: y, weit: 0, zuletzt: uhr }); try { cv.setPointerCapture(e.pointerId); } catch {} if (ctx && ctx.state !== 'running' && phase !== 'laden' && phase !== 'titel') ctx.resume();
   if (phase === 'bereit') { if (!allesDa) return; arm.druck = true; for (const id in buehne.v) buehne.v[id].soll = 1; hinweis('Loslassen, dann beginnt die Musik.'); return; } if (phase === 'fermate') { winkAb(); return; } if (phase === 'stimmen') { stimmung.fass(x, y); cv.classList.add('zieht'); return; } if (phase === 'spiel' && !linien.aktiv && frei.packe(x, y)) { zeiger.malt = true; zeiger.gruppe = null; return; } zeiger.linie = phase === 'spiel' && linien.packe(x, y); if (zeiger.linie) { zeiger.gruppe = null; cv.classList.add('zieht'); return; }
-  zeiger.gruppe = wer(x, y, grob); if (phase === 'spiel') { if (!zeiger.gruppe) { if (amPult(x, y)) halteInne(); else beruehre(null, .6); } nachWelle = uhr + .45; }
+  zeiger.gruppe = wer(x, y); if (phase === 'spiel') { if (!zeiger.gruppe) { if (amPult(x, y)) halteInne(); else beruehre(null, .6); } nachWelle = uhr + .45; }
 });
 cv.addEventListener('pointermove', e => {
-  if (zeiger.unten && e.pointerId !== zeiger.id) return; const x = e.clientX, y = e.clientY, dy = y - (zeiger.ly ?? y), dx = x - zeiger.x; Object.assign(zeiger, { x, y, ly: y, zuletzt: uhr, grob: e.pointerType !== 'mouse' }); arm.wiege = clamp(arm.wiege + dx * .01, -1, 1); if (zeiger.unten) zeiger.weit = Math.max(zeiger.weit, Math.hypot(x - zeiger.x0, y - zeiger.y0));
-  if (phase === 'stimmen') { if (zeiger.unten) stimmung.fuehr(x, y); cv.classList.toggle('greif', !zeiger.unten); return; } if (zeiger.malt) { frei.zieh(x, y); return; } if (zeiger.linie) { linien.zieh(dy, y); return; } const vor = zeiger.gruppe; zeiger.gruppe = wer(x, y, zeiger.grob); cv.classList.toggle('greif', phase === 'gewusel' && (!!zeiger.gruppe || amPult(x, y)) || phase === 'spiel' && (!!zeiger.gruppe || linien.aktiv || amPult(x, y) || frei.aktiv && y < raum.fries.y));
+  if (zeiger.unten && e.pointerId !== zeiger.id) return; const [x, y] = punkt(e), dx = x - zeiger.x, dy = y - zeiger.y; Object.assign(zeiger, { x, y, zuletzt: uhr }); arm.wiege = clamp(arm.wiege + dx * .01, -1, 1); if (zeiger.unten) zeiger.weit = Math.max(zeiger.weit, Math.hypot(x - zeiger.x0, y - zeiger.y0));
+  if (phase === 'stimmen') { if (zeiger.unten) stimmung.fuehr(x, y); cv.classList.toggle('greif', !zeiger.unten); return; } if (zeiger.malt) { frei.zieh(x, y); return; } if (zeiger.linie) { linien.zieh(dy, y); return; } const vor = zeiger.gruppe; zeiger.gruppe = wer(x, y); cv.classList.toggle('greif', phase === 'gewusel' && (!!zeiger.gruppe || amPult(x, y)) || phase === 'spiel' && (!!zeiger.gruppe || linien.aktiv || amPult(x, y) || frei.aktiv && y < raum.fries.y));
   if (phase === 'spiel' && zeiger.unten && zeiger.weit > 10 && zeiger.gruppe && (zeiger.gruppe !== vor || !zeiger.streicht)) { zeiger.streicht = true; beruehre(zeiger.gruppe, .5); nachWelle = uhr + .3; } if (zeiger.unten && spuren && Math.hypot(dx, dy) > 2 && phase === 'spiel') spuren.funke(x, y, misch(GOLD, WEISS, Math.random() * .7), .8, .9, 26);
 });
 function los(e) {
-  if (!zeiger.unten || (e && e.pointerId !== zeiger.id)) return; const kurz = zeiger.weit <= 10, auf = e?.type === 'pointerup'; Object.assign(zeiger, { unten: false, zuletzt: uhr, streicht: false }); arm.druck = false; if (phase === 'stimmen') { stimmung.lass(); cv.classList.remove('zieht'); return; } if (zeiger.malt) { zeiger.malt = false; frei.los(kurz && auf); return; } if (zeiger.linie) { zeiger.linie = false; cv.classList.remove('zieht'); linien.los(kurz && e?.type === 'pointerup', zeiger.y); if (kurz && auf && linien.art === 'solo') schalte(wer(zeiger.x, zeiger.y, zeiger.grob)); return; } if (phase === 'bereit') { if (e?.type === 'pointerup' && allesDa) beginne(); return; }
+  if (!zeiger.unten || (e && e.pointerId !== zeiger.id)) return; const kurz = zeiger.weit <= 10, auf = e?.type === 'pointerup'; Object.assign(zeiger, { unten: false, zuletzt: uhr, streicht: false }); arm.druck = false; if (phase === 'stimmen') { stimmung.lass(); cv.classList.remove('zieht'); return; } if (zeiger.malt) { zeiger.malt = false; frei.los(kurz && auf); return; } if (zeiger.linie) { zeiger.linie = false; cv.classList.remove('zieht'); linien.los(kurz && e?.type === 'pointerup', zeiger.y); if (kurz && auf && linien.art === 'solo') schalte(wer(zeiger.x, zeiger.y)); return; } if (phase === 'bereit') { if (e?.type === 'pointerup' && allesDa) beginne(); return; }
   if (phase === 'spiel' && auf && kurz && zeiger.gruppe) schalte(zeiger.gruppe);
-  if (phase === 'gewusel' && e?.type === 'pointerup' && kurz) { if (zeiger.gruppe) beruehre(zeiger.gruppe, 1); else if (amPult(zeiger.x, zeiger.y)) klopfe(); } if (zeiger.grob && phase !== 'gewusel') zeiger.gruppe = null;
+  if (phase === 'gewusel' && e?.type === 'pointerup' && kurz) { if (zeiger.gruppe) beruehre(zeiger.gruppe, 1); else if (amPult(zeiger.x, zeiger.y)) klopfe(); }
 }
 cv.addEventListener('pointerup', los); cv.addEventListener('pointercancel', los); cv.addEventListener('lostpointercapture', los); cv.addEventListener('pointerleave', () => { if (!zeiger.unten) zeiger.gruppe = null; }); cv.addEventListener('contextmenu', e => e.preventDefault());
 plaetze.addEventListener('focusin', e => { tasteGruppe = e.target.dataset.id; }); plaetze.addEventListener('focusout', () => { tasteGruppe = null; });
+// Vollbild, wo die Seite es darf
+const vollbild = () => { if (document.fullscreenEnabled) (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }; $('vollbild').hidden = !document.fullscreenEnabled; $('vollbild').onclick = vollbild;
 let taste = false; addEventListener('keydown', e => {
   if (e.repeat && phase !== 'stimmen') return; if (e.key === 'Escape' && !$('spickzettel').hidden) { spick(false); return; } const pfeil = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (e.target.closest?.('button, [role=slider]') && !(phase === 'fermate' && e.key === ' ') && !(pfeil && linien.aktiv && !e.target.closest('[role=slider]'))) return; const leer = e.key === ' ' || e.key === 'Enter';
+  if (e.key === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) { vollbild(); return; }
   if (phase === 'gewusel' && leer) klopfe(); else if (phase === 'stimmen' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) stimmung.zieh(e.key === 'ArrowUp' ? 3 : -3); else if (phase === 'bereit' && leer && allesDa) { for (const id in buehne.v) buehne.v[id].soll = 1; taste = true; arm.druck = true; hinweis('Loslassen, dann beginnt die Musik.'); } else if (phase === 'fermate' && leer) winkAb(); else if (phase === 'spiel' && pfeil && linien.taste(pfeil)) taste = 'linie'; else if (phase === 'spiel' && e.key === 'Enter') { if (!linien.bestaetige()) halteInne(); } else if (phase === 'spiel' && leer) beruehre(null, 1); else return; e.preventDefault();
 }); addEventListener('keyup', () => { linien.tasten = 0; if (taste === 'linie') taste = false; else if (taste) { taste = false; arm.druck = false; if (phase === 'bereit') beginne(); } });
 document.addEventListener('visibilitychange', () => { if (!ctx || phase === 'laden' || phase === 'titel') return; if (document.hidden) ctx.suspend(); else { ctx.resume(); letzte = performance.now(); } });
@@ -197,7 +206,7 @@ function taktstock(tv) {
 
 // ---------------------------------------------------------------- Jedes Bild
 function bildAuf(now) {
-  requestAnimationFrame(bildAuf); if (document.hidden || now - letzte < 12) return; const echt = (now - letzte) / 1000, dt = probe.dt || Math.min(.4, echt); letzte = now; uhr += dt; bremse = Math.max(Math.min(echt, .5), bremse * .96); guete(echt); if (phase === 'ende') { if (blatt && !blatt.voll) blatt.voll = blatt.weiter(clamp((now - blatt.start) / (ruhig ? 1200 : 9000)) ** 1.3); if (blatt?.voll || uhr - seit > 2.5) return; }
+  requestAnimationFrame(bildAuf); if (document.hidden || now - letzte < 9) return; const echt = (now - letzte) / 1000, dt = probe.dt || Math.min(.4, echt); letzte = now; uhr += dt; bremse = Math.max(Math.min(echt, .5), bremse * .96); if (!probe.fest && phase !== 'ende' && uhr > .8 && !offeneAussichten.length) regler.bild(echt); if (phase === 'ende') { if (blatt && !blatt.voll) blatt.voll = blatt.weiter(clamp((now - blatt.start) / (ruhig ? 1200 : 9000)) ** 1.3); if (blatt?.voll || uhr - seit > 2.5) return; }
   const t = ctx ? ctx.currentTime : 0, tv = t - (ctx?.outputLatency || 0) * .8; laut += (clamp(klang?.laut() * 5 || 0) - laut) * Math.min(1, dt * 8);
   if (kapelle) {
     const E = kapelle.ereignisse; for (let i = E.length - 1; i >= 0; i--) if (E[i].t <= tv + .015) { const e = E[i]; E[i] = E[E.length - 1]; E.pop(); klinge(e, tv); } while (stilWarten.length && stilWarten[0][1] - 1.2 <= tv) { zeigeAussicht(stilWarten.shift()[0]); }
@@ -219,7 +228,7 @@ function bildAuf(now) {
   // Bühne
   jubel += (jubelSoll - jubel) * Math.min(1, dt * 1.2); const leuchtet = tasteGruppe || (phase === 'gewusel' || phase === 'spiel' && !linien.art ? zeiger.gruppe : null); buehne.bewege(dt, spielt ? kapelle : null, leuchtet); let nr = 0;
   for (const id in buehne.v) { const v = buehne.v[id]; nr++; const darf = v.kommt && (phase === 'laden' || phase === 'titel' ? nr % 3 !== 0 : phase !== 'gewusel' || uhr - seit > (nr * 7 % 15) * .55); if (darf && v.da < 1) v.da = Math.min(1, v.da + dt * (phase === 'gewusel' ? .42 : .9)); if (v.hell) v.bunt = Math.min(1, v.bunt + dt * .9); if (v.licht > .16) { const g = raum.gruppen[id]; L.farbfleck(g.x, g.y - g.s * .2, g.r * .6, dt * v.licht * (.10 + v.akt * .55) * (.4 + .6 * v.bunt), misch(v.farbe, [.95, .74, .42], .5)); } }
-  const schwade = bild.da * bild.da * dt * .9; if (schwade > .001) for (let i = 0; i < 2; i++) { const x = raum.w * (.5 + .52 * Math.sin(uhr * (.13 + i * .05) + i * 2.6)); L.farbfleck(x, raum.h * (raum.hoch ? .42 : .46) + Math.sin(uhr * .4 + i * 2) * raum.h * .05, raum.h * .10, schwade, misch([.72, .72, .72], [1, .95, .84], bild.li)); }
+  const schwade = bild.da * bild.da * dt * .9; if (schwade > .001) for (let i = 0; i < 2; i++) { const x = raum.w * (.5 + .52 * Math.sin(uhr * (.13 + i * .05) + i * 2.6)); L.farbfleck(x, raum.h * .46 + Math.sin(uhr * .4 + i * 2) * raum.h * .05, raum.h * .10, schwade, misch([.72, .72, .72], [1, .95, .84], bild.li)); }
   arm.heb += ((phase === 'spiel' || phase === 'fermate' || arm.druck || lampen.l.some(q => q.hand) ? 1 : phase === 'stimmen' ? .4 : 0) - arm.heb) * Math.min(1, dt * 5); const [ax, ay] = taktstock(tv), fa = Math.min(1, dt * (phase === 'spiel' && !zeiger.unten ? 26 : 14)); arm.x += (ax - arm.x) * fa; arm.y += (ay - arm.y) * fa; arm.links = phase === 'spiel' ? (kapelle.f.glut - .5) * .8 + kapelle.welle_ * .5 : 0; arm.wiege *= Math.exp(-dt * 3);
   buehne.solist = phase === 'spiel' ? linien.solist : null; buehne.zeichne(uhr, st, ruhig); if (jubelSoll) buehne.verbeugung(uhr, st, uhr - jubelAb, ruhig); else if (phase !== 'laden' && phase !== 'titel') buehne.dirigent(uhr, st, arm, ruhig);
   rampe += ((phase === 'lampen' || phase === 'bereit' || spielt ? 1 : phase === 'gewusel' || phase === 'ruhe' || phase === 'stimmen' || phase === 'quinten' ? .75 : 0) - rampe) * Math.min(1, dt * 1.6); buehne.publikum(uhr, st, jubel, ruhig, clamp(1 - rampe * 1.5) * clamp(bild.werden * 3 - 1.6));
@@ -227,39 +236,29 @@ function bildAuf(now) {
   bild.mitte = () => { spuren.male(tv, dt, laut, bild.wi); if (bild.werden > .5 && !ruhig) spuren.regen(uhr, bild.wi, bild.li, bild.gl); };
   bild.oben = () => {
     fries.male(L, uhr); if (phase === 'gewusel') laterne(dt); if (tasteGruppe) spuren.kranz(raum.gruppen[tasteGruppe], GOLD, uhr, .9); if (stimmung) stimmung.male(L, farben); if (phase === 'spiel') { kapelle.vorn.forEach((id, i) => spuren.kranz(raum.gruppen[id], i ? [.80, .88, 1] : GOLD, uhr, i ? .5 : .72)); frei.male(L, farben, spuren, ruhig); linien.male(L, farben, spuren, ruhig); } lampen.male(L, uhr, dt, rampe);
-    const raus = phase !== 'laden' && phase !== 'titel'; schriftAn = clamp(schriftAn + (raus ? -dt * 1.5 : bild.werden > .35 ? dt * .5 : 0)); if (schriftAn > .01) schrift.male(L, (raum.w - schrift.w) / 2, raum.h * (raum.hoch ? .205 : .205) - schrift.h * .5, raus ? schriftAn * .75 : schriftAn, uhr, ruhig);
+    const raus = phase !== 'laden' && phase !== 'titel'; schriftAn = clamp(schriftAn + (raus ? -dt * 1.5 : bild.werden > .35 ? dt * .5 : 0)); if (schriftAn > .01) schrift.male(L, (raum.w - schrift.w) / 2, raum.h * .205 - schrift.h * .5, raus ? schriftAn * .75 : schriftAn, uhr, ruhig);
   };
   L.male(uhr, dt, bild); beschildere(leuchtet);
 }
 // Beim Einspielen führt der Zeiger ein warmes Licht durch den dunklen Saal
 const lat = { x: 0, y: 0, an: 0 };
 function laterne(dt) {
-  const da = zeiger.x && uhr - zeiger.zuletzt < 9; lat.an += ((da ? 1 : 0) - lat.an) * Math.min(1, dt * 2.5); if (lat.an < .03) { lat.x = zeiger.x; lat.y = zeiger.y; return; } const f = Math.min(1, dt * 11), hoch = zeiger.grob ? raum.h * .055 : 0; lat.x += (zeiger.x - lat.x) * f; lat.y += (zeiger.y - hoch - lat.y) * f; const e = Math.max(.7, Math.sqrt(raum.w * raum.h) / 930), g = lat.an * (zeiger.gruppe ? 1 : .7);
+  const da = zeiger.x && uhr - zeiger.zuletzt < 9; lat.an += ((da ? 1 : 0) - lat.an) * Math.min(1, dt * 2.5); if (lat.an < .03) { lat.x = zeiger.x; lat.y = zeiger.y; return; } const f = Math.min(1, dt * 11); lat.x += (zeiger.x - lat.x) * f; lat.y += (zeiger.y - lat.y) * f; const e = Math.max(.7, Math.sqrt(raum.w * raum.h) / 930), g = lat.an * (zeiger.gruppe ? 1 : .7);
   L.farbfleck(lat.x, lat.y, 62 * e, dt * 2.6 * g, [1, .78, .42]); for (let r = 0; r < 3; r++) { const n = [6, 11, 15][r], R = [4, 11, 22][r] * e * (.9 + .1 * Math.sin(uhr * 6 + r)); for (let i = 0; i < n; i++) { const w = i / n * 6.283 + uhr * [.8, -.5, .3][r]; L.strich(lat.x + Math.cos(w) * R, lat.y + Math.sin(w) * R, r === 2 ? w : w + 1.57, [11, 12, 10][r] * e, [8, 5.5, 3][r] * e, .4, (i * .137) % 1, 1, ...misch(r ? [1, .74, .32] : [1, .97, .84], WEISS, (i * 37 % 10) / 18), g * [1, .9, .6][r]); } }
 }
 let farben = {};
 function beschildere(id) {
-  if (phase === 'spiel' && stat.schild && uhr < stat.schild.bis && (!id || zeiger.grob)) id = stat.schild.id; if (!id || !(phase === 'gewusel' || phase === 'spiel') || (phase === 'gewusel' && !(buehne.v[id].da > .3))) { ohneSchild(); return; }
-  const g = raum.gruppen[id]; zeigeSchild(g.x, (zeiger.unten && zeiger.grob ? Math.min(g.y - g.ry * 1.06, zeiger.y - 64) : g.y - g.ry * 1.06), SEC[id].name, phase === 'gewusel' ? (stimmung?.solist === id ? 'solo' : '') : zusatz(id));
-}
-
-// Bildgüte an das Gerät anpassen. Bringt weniger Auflösung nichts, bremst nicht die Grafik, sondern z. B. der Stromsparmodus.
-// Ohne Grafikkarte wird mager gemalt: gröber und ohne den letzten Wisch, dafür noch flüssig genug zum Dirigieren.
-const G = { z: [], t: 0, vor: 0, umsonst: 0, start: 1, ruhig: 0, fertig: false };
-function guete(dt) {
-  if (probe.fest || G.fertig || dt > 1.5 || uhr < .8 || phase === 'ende') return; G.z.push(dt); G.t += dt; if (G.z.length < 45 && (G.t < 1.6 || G.z.length < 4)) return;
-  const z = G.z.sort((a, b) => a - b), k = Math.max(1, Math.floor(z.length * .85)); let m = 0; for (let i = 0; i < k; i++) m += z[i] / k; G.z = []; G.t = 0; const setze = (g, d) => { L.guete = g; L.dichte = d; L.groesse(raum.w, raum.h, Math.min(devicePixelRatio || 1, 2)); };
-  if (G.vor) { if (m > G.vor * .86 && m < .045) G.umsonst++; else { G.umsonst = 0; G.start = L.guete; } }
-  if (m > .0245 && L.guete > (m > .05 ? .1 : .3) && G.umsonst < 4) { G.vor = m; const g = Math.max(.1, L.guete * (m > .07 ? .5 : .78)); if (m > .05 && g < .32) L.mager = true; setze(g, Math.max(L.mager ? .4 : .55, L.dichte * (m > .07 ? .78 : .92))); return; }
-  if (G.umsonst >= 3) { L.mager = false; setze(Math.min(1, G.start * .9), 1); G.fertig = true; return; } G.vor = 0; if (m < .0175 && L.guete < 1 && ++G.ruhig > 16) { G.ruhig = 0; if (G.hoch) G.fertig = true; else { G.hoch = true; L.mager = false; setze(Math.min(1, L.guete * 1.25), Math.min(1, L.dichte * 1.1)); } }
+  if (phase === 'spiel' && stat.schild && uhr < stat.schild.bis && !id) id = stat.schild.id; if (!id || !(phase === 'gewusel' || phase === 'spiel') || (phase === 'gewusel' && !(buehne.v[id].da > .3))) { ohneSchild(); return; }
+  const g = raum.gruppen[id]; zeigeSchild(g.x, g.y - g.ry * 1.06, SEC[id].name, phase === 'gewusel' ? (stimmung?.solist === id ? 'solo' : '') : zusatz(id));
 }
 
 const probe = { dt: +frage.get('dt') || 0, fest: frage.has('fest') };
 (async () => {
   try { const v = +localStorage.getItem('klangfarben') || 0; gelernt = v >= 2; kannLinien = v >= 4; } catch {} try { await Promise.race([Promise.all([document.fonts.load('700 80px "Old Standard TT"', 'Klangfarben'), document.fonts.load('17px "Old Standard TT"')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
-  try { L = new Leinwand(cv); if (frage.has('klein')) { L.guete = +frage.get('klein'); L.dichte = .6; } baue(); } catch (e) { console.error(e); fehler(e.message === 'webgl2' ? 'Dieser Browser kann das Gemälde leider nicht malen, ihm fehlt WebGL 2. In einem aktuellen Chrome, Safari, Edge oder Firefox klappt es.' : 'Beim Aufbauen des Saals ist etwas schiefgegangen. Lade die Seite bitte neu.'); return; }
+  if (telefon()) { fehler('Dieses Orchester braucht eine große Bühne. Öffne das Spiel bitte am Computer.'); return; }
+  try { L = new Leinwand(cv); regler = new Guete(L.gl, () => raum.w * raum.h * Math.max(1.5, dichte()) ** 2, stelle); const k = +frage.get('klein'); stelle(k ? [k * 1.75e6, .6, k > .3, k < .06] : STUFEN[regler.n]); baue(); } catch (e) { console.error(e); fehler(e.message === 'webgl2' ? 'Dieser Browser kann das Gemälde leider nicht malen, ihm fehlt WebGL 2. In einem aktuellen Chrome, Safari, Edge oder Firefox klappt es.' : 'Beim Aufbauen des Saals ist etwas schiefgegangen. Lade die Seite bitte neu.'); return; }
   for (const id in buehne.v) farben[id] = misch(buehne.v[id].farbe, [.86, .68, .40], .3); arm.x = raum.w * .62; arm.y = raum.h * .4; letzte = performance.now(); requestAnimationFrame(bildAuf);
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fehler('Die Grafik ist eingeschlafen. Lade die Seite neu, dann geht es weiter.'); });
   try { await lade(); } catch (e) { console.error(e); fehler('Die Aufnahmen des Orchesters konnten nicht geladen werden. Prüf deine Verbindung und lade die Seite neu.'); }
-  if (frage.has('probe')) window.probe = { probe, bild, soll, stat, zeiger, lampen, fries, linien, frei, schalte, KOMPONISTEN, get phase() { return phase; }, get allesDa() { return allesDa; }, get kapelle() { return kapelle; }, get stimmung() { return stimmung; }, get raum() { return raum; }, L, ctx, klang, buehne, spuren, beginne, bereit, klopfe, lampenprobe, zeigeEnde, get blatt() { return blatt; }, get uhr() { return uhr; } };
+  if (frage.has('probe')) window.probe = { probe, bild, soll, stat, zeiger, lampen, fries, linien, frei, schalte, KOMPONISTEN, get phase() { return phase; }, get allesDa() { return allesDa; }, get kapelle() { return kapelle; }, get stimmung() { return stimmung; }, get raum() { return raum; }, L, regler, STUFEN, stelle, fenster, ctx, klang, buehne, spuren, beginne, bereit, klopfe, lampenprobe, zeigeEnde, get blatt() { return blatt; }, get uhr() { return uhr; } };
 })();

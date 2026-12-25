@@ -3,6 +3,7 @@
 
 import { GEFUEHLE, KOMPONISTEN } from './besetzung.js';
 import { hex, misch } from './saal.js';
+import { fenster, punkt } from './fenster.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const MESSING = hex('#c18a3a'), MHELL = hex('#ffe3a0'), MTIEF = hex('#4a2c16'), HELL = [1, .97, .86], STUFE = { glut: ['zart', 'warm', 'lodernd', 'gewaltig'], wind: ['ruhig', 'bewegt', 'stürmisch'], licht: ['dunkel', 'dämmrig', 'hell', 'strahlend'], dampf: ['klar', 'dunstig', 'verhangen', 'entrückt'], sehn: ['streng', 'gefasst', 'innig', 'schwärmend'] };
@@ -17,15 +18,15 @@ export class Lampen {
       const e = document.createElement('div'); e.className = 'lampe'; e.tabIndex = -1; e.dataset.id = g.id; for (const [k, v] of Object.entries({ role: 'slider', 'aria-label': `${g.name}, von ${g.von} bis ${g.bis}`, 'aria-orientation': 'vertical', 'aria-valuemin': 0, 'aria-valuemax': 100 })) e.setAttribute(k, v);
       e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = g.name; ort.append(e); const q = { ...g, i, e, v: 0, z: 0, an: 0, brennt: false, hand: false, ueber: 0, F: FLAMME[g.id].map(hex), ph: i * 1.7, ruf: 0 };
       e.addEventListener('pointerdown', ev => { if (!q.brennt || q.hand) return; ev.preventDefault(); e.focus({ preventScroll: true }); try { e.setPointerCapture(ev.pointerId); } catch {} Object.assign(q, { hand: true, pid: ev.pointerId, y0: ev.clientY, v0: q.v, weit: 0 }); e.classList.add('hand'); fass(q); });
-      e.addEventListener('pointermove', ev => { if (!q.hand || ev.pointerId !== q.pid) return; q.weit = Math.max(q.weit, Math.abs(ev.clientY - q.y0)); if (q.weit < 5) return; this.setze(q.id, q.v0 + (q.y0 - ev.clientY) / (this.hub * .92)); zieh(q); });
-      const ende = ev => { if (!q.hand || ev.pointerId !== q.pid) return; q.hand = false; e.classList.remove('hand'); if (q.weit < 5 && ev.type === 'pointerup') { const y = this.R.lampen[i].y - ev.clientY; if (y > 2) { this.setze(q.id, y / this.hub - .12); zieh(q); } } los(q); };
-      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, ende); e.addEventListener('pointerenter', () => (q.maus = true)); e.addEventListener('pointerleave', () => (q.maus = false));
+      e.addEventListener('pointermove', ev => { if (!q.hand || ev.pointerId !== q.pid) return; q.weit = Math.max(q.weit, Math.abs(ev.clientY - q.y0)); if (q.weit < 5) return; this.setze(q.id, q.v0 + (q.y0 - ev.clientY) / fenster.s / (this.hub * .92)); zieh(q); });
+      const ende = ev => { if (!q.hand || ev.pointerId !== q.pid) return; q.hand = false; e.classList.remove('hand'); if (q.weit < 5 && ev.type === 'pointerup') { const y = this.R.lampen[i].y - punkt(ev)[1]; if (y > 2) { this.setze(q.id, y / this.hub - .12); zieh(q); } } los(q); };
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, ende); e.addEventListener('pointerenter', () => (q.maus = true)); e.addEventListener('pointerleave', () => (q.maus = false)); e.addEventListener('wheel', ev => { if (!q.brennt || !ev.deltaY) return; ev.preventDefault(); this.setze(q.id, q.v - clamp(ev.deltaY * (ev.deltaMode ? 24 : 1), -120, 120) * .0006); fass(q); zieh(q); clearTimeout(q.zeit); q.zeit = setTimeout(() => los(q), 500); }, { passive: false }); // auch das Mausrad dreht die Flamme
       e.addEventListener('keydown', ev => { const s = { ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05, PageUp: .2, PageDown: -.2 }[ev.key], v = ev.key === 'Home' ? 0 : ev.key === 'End' ? 1 : s ? q.v + s : null; if (v == null || !q.brennt) return; ev.preventDefault(); this.setze(q.id, v); zieh(q); clearTimeout(q.zeit); q.zeit = setTimeout(() => los(q), 700); });
       return q;
     });
     this.id = Object.fromEntries(this.l.map(q => [q.id, q]));
   }
-  ordne(R) { this.R = R; this.hub = R.lampen[0].hub; for (const q of this.l) { const p = R.lampen[q.i], o = Math.max(0, p.y - p.hub - 34); Object.assign(q.e.style, { left: p.x - p.b / 2 + 'px', width: p.b + 'px', top: o + 'px', height: R.h - o + 'px' }); } }
+  ordne(R) { this.R = R; this.hub = R.lampen[0].hub; for (const q of this.l) { const p = R.lampen[q.i], o = p.y - p.hub - 34; Object.assign(q.e.style, { left: p.x - p.b / 2 + 'px', width: p.b + 'px', top: o + 'px', height: R.h - o + 'px' }); } }
   entzuende(id, v) { const q = this.id[id]; q.brennt = true; q.e.tabIndex = 0; q.e.classList.add('an'); this.setze(id, v); }
   loesche() { for (const q of this.l) { q.brennt = false; q.hand = false; q.ruf = 0; q.e.tabIndex = -1; q.e.classList.remove('an', 'hand'); } }
   setze(id, v) { const q = this.id[id]; q.v = clamp(v); this._sage(q); }

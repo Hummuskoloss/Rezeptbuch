@@ -35,8 +35,8 @@ export const KOMPONISTEN = [
   { id: 'chopin', name: 'Chopin', jahre: '1810 bis 1849' },
   { id: 'tschaikowski', name: 'Tschaikowski', jahre: '1840 bis 1893' },
   { id: 'debussy', name: 'Debussy', jahre: '1862 bis 1918' },
-  { id: 'glass', name: 'Philip Glass', kurz: 'Glass', jahre: 'geboren 1937' },
-  { id: 'frei', name: 'Freies Spiel', kurz: 'Frei', wen: 'das freie Spiel', bei: 'im freien Spiel', von: 'vom freien Spiel', zu: 'zum freien Spiel', jahre: 'deine eigene Musik' },
+  { id: 'glass', name: 'Philip Glass', jahre: 'geboren 1937' },
+  { id: 'frei', name: 'Freies Spiel', wen: 'das freie Spiel', bei: 'im freien Spiel', von: 'vom freien Spiel', zu: 'zum freien Spiel', jahre: 'deine eigene Musik' },
 ];
 export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i, wen: k.wen || k.name, bei: k.bei || 'bei ' + k.name, von: k.von || 'von ' + k.name, zu: k.zu || 'zu ' + k.name })]));
 // So stehen die Flammen, wenn man das Einstimmen überspringt: Jeder Komponist beginnt mit seinem bekanntesten Stück, wie es in den Noten steht

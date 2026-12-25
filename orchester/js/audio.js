@@ -25,7 +25,7 @@ const PLACES = {
   orgel: { pan: 0, tiefe: .95, breite: .4, g: .7, hz: [1800, 10000] },
 };
 // Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher; auf Handys alle bis auf die hellsten
-const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal']), GANZ = new Set(['glocken', 'cembalo', 'celesta']), MONO = new Set(['fluegel', 'hoerner', 'trompeten', 'posaunen', 'kontrabass']);
+const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal']);
 const MAXV = { harfe: 26, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5, solocello: 5, schwebe: 9 };
 const REIHUM = new Set(['spic', 'pizz']); // bei kurzen Tönen sind die beiden Lagen zwei verschiedene Bogenstriche, keine Lautstärken
 
@@ -34,16 +34,20 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export const levelGain = v => (v <= .004 ? 0 : 10 ** ((-25 + 25 * Math.pow(v, .8)) / 20));
 
-function halfband(src) {
-  const T = 15, taps = [];
-  for (let k = 1; k <= T; k += 2) taps.push([k, Math.sin(Math.PI * k / 2) / (Math.PI * k) * (.54 + .46 * Math.cos(Math.PI * k / (T + 1)))]);
-  const n = src.length >> 1, out = new Float32Array(n);
-  for (let i = T; i < n - T; i++) {
-    const c = i * 2; let s = src[c] * .5;
-    for (const [k, h] of taps) s += h * (src[c - k] + src[c + k]);
-    out[i] = s;
-  }
+// Halbe Abtastrate für Instrumente ohne Höhen: ein Filter mit acht Gewichten je Seite, ausgeschrieben, weil es über Millionen Punkte läuft
+const [H1, H3, H5, H7, H9, H11, H13, H15] = [1, 3, 5, 7, 9, 11, 13, 15].map(k => Math.sin(Math.PI * k / 2) / (Math.PI * k) * (.54 + .46 * Math.cos(Math.PI * k / 16)));
+function halfband(x) {
+  const n = x.length >> 1, out = new Float32Array(n);
+  for (let i = 15, c = 30; i < n - 15; i++, c += 2) out[i] = x[c] * .5 + H1 * (x[c - 1] + x[c + 1]) + H3 * (x[c - 3] + x[c + 3]) + H5 * (x[c - 5] + x[c + 5]) + H7 * (x[c - 7] + x[c + 7]) + H9 * (x[c - 9] + x[c + 9]) + H11 * (x[c - 11] + x[c + 11]) + H13 * (x[c - 13] + x[c + 13]) + H15 * (x[c - 15] + x[c + 15]);
   return out;
+}
+// Fouriertransformation an Ort und Stelle, Winkel und Reihenfolge aus Tabellen
+function fourier(N) {
+  const C = new Float64Array(N / 2), S = new Float64Array(N / 2), U = new Uint32Array(N); for (let i = 0; i < N / 2; i++) { C[i] = Math.cos(2 * Math.PI * i / N); S[i] = -Math.sin(2 * Math.PI * i / N); } for (let i = 1; i < N; i++) U[i] = U[i >> 1] >> 1 | (i & 1 ? N >> 1 : 0);
+  return (re, im) => {
+    for (let i = 1; i < N; i++) { const j = U[i]; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let h = 1, z = N >> 1; h < N; h <<= 1, z >>= 1) for (let a = 0; a < N; a += h << 1) for (let k = 0, w = 0; k < h; k++, w += z) { const i = a + k, j = i + h, x = re[j] * C[w] - im[j] * S[w], y = re[j] * S[w] + im[j] * C[w]; re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y; }
+  };
 }
 
 // Der Nachhall eines großen Saals: dichtes Rauschen, das in jeder Tonlage anders lange ausklingt, links und rechts unabhängig.
@@ -60,8 +64,8 @@ function saalantwort(ctx, { sek, vor, auf, rt, ton }) {
 }
 
 export class Klang {
-  constructor(ctx, { sparsam = false } = {}) {
-    this.ctx = ctx; this.sparsam = sparsam; this.inst = {}; this.voices = {}; this.bus = {}; this.rr = 0;
+  constructor(ctx) {
+    this.ctx = ctx; this.inst = {}; this.voices = {}; this.bus = {}; this.rr = 0;
     const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, tief = (typ, hz, db) => { const f = ctx.createBiquadFilter(); f.type = typ; f.frequency.value = hz; if (db != null) f.gain.value = db; else f.Q.value = .4; return f; };
     this.musik = g(.5); this.hallIn = g(1); this.hallOut = g(1); this.fernOut = g(0); this.trocken = g(1); this.raum = g(1); this.schleier = tief('lowpass', 18000); this.luft = tief('highshelf', 6500, -.5); this.glut = tief('peaking', 330, 0); this.glut.Q.value = .5; this.hallTon = tief('lowpass', 16000);
     const c = this.comp = ctx.createDynamicsCompressor(); c.threshold.value = -17; c.knee.value = 20; c.ratio.value = 1.9; c.attack.value = .03; c.release.value = .4;
@@ -108,7 +112,7 @@ export class Klang {
     const x = full.getChannelData(0), sr = full.sampleRate; let k = 0, m = 0;
     for (let i = 0; i < sr * .45; i++) { const a = Math.abs(x[i]); if (a > m) { m = a; k = i; } }
     const off = k / sr - .2; // jeder Browser schneidet MP3-Anfänge anders, das Klicksignal zeigt den wahren Versatz
-    const halb = sr > 40000 && (HALB.has(name) || (this.sparsam && !GANZ.has(name))), ein = this.idx[name].k === 1 || full.numberOfChannels < 2 || (this.sparsam && MONO.has(name));
+    const halb = sr > 40000 && HALB.has(name), ein = this.idx[name].k === 1 || full.numberOfChannels < 2;
     let buf = full; if (halb || (ein && full.numberOfChannels > 1)) {
       const kan = ein ? 1 : 2, n = halb ? full.length >> 1 : full.length; buf = ctx.createBuffer(kan, n, halb ? sr / 2 : sr); for (let c = 0; c < kan; c++) { let q = full.getChannelData(c); if (ein && full.numberOfChannels > 1 && this.idx[name].k !== 1) { const p = full.getChannelData(1), z = new Float32Array(q.length); for (let i = 0; i < z.length; i++) z[i] = (q[i] + p[i]) * .62; q = z; } buf.copyToChannel(halb ? halfband(q) : q, c); }
     }
@@ -125,7 +129,7 @@ export class Klang {
   _raum() {
     const ctx = this.ctx, falt = o => { const c = ctx.createConvolver(); c.normalize = false; c.buffer = saalantwort(ctx, o); return c; };
     this.conv = falt({ sek: 2.7, vor: .016, auf: .02, rt: [2.4, 2.35, 2.25, 2.1, 1.95, 1.6, 1.1, .65], ton: [-2, -1, 0, 0, -.5, -2, -5.5, -11] }); this.hallMix.connect(this.conv); this.conv.connect(this.hallOut);
-    if (!this.sparsam) { this.fern = falt({ sek: 5.4, vor: .04, auf: .11, rt: [5, 5, 4.8, 4.4, 3.6, 2.4, 1.2, .6], ton: [-4, -1, 0, 0, -2, -7, -14, -22] }); this.hallMix.connect(this.fern); this.fern.connect(this.fernOut); }
+    this.fern = falt({ sek: 5.4, vor: .04, auf: .11, rt: [5, 5, 4.8, 4.4, 3.6, 2.4, 1.2, .6], ton: [-4, -1, 0, 0, -2, -7, -14, -22] }); this.hallMix.connect(this.fern); this.fern.connect(this.fernOut);
   }
   // Dampf rückt alles hinter einen Schleier: Die Kanten verschwinden, der Klang wandert langsam in sich, und der Saal bleibt dabei fast so trocken wie zuvor.
   // saal unter 1 ist ein kleinerer Raum mit weniger Nachhall, glanz hebt oder senkt die Höhen (dB)
@@ -140,13 +144,16 @@ export class Klang {
   // Ein Schleier aus Flageoletten für den Dampf, aus den echten Geigen gewonnen: Ihr Obertonbild bleibt, der Bogenstrich löst sich auf (Phasen zufällig, Ränder schließen nahtlos)
   async _schwebe() {
     const I = this.inst.violinen; if (!I || this.inst.schwebe) return; const ctx = this.ctx, sr = I.buf.sampleRate, N = sr > 30000 ? 16384 : 8192, hop = N / 4, L = hop * Math.round(sr * 5.5 / hop), Z = I.arts.sus[0].filter(z => z.m > 72), buf = ctx.createBuffer(2, L * Z.length, sr), zonen = [], fen = Float32Array.from({ length: N }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / N));
-    const fft = (re, im) => { for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= N; l <<= 1) { const w = -2 * Math.PI / l, h = l >> 1; for (let k = 0; k < h; k++) { const c = Math.cos(w * k), s = Math.sin(w * k); for (let i = k; i < N; i += l) { const j = i + h, x = re[j] * c - im[j] * s, y = re[j] * s + im[j] * c; re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y; } } } };
+    const fft = fourier(N), re = new Float32Array(N), im = new Float32Array(N), pause = () => new Promise(r => (typeof document !== 'undefined' && !(ctx instanceof OfflineAudioContext) ? setTimeout(r) : r()));
     for (const [n, z] of Z.entries()) {
       const x = I.buf.getChannelData(0), von = Math.round((z.ls + I.off) * sr), weit = Math.max(1, Math.round((z.le - z.ls) * sr) - N), f0 = 440 * 2 ** ((z.m - 69) / 12), B = [];
-      for (let a = 0; a < 6; a++) { const re = new Float32Array(N), im = new Float32Array(N), o = von + Math.round(weit * a / 5); for (let i = 0; i < N; i++) re[i] = (x[o + i] || 0) * fen[i]; fft(re, im); const m = new Float32Array(N / 2); for (let i = 1; i < N / 2; i++) { const h = i * sr / N / f0; m[i] = h < .7 ? 0 : Math.hypot(re[i], im[i]) * Math.min(1, h ** -.9); } B.push(m); await 0; }
-      for (let c = 0; c < 2; c++) {
-        const y = buf.getChannelData(c), s0 = n * L; for (let a = 0; a * hop < L; a++) { const m = B[(a * 5 + c * 2) % 6], re = new Float32Array(N), im = new Float32Array(N); for (let i = 1; i < N / 2; i++) { const w = Math.random() * 6.2832; re[i] = m[i] * Math.cos(w); im[i] = m[i] * Math.sin(w); re[N - i] = re[i]; im[N - i] = -im[i]; } fft(re, im); for (let i = 0; i < N; i++) y[s0 + (a * hop + i) % L] += re[i] * fen[i]; if (!(a % 6)) await new Promise(r => (typeof document !== 'undefined' && !(ctx instanceof OfflineAudioContext) ? setTimeout(r) : r())); }
-        let q = 0; for (let i = 0; i < L; i++) q += y[s0 + i] ** 2; q = .085 / Math.sqrt(q / L + 1e-20); for (let i = 0; i < L; i++) y[s0 + i] *= q;
+      for (let a = 0; a < 6; a++) { const o = von + Math.round(weit * a / 5); for (let i = 0; i < N; i++) re[i] = (x[o + i] || 0) * fen[i]; im.fill(0); fft(re, im); const m = new Float32Array(N / 2); for (let i = 1; i < N / 2; i++) { const h = i * sr / N / f0; m[i] = h < .7 ? 0 : Math.hypot(re[i], im[i]) * Math.min(1, h ** -.9); } B.push(m); } await pause();
+      // Links und rechts sind zwei reelle Klänge: Einer reist im Realteil, der andere im Imaginärteil derselben Transformation
+      const s0 = n * L, Y = [buf.getChannelData(0), buf.getChannelData(1)]; for (let a = 0; a * hop < L; a++) {
+        const p = B[a * 5 % 6], q = B[(a * 5 + 2) % 6]; re[0] = im[0] = re[N / 2] = im[N / 2] = 0; for (let i = 1; i < N / 2; i++) { const v = Math.random() * 6.2832, w = Math.random() * 6.2832, a1 = p[i] * Math.cos(v), b1 = p[i] * Math.sin(v), a2 = q[i] * Math.cos(w), b2 = q[i] * Math.sin(w); re[i] = a1 - b2; im[i] = b1 + a2; re[N - i] = a1 + b2; im[N - i] = a2 - b1; }
+        fft(re, im); for (let i = 0; i < N; i++) { const j = s0 + (a * hop + i) % L; Y[0][j] += re[i] * fen[i]; Y[1][j] += im[i] * fen[i]; } if (!(a % 5)) await pause();
+      }
+      for (const y of Y) { let q = 0; for (let i = 0; i < L; i++) q += y[s0 + i] ** 2; q = .085 / Math.sqrt(q / L + 1e-20); for (let i = 0; i < L; i++) y[s0 + i] *= q;
       } zonen.push({ a: 'sus', l: 0, m: z.m, s: n * L / sr, d: L / sr, ls: n * L / sr, le: (n + 1) * L / sr });
     }
     this.inst.schwebe = { buf, off: 0, arts: { sus: [zonen] } };

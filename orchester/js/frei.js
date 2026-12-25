@@ -33,7 +33,7 @@ export class Frei {
   get ort() { const s = this.schlaege[0]; return s && s.t <= this.t ? { takt: s.takt, x: s.takt % 4 * JE + (s.b + clamp((this.t - s.t) / s.d)) * 2 } : null; } // wo das Licht gerade steht
 
   // ---- Hand
-  _feld() { const b = this.raum.bogen, u = b.u - 14, o = Math.max(this.raum.w < 480 ? 122 : 30, Math.min(b.o, u - 88)), w = this.raum.w; return { o, u, x0: w * .05, x1: w * .95 }; }
+  _feld() { const b = this.raum.bogen, u = b.u - 14, o = Math.max(30, Math.min(b.o, u - 88)), w = this.raum.w; return { o, u, x0: w * .05, x1: w * .95 }; }
   _x(i) { const F = this._feld(); return F.x0 + (F.x1 - F.x0) * i / SCHRITTE; }
   _y(m) { const F = this._feld(), [lo, hi] = this._lage(); return F.u - (F.u - F.o) * (.06 + .88 * clamp((m - lo) / (hi - lo))); }
   _ab(x, y) { const F = this._feld(); return [clamp(Math.floor((x - F.x0) / (F.x1 - F.x0) * SCHRITTE), 0, SCHRITTE - 1), clamp(((F.u - y) / (F.u - F.o) - .06) / .88)]; }

@@ -38,10 +38,10 @@ export function kritik(a) { // nur, was wirklich zu hören war
 }
 
 const W = 1080, H = 720, Y0 = H * .52; // Bildmaß und Horizont
-const ort = (cx, sx = cx) => ({ w: W, h: H, hoch: false, zugNah: true, horizont: Y0, sonne: { x: sx, y: Y0 - H * .19 }, fw: { x: cx, y: Y0 }, wand: { b: H * .46, o: H * .04, u: H * .68 }, bogen: { x: cx, b: H * .37, o: H * .07, u: H * .68 } });
+const ort = (cx, sx = cx) => ({ w: W, h: H, zugNah: true, horizont: Y0, sonne: { x: sx, y: Y0 - H * .19 }, fw: { x: cx, y: Y0 }, wand: { b: H * .46, o: H * .04, u: H * .68 }, bogen: { x: cx, b: H * .37, o: H * .07, u: H * .68 } });
 
 // Das Gemälde: Zeit läuft von links nach rechts. Die Aussichten der besuchten Komponisten gehen ineinander über,
-// darüber liegen Regen, Feuer und Dampf, wie die Lampen sie befohlen haben, die Melodie als goldenes Band und der Schlussakkord als Sonne.
+// darüber liegen Regen, Feuer und Dampf, wie die Lampen sie befohlen haben, die Melodie als feines Glimmen und der Schlussakkord als Sonne.
 export class Blatt {
   constructor(canvas, d, a, dpr) {
     const L = this.L = new Leinwand(canvas), r = wuerfel(Math.round(a.dauer * 1000) || 7), z = (p, q) => p + (q - p) * r(); L.max = 5200; L.blatt(W, H, dpr); this.warte = [];
