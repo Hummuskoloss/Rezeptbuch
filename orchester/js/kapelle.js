@@ -64,6 +64,7 @@ export class Kapelle {
   }
   _dauer() { // Zeitmaß mit Atem: Phrasen drängen in der Mitte und lassen sich am Ende Zeit. Dazu die Fermaten der Partitur
     const f = this.f, N = this.werk, n = N.n, je = 60 / N.tempo(f), allein = this.m.vamp || this.m.solo, r = N.rubato * f.sehn * (1 - .55 * f.wind), takt = mod(this.takt - N.lied, 8), p = (takt + this.b / n) / 8, q = (takt % 4 + this.b / n) / 4; let x = 1 + r * (.05 - .11 * Math.sin(Math.PI * p)); if (p > .955) x += r * .24; else if (q > .93) x += r * .1; if (n === 3) x *= 1 + r * [-.07, .08, -.01][this.b];
+    if (!allein) x /= 1 + (dynamik(N.fluss, this.takt + this.b / n) - 1) * (.6 + .57 * f.sehn); if (N.atem) x *= 1 + (N.atem[this.b] - 1) * f.sehn * 1.43 * (1 - .55 * f.wind);
     if (!allein && N.dehn?.[this.takt]) x *= N.dehn[this.takt][this.b]; if (this.m.bremst(this.takt, (n - this.b) * je)) x *= 1.04 + .2 * ((this.b + 1) / n) ** 2; return je * x;
   }
   // Licht und Wind rufen ein anderes Stück desselben Komponisten auf. Es beginnt an einer Taktgrenze, wenn das alte eine Weile Zeit hatte
@@ -78,7 +79,7 @@ export class Kapelle {
   // Lautstärken: Glut gibt den Grund, Sehnsucht lässt die Phrasen schwellen, Berührungen schlagen Wellen
   _pegel(t, tau) {
     const f = this.f, mx = this.werk?.mix || {}, n = this.werk?.n || 4, p = (mod(this.takt - (this.werk?.lied || 0), 8) + this.b / n) / 8, bogen = this.phase === 'fermate' ? 0 : f.sehn * .11 * (Math.sin(Math.PI * p) - .35), P = this.pegel_ = .37 + .42 * f.glut ** .9 - (this.werk?.dick || 0) * f.glut * f.wind + (this.werk?.kraft || 0) * (1 - f.glut) + bogen + this.welle_ * .13;
-    for (const id in this.klang.bus) { const v = clamp(P + (mx[id] || 0) + (this.extra[PLATZ[id] || id] || 0) * .2 + this.m.pegel(id), .05, 1), b = this.klang.bus[id]; if (Math.abs(b.level - v) > .008) this.klang.level(id, v, t, tau); }
+    for (const id in this.klang.bus) { const v = clamp(P + (mx[id] || 0) + (this.extra[PLATZ[id] || id] || 0) * .2 + this.m.pegel(id), .05, 1), b = this.klang.bus[id]; if (Math.abs(b.level - v) > .008) this.klang.level(id, v, t, tau); this.klang.matt?.(id, (this.werk?.matt?.[id] || 0) * (1 - .75 * f.glut), t); }
     const d = f.dampf, W = this.werk; if (this._d == null || Math.abs(this._d - d) > .01 || this._raum !== W) { this._d = d; this._raum = W; this.klang.dampf(d, t, .5, W?.saal, W?.glanz); }
     for (const s of SECTIONS) { const g = this.g[s.id]; g.eff = g.bis > t - .12 ? this.klang.bus[s.id].level : 0; g.motion = f.wind; }
   }

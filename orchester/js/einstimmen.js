@@ -17,7 +17,7 @@ export const UEBT = { fluegel: 'chopin', violinen: 'vivaldi', celli: 'tschaikows
 const STELLE = { chopin: ['nocturne', 0, 2], vivaldi: ['fruehling', 0, 3], tschaikowski: ['schwanensee', 1, 2], beethoven: ['fuenfte', 0, 2], debussy: ['clair', 0, 4] };
 
 export class Einstimmung {
-  constructor(klang, raum) { Object.assign(this, { klang, raum, schritt: 'dudeln', n: -1, c: 0, zeigC: 0, ruhe: 0, amp: 1, seit: 0, griffe: [], ereignisse: [], linie: 0, gelb: 0, naechst: 0, frei: {}, solist: null, licht: null, liegt: {} }); for (const id in klang.bus) klang.level(id, .3); }
+  constructor(klang, raum) { Object.assign(this, { klang, raum, schritt: 'dudeln', n: -1, c: 0, zeigC: 0, ruhe: 0, amp: 1, seit: 0, griffe: [], ereignisse: [], linie: 0, gelb: 0, naechst: 0, frei: {}, solist: null, licht: null, liegt: {} }); for (const id in klang.bus) { klang.bus[id].matt = 0; klang.level(id, .3); } }
   _note(id, art, m, t, o) { const h = this.klang.note(id, art, m, t, o); this.ereignisse.push({ t, id: id === 'solovioline' ? 'violinen' : id === 'celesta' ? 'glocken' : id, m, v: o.v ?? .6, bis: o.dur ? t + o.dur : o.lang ? Infinity : t + .8, art, r: o.r || 0, h }); return h; }
 
   // ---- Durcheinander vor dem Konzert. Wer unter der Laterne sitzt, übt eifriger

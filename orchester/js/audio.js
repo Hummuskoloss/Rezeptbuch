@@ -8,7 +8,7 @@ const PLACES = {
   kontrabass: { pan: .5, tiefe: .38, g: 0.74, hz: [1600, 8000] },
   solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.5, hz: [6200, 17000], hall: 1.45, luft: -9, nase: -8 },
   harfe: { pan: -.62, tiefe: .36, breite: .16, g: 0.56, hz: [3600, 15000] },
-  fluegel: { pan: -.12, tiefe: .1, g: 1.15, hz: [3600, 16000] },
+  fluegel: { pan: -.12, tiefe: .1, g: 1.15, hz: [1700, 16000], luft: -4 },
   cembalo: { pan: .06, tiefe: .3, breite: .12, g: 0.42, hz: [4500, 14000] },
   celesta: { pan: -.42, tiefe: .5, breite: .1, g: 0.66, hz: [4600, 16000] },
   floeten: { pan: -.14, tiefe: .46, breite: .07, g: 1.15, hz: [5000, 16000] },
@@ -167,15 +167,17 @@ export class Klang {
   note(id, art, midi, t, o = {}) {
     if (!this.inst[id] || !this.inst[id].arts[art]) return { end() {}, voices: [] };
     const L = this.inst[id].arts[art].length, v = o.v ?? 1, dyn = o.dyn ?? this.bus[id].level * (.7 + .3 * v), out = []; let layers = [[0, 1]];
-    if (L > 1) { if (REIHUM.has(art)) layers = [[this.rr ^= 1, 1]]; else if (id === 'fluegel' || id === 'pauken') layers = [[dyn * v > .4 ? 1 : 0, 1]]; else { const hi = smooth(.46, .76, dyn); layers = hi < .04 ? [[0, 1]] : hi > .96 ? [[1, 1]] : [[0, Math.sqrt(1 - hi)], [1, Math.sqrt(hi)]]; } }
+    if (L > 1) { if (REIHUM.has(art)) layers = [[this.rr ^= 1, 1]]; else if (id === 'fluegel' || id === 'pauken') layers = [[dyn * v > (id === 'fluegel' ? .6 : .4) ? 1 : 0, 1]]; else { const hi = smooth(.46, .76, dyn); layers = hi < .04 ? [[0, 1]] : hi > .96 ? [[1, 1]] : [[0, Math.sqrt(1 - hi)], [1, Math.sqrt(hi)]]; } }
     for (const [ly, w] of layers) out.push(this._one(id, art, midi, t, v * w, ly, { ...o, cents: (o.cents || 0) + (Math.random() - .5) * 3 }));
     return { midi, voices: out, end: (te, rel) => { for (const x of out) x && x.end(te + Math.random() * .012, rel); } };
   }
 
   level(id, v, t = this.ctx.currentTime, tau = .12) {
     const b = this.bus[id], p = b.p; b.level = v; b.lev.gain.cancelScheduledValues(t); b.filt.frequency.cancelScheduledValues(t); b.lev.gain.setTargetAtTime(levelGain(v), t, tau);
-    b.filt.frequency.setTargetAtTime(p.hz[0] * (p.hz[1] / p.hz[0]) ** clamp(v ** .9 + (b.hell || 0)), t, tau * 1.3);
+    b.filt.frequency.setTargetAtTime(p.hz[0] * (p.hz[1] / p.hz[0]) ** clamp(v ** .9 + (b.hell || 0)) * 2 ** -(b.matt || 0), t, tau * 1.3);
   }
+  // Dämpfer aufsetzen: so viele Oktaven tiefer schließt der Filter. Für den Streicherschein unter dem Flügel und dessen weichen Anschlag
+  matt(id, x, t = this.ctx.currentTime, tau = .4) { const b = this.bus[id]; if (Math.abs((b.matt || 0) - x) < .04) return; b.matt = x; this.level(id, b.level, t, tau); }
   // Nur dem Ohr näher holen oder wegrücken, unabhängig von der gespielten Lautstärke (Lausch-Licht beim Einspielen)
   naehe(id, v, t = this.ctx.currentTime, tau = .25) { const b = this.bus[id], p = b.p, a = b.nah ?? 0; if (Math.abs(a - v) < .02) return; b.nah = v; for (const [n, z] of [[b.dry.gain, p.g * (.92 - .42 * p.tiefe) * (1 + 1.1 * v)], [b.wet.gain, p.g * (p.hall || 1) * (.34 + .34 * p.tiefe) * (1 - .35 * v)]]) { n.cancelScheduledValues(t); n.setTargetAtTime(z, t, tau); } }
   duck(id, v, t = this.ctx.currentTime) { const g = this.bus[id].duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .25); }
