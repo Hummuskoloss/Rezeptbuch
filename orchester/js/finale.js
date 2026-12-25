@@ -3,6 +3,7 @@
 import { SECTIONS, SEC, KOMP, GEFUEHLE } from './besetzung.js';
 import { hex, misch, wuerfel, maleLandschaft } from './saal.js';
 import { Leinwand } from './leinwand.js';
+import { SOLO } from './momente.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), WEISS_ = [1, .97, .88], OCKER = hex('#c79a52');
 const FORM = { vivaldi: 'Concerto', beethoven: 'Sinfonie', chopin: 'Nocturne', tschaikowski: 'Walzer', debussy: 'Prélude', glass: 'Ostinato' };
@@ -13,7 +14,7 @@ export function auswertung(d, fermate) {
   const T = d.takte, ende = d.ende_ ?? T.at(-1)?.t ?? 1, zeit = {}, folge = [], mittel = {}, hoch = {}, tief = {}; let summe = 0, auf = 0, ab = 0; for (const g of GEFUEHLE) { mittel[g.id] = 0; hoch[g.id] = { v: -1 }; tief[g.id] = { v: 2 }; }
   T.forEach((t, i) => { const l = (T[i + 1]?.t ?? ende) - t.t; if (l <= 0) return; zeit[t.stil] = (zeit[t.stil] || 0) + l; summe += l; if (folge.at(-1) !== t.stil) folge.push(t.stil); if (i && T[i - 1].modus !== t.modus) t.modus === 'dur' ? auf++ : ab++; for (const g of GEFUEHLE) { const v = t.f[g.id]; mittel[g.id] += v * l; if (v > hoch[g.id].v) hoch[g.id] = { v, stil: t.stil }; if (v < tief[g.id].v) tief[g.id] = { v, stil: t.stil }; } });
   for (const g of GEFUEHLE) mittel[g.id] /= summe || 1; const rang = GEFUEHLE.map(g => [g.id, mittel[g.id] - .5]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-  return { zeit, folge, mittel, hoch, tief, auf, ab, rang, wellen: d.wellen, dauer: ende - d.beginn, ende, fermate, saat: d.noten.length, haupt: Object.entries(zeit).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'chopin' };
+  return { zeit, folge, mittel, hoch, tief, auf, ab, rang, buch: d.m.buch, wellen: d.wellen, dauer: ende - d.beginn, ende, fermate, saat: d.noten.length, haupt: Object.entries(zeit).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'chopin' };
 }
 export function titel(a) { const w = ([id, v]) => STOFF[id][v >= 0 ? 1 : 0], n = Object.keys(a.zeit).length; return `${n >= 4 ? 'Fantasie' : FORM[a.haupt]} in ${w(a.rang[0])} und ${w(a.rang[1])}`; }
 export const minuten = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return (m ? (m === 1 ? '1 Minute' : `${m} Minuten`) + (r ? ' ' : '') : '') + (r || !m ? (r === 1 ? '1 Sekunde' : `${r} Sekunden`) : ''); };
@@ -24,6 +25,9 @@ export function kritik(a) { // nur, was wirklich zu hören war
   else S.push(`Der Abend begann bei ${N(f[0])}, wechselte ${mal(f.length - 1)} die Handschrift und endete ${f.at(-1) === f[0] ? 'wieder dort' : 'bei ' + N(f.at(-1))}.`); if (n > 1) S.push(`Am längsten blieb das Orchester bei ${N(a.haupt)}.`);
   const B = [[H.glut.v - .72, `Als die Glut bei ${N(H.glut.stil)} am höchsten stand, ${w('wackelten die Kronleuchter', 'war es bis auf die Straße zu hören', 'hielten sich die hinteren Reihen fest')}.`], [.22 - T.glut.v, `Bei ${N(T.glut.stil)} wurde es so leise, dass man die Lampen brennen hörte.`], [H.wind.v - .78, `Bei ${N(H.wind.stil)} trieb der Wind so sehr, dass die Notenblätter flogen.`], [.12 - T.wind.v, `Einmal stand die Musik fast still, und keiner hustete.`], [H.dampf.v - .8, `Zwischendurch war vor lauter Dampf kaum noch ein Musiker zu sehen, nur zu hören.`], [H.licht.v - .8, `Bei ${N(H.licht.stil)} ging mitten im Saal die Sonne auf.`], [.14 - T.licht.v, `Dunkler als bei ${N(T.licht.stil)} war es hier lange nicht.`], [H.sehn.v - .86, `Bei ${N(H.sehn.stil)} wurden in Reihe sieben Taschentücher gereicht.`], [.1 - T.sehn.v, `Bei ${N(T.sehn.stil)} erlaubte sich das Orchester keinen einzigen Seufzer.`]].filter(b => b[0] > 0).sort((p, q) => q[0] - p[0]).slice(0, 2); B.forEach((b, i) => { S.push(n === 1 || (i && B[0][1].slice(0, 9) === b[1].slice(0, 9)) ? b[1].replace(/^Bei (Philip )?\S+ /, i ? 'Und einmal ' : 'Einmal ') : b[1]); });
   if (!B.length) S.push('Nichts wurde übertrieben, alles blieb in der Schwebe. Auch das ist eine Kunst.'); if (a.auf) S.push(`${gross(mal(a.auf))} schlug Moll in Dur um${a.ab ? '' : ', und dabei blieb es'}.`);
+  const halt = a.buch.filter(b => b.art === 'halt' && b.hand).map(b => b.wie.toLowerCase()), solo = a.buch.filter(b => b.art === 'solo' && b.hand && b.schnitt > .6).sort((p, q) => q.schnitt - p.schnitt)[0];
+  if (halt.length) S.push(halt.length === 1 ? `Einmal hielt das Orchester inne und ging dann ${halt[0]} weiter.` : halt.length === 2 ? `Zweimal hielt das Orchester inne und ging ${halt[0] === halt[1] ? `beide Male ${halt[0]}` : `erst ${halt[0]}, dann ${halt[1]}`} weiter.` : `${gross(mal(halt.length))} hielt das Orchester inne, zuletzt ging es ${halt.at(-1)} weiter.`);
+  if (solo) S.push(`Als bei ${N(solo.stil)} ${SOLO[solo.wer].eine} ${SOLO[solo.wer].viele ? 'vortraten' : 'vortrat'}, waren Taktstock und Melodie kaum auseinanderzuhalten.`);
   const z = Math.round(a.fermate || 0); if (z >= 5) S.push(`Der Schlussakkord stand ${zahl(z)} Sekunden im Saal, danach war es einen Moment lang ganz still.`); else if (z && z <= 2) S.push('Der Schlussakkord war kurz, der Applaus nicht.'); return S.join(' ');
 }
 

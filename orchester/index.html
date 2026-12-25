@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Klangfarben, ein Orchesterspiel</title>
-<meta name="claude:search" content="Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich mit der Laterne beim Einspielen um und stimmt die Gruppen auf das A der Oboe ein. Dann wählt man einen Komponisten, Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass, und formt den Klang frei mit fünf Lampen: Glut, Wind, Licht, Dampf und Sehnsucht. Chopin im Sturm geht genauso wie Vivaldi ganz still, gemalt als bewegtes Ölbild im Stil von William Turner in einem Konzertsaal. Musikspiel, Klangexperiment.">
+<meta name="claude:search" content="Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich mit der Laterne beim Einspielen um und stimmt die Gruppen auf das A der Oboe ein. Dann wählt man einen Komponisten, Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy oder Philip Glass, und formt den Klang frei mit fünf Lampen: Glut, Wind, Licht, Dampf und Sehnsucht. Goldene Linien kehren im Konzert wieder: Man formt Akkorde, stimmt das Orchester in den nächsten Stil ein und führt Solisten. Chopin im Sturm geht genauso wie Vivaldi ganz still, gemalt als bewegtes Ölbild im Stil von William Turner in einem Konzertsaal. Musikspiel, Klangexperiment.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1c1220">
@@ -17,6 +17,7 @@
 <div id="fries" role="group" aria-label="Komponisten"></div>
 <div id="plaetze" role="group" aria-label="Orchester" hidden></div>
 <div id="lampen" role="group" aria-label="Fünf Gefühle"></div>
+<div id="linien"></div>
 
 <header id="szene" aria-live="polite"><p class="name"></p><p class="zusatz"></p></header>
 <div id="schild" aria-hidden="true"><b></b><span></span></div>
@@ -47,8 +48,10 @@
     <dt>Dampf</dt><dd>klar und nah bis verhangen und fern</dd>
     <dt>Sehnsucht</dt><dd>streng im Takt bis schwärmend</dd>
     <dt>Die Namen am Fries</dt><dd>wechseln den Komponisten. Deine Flammen bleiben dabei, wie sie sind</dd>
+    <dt>Die goldenen Linien</dt><dd>Zieh wie beim Einstimmen, bis das Schweben aufhört. Hält das Orchester inne, wählst du Farbe und Solisten. Beim Wechsel holst du drei Gruppen in den neuen Stil. Im Solo folgst du der Melodie. Lässt du die Hand weg, geht es von selbst weiter</dd>
+    <dt>Das Pult</dt><dd>Ein Tipp darauf, und das Orchester hält am Ende der Phrase inne</dd>
     <dt>Das Orchester</dt><dd>blüht auf, wo du es berührst</dd>
-    <dt class="tastatur">Tastatur</dt><dd class="tastatur">Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme, die Leertaste lässt alle aufblühen</dd>
+    <dt class="tastatur">Tastatur</dt><dd class="tastatur">Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme oder die Linie, Enter lässt das Orchester innehalten, die Leertaste lässt alle aufblühen</dd>
   </dl>
   <button id="hilfezu">Weiter dirigieren</button>
 </aside>

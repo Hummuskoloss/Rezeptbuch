@@ -3,8 +3,7 @@
 
 import { SECTIONS, SEC } from './besetzung.js';
 import { STILE, NOTEN } from './stile.js';
-import { misch } from './saal.js';
-import { GOLD, WEISS } from './spuren.js';
+import { goldlinie, schwebelinie } from './linien.js';
 
 export const GRUPPEN = [
   { name: 'das Holz', fertig: 'Das Holz stimmt.', ids: ['floeten', 'oboen', 'klarinetten', 'fagotte'], toene: { floeten: [81], klarinetten: [69], fagotte: [57] }, c: -36 },
@@ -92,12 +91,7 @@ export class Einstimmung {
   hoehe() { const R = this.raum; return R.bogen.o + (R.bogen.u - R.bogen.o) * .56; }
   jeCent() { return this.raum.h * .0027; }
   male(L, farben) {
-    const t = this.t || 0;
-    const R = this.raum, { w } = R, e = Math.sqrt(w * R.h) / 930, y0 = this.hoehe(), n = Math.round(w / (15 * e)), a = this.linie; if (a < .02) return; const bis = w * (.04 + .92 * Math.min(1, a * 1.15));
-    for (let lage = 0; lage < 2; lage++) for (let i = 0; i < n; i++) { // breiter warmer Schein, darauf das helle Licht
-      const q = Math.sin(i * 12.9 + lage * 4) * .5 + .5, x = w * .04 + (bis - w * .04) * (i + .5) / n, y = y0 + Math.sin(i * 2.7 + t * 1.3) * (lage ? 1.6 : 3.4) * e; if (lage) L.strich(x, y, Math.sin(i * 1.9) * .07, (20 + 12 * q) * e, (4.6 + 3 * q + this.gelb * 5) * e, .1, (i * .37) % 1, 1, ...misch(GOLD, WEISS, clamp(.2 + .5 * q + .2 * Math.sin(i * 5.3 + t) + this.gelb * .3)), .97 * Math.min(1, a * 1.4)); else L.strich(x, y, Math.sin(i * 1.3) * .12, (26 + 14 * q) * e, (10 + 7 * q + this.gelb * 14) * e, .15, (i * .61) % 1, .7, ...misch([.86, .46, .14], GOLD, .2 + .5 * q), (.6 + .3 * this.gelb) * a); }
-    if (this.gelb > .08) for (let i = 0; i < 46; i++) { const q = (Math.sin(i * 78.23) * 43758.5) % 1, p = Math.abs(q), z = Math.sin(i * 3.7), x = w * (.04 + .92 * p), y = y0 + z * 46 * e * (1.15 - this.gelb); L.strich(x, y, i * 1.7, 11 * e, 4.5 * e * this.gelb, 0, p, 1, ...misch(GOLD, WEISS, p), .95 * this.gelb); }
-    if (this.schritt !== 'ziehen' && this.schritt !== 'sitzt') return; const c = this.zeigC, s = Math.abs(c), schweb = 440 * (2 ** (c / 1200) - 1), am = Math.min(26, s * .8) * e * this.amp, yy = y0 - c * this.jeCent(), F = this.G.ids.map(id => farben[id]), m = Math.round(w / (10 * e)), ph = t * Math.min(16, Math.abs(schweb) * 2.4); const ver = this.schritt === 'sitzt' ? Math.max(0, 1 - (t - this.seit) * 1.2) : 1; if (ver <= 0) return;
-    const f = x => Math.sin(x * .021 / e + ph) * am + Math.sin(x * .034 / e - ph * .7) * am * .45; for (let lage = 0; lage < 2; lage++) for (let i = 0; i < m; i++) { const q = Math.sin(i * 7.77 + lage * 2) * .5 + .5, x = w * .05 + w * .90 * (i + .5) / m, y = yy + f(x) + (lage ? 0 : 5 * e), wi = Math.atan2(f(x + 6) - f(x - 6), 12) + Math.sin(i * 3.3) * .1, g = (i / m * F.length * 2.2) % F.length, fa = misch(F[Math.floor(g)], F[(Math.floor(g) + 1) % F.length], clamp((g % 1 + .35 * (q - .5) - .6) * 4)); if (lage) L.strich(x, y, wi, (17 + 9 * q) * e, (6.5 + 5 * q) * e * ver, .15, (i * .29) % 1, 1, ...misch(fa, WEISS, .08 + .4 * q * q), .97); else L.strich(x, y, wi, 24 * e, 13 * e * ver, .15, (i * .53) % 1, .5, ...misch(fa, [.1, .06, .14], .55), .5); }
+    const t = this.t || 0, R = this.raum, a = this.linie, y0 = this.hoehe(); if (a < .02) return; goldlinie(L, R, y0, t, { a, gelb: this.gelb, bis: R.w * (.04 + .92 * Math.min(1, a * 1.15)) });
+    if (this.schritt !== 'ziehen' && this.schritt !== 'sitzt') return; const c = this.zeigC, schweb = 440 * (2 ** (c / 1200) - 1); schwebelinie(L, R, y0 - c * this.jeCent(), this.G.ids.map(id => farben[id]), { am: Math.min(26, Math.abs(c) * .8) * Math.sqrt(R.w * R.h) / 930 * this.amp, ph: t * Math.min(16, Math.abs(schweb) * 2.4), ver: this.schritt === 'sitzt' ? Math.max(0, 1 - (t - this.seit) * 1.2) : 1 });
   }
 }

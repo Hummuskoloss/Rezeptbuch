@@ -17,9 +17,17 @@ Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich b
 | Dampf | klar und nah | verhangen und fern |
 | Sehnsucht | streng im Takt | schwärmend |
 
-Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf. Zum Schluss den letzten Akkord halten und abwinken.
+Die Namen am Fries wechseln den Komponisten, mitten im Stück und zu jeder Zeit. Die Flammen bleiben dabei, wie sie sind. Wo man das Orchester berührt, blüht es auf.
 
-**Tastatur:** Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme, die Leertaste lässt alle aufblühen.
+Die goldenen Linien vom Einstimmen kehren im Konzert wieder. Die Geste bleibt gleich: ziehen, bis das Schweben aufhört.
+
+- **Akkorde formen:** Am Ende einer Phrase hält das Orchester inne, und drei goldene Linien erscheinen. Jede steht für eine Akkordfarbe und einen Solisten. Man zieht die schwebende Gruppe auf eine davon. Ein Tipp aufs Pult ruft diesen Moment selbst herbei.
+- **Solo führen:** Danach tritt der gewählte Solist ins Licht, und die goldene Linie läuft mit seiner Melodie. Je näher die Hand ihr folgt, desto inniger spielt er.
+- **Übergänge stimmen:** Beim Wechsel des Komponisten schweben drei Gruppen zwischen den Stilen. Wer einrastet, spielt schon in der neuen Handschrift.
+
+Ohne Hand geht alles nach einigen Sekunden von selbst weiter. Zum Schluss den letzten Akkord halten und abwinken.
+
+**Tastatur:** Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme oder die Linie, Enter lässt das Orchester innehalten, die Leertaste lässt alle aufblühen.
 
 ## Starten
 
@@ -39,6 +47,8 @@ Dann `http://localhost:8000` öffnen. Nötig ist ein Browser mit WebGL 2 und Web
 | `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten |
 | `js/stile.js` | ein Thema in sechs Stilen, je in Moll und Dur, mit Satz und Instrumentierung |
 | `js/kapelle.js` | spielt den gewählten Komponisten und übersetzt die Gefühle live in Tempo, Tonart, Dynamik und Besetzung |
+| `js/momente.js` | Innehalten, Solo und Übergang: was dabei klingt |
+| `js/linien.js` | die goldenen Linien: Geste und Bild, auch beim Einstimmen |
 | `js/audio.js` | Sampler, Saalhall und Mischung |
 | `js/einstimmen.js` | Einspielen, Stimmen und Lampenprobe |
 | `js/lampen.js` | die fünf Lampen und der Fries mit den Namen |
