@@ -78,7 +78,7 @@ function bereit() {
 }
 function beginne() {
   const t = ctx.currentTime + .30; if (stimmung) { stimmung.ausklingen(t + .7); stimmung = null; } hinweis(''); schlag = null; stilWarten = []; kapelle = new Kapelle(klang, { onStil: (id, ab) => stilWarten.push([id, ab]) }); Object.assign(kapelle.soll, lampen.werte); kapelle.beginne(t); kapelle.advance(ctx.currentTime + .8);
-  Object.assign(stat, { gewaehlt: false, friesHinweis: false, wellen: 0, gelernt: gelernt ? { fries: 1, welle: 1 } : {} }); bild.a = bild.b = STIMMUNG[kapelle.stil]; bild.wechsel = 0; $('hilfe').hidden = false; $('ueberspringen').hidden = true; fries.alle(); fries.frei(true); plaetzeZeigen('welle'); soll.bunt = 1; for (const id in buehne.v) buehne.v[id].bunt = 1; wechsle('spiel');
+  Object.assign(stat, { gewaehlt: false, friesHinweis: false, wellen: 0, gelernt: gelernt ? { fries: 1, welle: 1 } : {} }); bild.a = bild.b = STIMMUNG[kapelle.stil]; bild.wechsel = 0; $('hilfe').hidden = false; $('ueberspringen').hidden = $('klopfen').hidden = true; fries.alle(); fries.frei(true); plaetzeZeigen('welle'); soll.bunt = 1; for (const id in buehne.v) buehne.v[id].bunt = 1; wechsle('spiel');
 }
 $('schluss').onclick = () => { if (phase !== 'spiel') return; kapelle.schliesse(); $('schluss').hidden = true; hinweis('Gleich kommt der letzte Akkord.', 6); };
 function winkAb() {
