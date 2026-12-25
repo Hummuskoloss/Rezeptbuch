@@ -63,6 +63,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 #spickzettel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 22px 24px 24px; color: var(--tinte); background: var(--papier); border-radius: 4px; box-shadow: 0 10px 50px rgba(10, 2, 14, .7); }
 #spickzettel h2 { margin: 0 0 12px; font-size: 27px; line-height: 1.1; } dl { margin: 0 0 18px; } dt { font-weight: 700; margin-top: 9px; } dd { margin: 0; }
 #spickzettel button { background: var(--tinte); color: var(--papier); box-shadow: none; } #spickzettel button:hover { background: #4a3324; }
+@media (min-width: 860px) { #spickzettel { width: 820px; } #spickzettel dl { columns: 2; column-gap: 36px; } #spickzettel dt { break-after: avoid; } #spickzettel dt:first-child { margin-top: 0; } #spickzettel dd { break-inside: avoid; } }
 @media (hover: none) { .tastatur { display: none; } }
 
 /* Galerie */

@@ -109,7 +109,7 @@ function zeigeEnde() {
 $('nochmal').onclick = () => { blatt?.frei(); blatt = null; $('ende').hidden = true; jubelSoll = jubel = 0; kapelle = null; bild.a = bild.b = STIMMUNG[wahl]; bild.wechsel = 0; spuren.p = []; spuren.klang = []; klang.stille(ctx.currentTime, .3); bereit(); };
 let downloads = null; (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch {} $('speichern').hidden = !downloads; })();
 $('speichern').onclick = async () => { const m = $('meldung'); try { m.textContent = 'Einen Moment …'; const b = await blatt.datei(); await downloads.save({ filename: blatt.name.replace(/\s+/g, '-') + '.jpg', data: b }); m.textContent = 'Gespeichert.'; } catch { m.textContent = 'Das Speichern hat nicht geklappt.'; } };
-const spick = auf => { $('spickzettel').hidden = !auf; $('hilfe').setAttribute('aria-expanded', auf); if (auf) $('hilfezu').focus(); }; $('hilfe').onclick = () => spick($('spickzettel').hidden); $('hilfezu').onclick = () => spick(false);
+const spick = auf => { $('spickzettel').hidden = !auf; $('hilfe').setAttribute('aria-expanded', auf); if (auf) { $('hilfezu').focus({ preventScroll: true }); $('spickzettel').scrollTop = 0; } }; $('hilfe').onclick = () => spick($('spickzettel').hidden); $('hilfezu').onclick = () => spick(false);
 
 // Hinweise beim ersten Dirigat: die Namen am Fries, das Streichen über das Orchester, der Schluss
 function lehre() {
