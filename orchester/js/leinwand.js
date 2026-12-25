@@ -1,5 +1,5 @@
 // Leinwand: malt jedes Einzelbild aus tausenden Pinselstrichen (WebGL 2).
-// Ablauf: Motiv mischen (Saal, Landschaft, Klangnebel) -> Striche auftragen (Farbe + Relief) -> Bild beleuchten.
+// Ablauf: Motiv mischen (Saal, Aussicht, dazu Dunst, Dampf, Regen und Feuer aus den fünf Gefühlen) -> Striche auftragen (Farbe + Relief) -> Bild beleuchten.
 
 const RAUSCH = `
 uvec3 pcg(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return v; }
@@ -21,15 +21,25 @@ void main(){ vec2 p=vec2(uv.x*uVerh,uv.y); vec2 v=wirbel(p*2.6,uT)*.05+wirbel(p*
 // Motiv: Saal und Landschaft greifen ineinander; der Wechsel läuft als Welle von der Bühne durch den Raum
 const MOTIV = `#version 300 es
 precision highp float; in vec2 uv; layout(location=0) out vec4 oF; layout(location=1) out vec4 oR;
-uniform sampler2D uSaal,uSaalR,uSaalM,uLA,uLAR,uLB,uLBR,uNeb; uniform float uT,uVerh,uWechsel,uOffen,uBunt,uSaallicht,uPuls,uNebel; uniform vec2 uHerd; uniform vec3 uSchA,uLicA,uSchB,uLicB; uniform vec4 uTonA,uTonB; ${RAUSCH}
+uniform sampler2D uSaal,uSaalR,uSaalM,uLA,uLAR,uLB,uLBR,uNeb; uniform float uT,uVerh,uWechsel,uOffen,uBunt,uSaallicht,uPuls,uNebel; uniform vec2 uHerd; uniform vec3 uSchA,uLicA,uSchB,uLicB; uniform vec4 uTonA,uTonB,uQuelle; uniform float uGlut,uWind,uLicht,uDampf,uSehn; ${RAUSCH}
+float wolken(vec2 p){ return rausch(p)*.5+rausch(p*2.1+7.)*.3+rausch(p*4.3+13.)*.2; }
 vec3 ton(vec3 c,vec3 s,vec3 l,vec4 t){ float g=dot(c,vec3(.3,.59,.11)); vec3 z=mix(s,l,smoothstep(.02,.92,g)); c=mix(vec3(g),c,t.x); c=mix(c,z*(.35+.9*g),t.y); return c*t.z; }
 void main(){ vec2 p=vec2(uv.x*uVerh,uv.y),h=(uv-uHerd)*vec2(uVerh,1.); float r=length(h)/1.15,n=rausch(p*26.)*.6+rausch(p*9.+3.)*.4;
  float w=smoothstep(0.,.09,uWechsel*1.32-r*.72-n*.36); vec3 s=texture(uSaal,uv).rgb; vec4 sr=texture(uSaalR,uv),m=texture(uSaalM,uv);
  vec3 a=ton(s,uSchA,uLicA,uTonA),b=ton(s,uSchB,uLicB,uTonB); vec3 c=mix(a,b,w); c*=mix(1.,uSaallicht,m.g); c+=c*m.b*uPuls;
  vec3 l=mix(texture(uLA,uv).rgb,texture(uLB,uv).rgb,w); vec4 lr=mix(texture(uLAR,uv),texture(uLBR,uv),step(.5,w));
- float of=smoothstep(-.06,.1,m.r*1.25+uOffen*(.35+.65*m.r)*1.1+(n-.5)*.55-1.02); of*=step(.02,m.r); c=mix(c,l,of); lr.b=max(lr.b,.46*smoothstep(.93,1.,m.r)); vec4 R=mix(sr,lr,of);
+ float of=smoothstep(-.06,.1,m.r*1.25+uOffen*(.35+.65*m.r)*1.1+(n-.5)*.55-1.02); of*=step(.02,m.r); c=mix(c,l,of); lr.b=max(lr.b,.60*smoothstep(.93,1.,m.r)); vec4 R=mix(sr,lr,of);
+ // Licht im Dunst: um die Sonne hinter dem Bogen löst sich alles auf
+ vec2 qs=(uv-uQuelle.xy)*vec2(uVerh,1.); float ds=length(qs),fe=R.b,frei=1.-.6*fe; vec3 luft=mix(vec3(.50,.53,.58),vec3(1.,.90,.62),smoothstep(.12,.75,uLicht)); c*=mix(vec3(.66,.61,.62),vec3(1.03,1.,.93),smoothstep(0.,.85,uLicht)); c*=mix(vec3(.95,1.,1.05),vec3(1.07,.985,.93),uSehn);
+ float str=.5+.5*sin(atan(qs.y,qs.x)*13.+rausch(vec2(atan(qs.y,qs.x)*3.,uT*.12))*6.),sch=exp(-ds*ds*mix(13.,3.4,uLicht))*(.25+.75*uLicht)*(.86+.14*str); c=mix(c,luft*(.90+.08*uLicht),clamp(sch*(.44+.24*uDampf),0.,.70)*frei*mix(1.,.10+.12*uDampf,max(of,smoothstep(.8,1.,m.r))));
+ // Dampf: ziehende Schwaden, dicht um Orchester und Gewölbe
+ vec2 zug=vec2(-uT*(.022+.07*uWind),-uT*.012); float wo=wolken(p*vec2(1.7,2.6)+zug+.35*vec2(rausch(p*3.+zug*2.),rausch(p*3.+9.-zug))),di=smoothstep(.60-.34*uDampf,.98-.36*uDampf,wo+.16*exp(-ds*2.2))*uDampf*smoothstep(0.,.30,uv.y); c=mix(c,mix(vec3(.60,.62,.66),vec3(1.,.955,.85),.25+.75*uLicht)*(.72+.34*wo),di*.62*(1.-.35*fe)*mix(1.,.28,of));
+ // Regen: schräge Bahnen, die mit dem Wind schneller fallen
+ vec2 la=vec2(.47,-.88),qu=vec2(.88,.47); float re=rausch(vec2(dot(p,qu)*64.,dot(p,la)*5.-uT*(1.2+5.*uWind)))*.6+rausch(vec2(dot(p,qu)*23.+5.,dot(p,la)*2.6-uT*(.8+3.*uWind)))*.4; float na=uWind*uWind*smoothstep(.12,.5,uv.y); c+=(re-.5)*vec3(.40,.385,.35)*na*(.5+.5*uLicht); c=mix(c,vec3(.55,.57,.60)*(.6+.6*re),na*.17); R.rg=mix(R.rg,vec2(.222,.084),.72*na*(1.-fe));
+ // Feuer unter dem Gewölbe, wie die Glut im Kessel
+ vec2 qf=(uv-uQuelle.zw)*vec2(uVerh*.62,1.25); float fl=.82+.22*rausch(vec2(uT*2.6,3.))+.5*uPuls,fd=dot(qf,qf); float ff=uGlut*uGlut*fl*(.45+.55*uBunt)*(1.-.45*of); c+=(vec3(1.,.55,.20)*exp(-fd*mix(80.,24.,uGlut))*.62+vec3(.72,.27,.10)*exp(-fd*mix(30.,8.,uGlut))*.34)*ff; float mx=max(c.r,max(c.g,c.b)); if(mx>.72){ float nm=.72+.28*(1.-exp(-(mx-.72)/.42)); c=mix(c*nm/mx,vec3(1.,.90,.66)*nm,clamp((mx-.92)*.75,0.,.8)); }
  vec4 f=texture(uNeb,uv); float d=clamp(f.a*uNebel,0.,1.); vec3 fc=f.rgb/max(f.a,.001); float hell=dot(c,vec3(.33)); c=mix(c,mix(fc*(.35+hell*1.1),fc,.35),d*.62*(1.-R.b*.5)); c+=fc*d*.1;
- float g=dot(c,vec3(.3,.59,.11)); vec3 gris=mix(vec3(.10,.085,.105),vec3(.83,.76,.65),smoothstep(0.,.95,g*1.05)); float bu=smoothstep(0.,.14,uBunt*1.5-r*.85-n*.42); c=mix(gris,c,bu); float g2=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g2),c,1.+.28*bu); c=mix(c,c*c*(3.-2.*c),.25);
+ float g=dot(c,vec3(.3,.59,.11)); vec3 gris=mix(vec3(.10,.085,.105),vec3(.83,.76,.65),smoothstep(0.,.95,g*1.05)); float bu=smoothstep(0.,.14,uBunt*1.5-r*.85-n*.42); c=mix(gris,c,bu); float g2=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(g2),c,1.+.16*bu),0.,1.); c=mix(c,c*c*(3.-2.*c),.25);
  oF=vec4(clamp(c,0.,1.),R.b); oR=vec4(R.rg,of,1.); }`;
 
 const UNTER = `#version 300 es
@@ -44,15 +54,15 @@ void main(){ if(vUv.x>vP.y) discard; vec4 t=texture(uPinsel,vec3(vUv,vP.x)); flo
 // Hintergrund: jeder Strich hat seinen Platz, wird gemalt, treibt mit der Strömung und wird übermalt
 const GRUND_V = `#version 300 es
 precision highp float; layout(location=0) in vec2 ecke; out vec2 vUv; flat out vec4 vA; flat out vec3 vB; flat out vec4 vP;
-uniform vec2 uGr,uMass; uniform float uT,uTrift,uLebhaft,uLod,uWerden; uniform int uN,uPrim,uStufe; uniform ivec2 uRaster; uniform sampler2D uMotiv,uRicht; ${RAUSCH}
+uniform vec2 uGr,uMass; uniform float uT,uTrift,uLebhaft,uLod,uWerden,uWirbel; uniform int uN,uPrim,uStufe; uniform ivec2 uRaster; uniform sampler2D uMotiv,uRicht; ${RAUSCH}
 void main(){ uint i=uint(gl_InstanceID),z=(i*uint(uPrim))%uint(uN); ivec2 c=ivec2(int(z)%uRaster.x,int(z)/uRaster.x); vec3 h=zufall(uvec3(z,uint(uStufe),11u)); float T=mix(2.4,6.5,h.x)/uLebhaft,l=uT/T+h.y,ge=floor(l),ph=fract(l);
  vec3 a=zufall(uvec3(z,uint(uStufe)+5u,uint(ge))),b=zufall(uvec3(uint(ge),z,uint(uStufe)+31u)); vec2 uv=(vec2(c)+.5+(a.xy-.5)*1.5)/vec2(uRaster); vec4 m=textureLod(uMotiv,uv,uLod); vec4 r=textureLod(uRicht,uv,1.); vec2 q=r.rg*2.-1.; float fein=m.a,wo=.5*atan(q.y,q.x+1e-5);
- float frei=1.-smoothstep(.0,.55,fein); vec2 asp=vec2(uGr.x/uGr.y,1.); wo+=(rausch(uv*asp*4.+uT*.07)-.5)*1.5*frei+(a.z-.5)*mix(.5,.18,fein); vec2 d=vec2(cos(wo),sin(wo)); if(h.z>.5) d=-d;
+ float frei=1.-smoothstep(.0,.55,fein); vec2 asp=vec2(uGr.x/uGr.y,1.); wo+=(rausch(uv*asp*4.+uT*.07)-.5)*1.5*uWirbel*frei+(a.z-.5)*mix(.5,.18,fein); vec2 d=vec2(cos(wo),sin(wo)); if(h.z>.5) d=-d;
  float da=1.; if(uStufe==1) da=step(.1,fein+b.x*.75); if(uStufe==2) da=step(.36,fein+b.x*.2); if(uStufe==0) da=step(fein,.75);
  float L=uMass.x*mix(1.15,.5,fein)*(.65+.7*b.y),B=uMass.y*mix(1.1,.62,fein)*(.7+.6*b.z); vec2 e=d*L*.42/uGr; vec4 m1=textureLod(uMotiv,uv-e,uLod),m2=textureLod(uMotiv,uv+e,uLod); float un=max(distance(m1.rgb,m.rgb),distance(m2.rgb,m.rgb)); L*=1.-.5*smoothstep(.12,.45,un); B=min(B,L/2.5);
  vec2 r2=textureLod(uRicht,uv+e*1.2,1.).rg*2.-1.; float w2_=.5*atan(r2.y,r2.x+1e-5),bi=mod(w2_-.5*atan(q.y,q.x+1e-5)+1.5708,3.14159)-1.5708; bi=clamp(bi,-.9,.9)+(b.x-.5)*.35*frei;
  vec2 pos=uv*uGr+d*(ph-.5)*uTrift*frei*(.4+a.x)+vec2(sin(uT*.8+a.y*6.3),cos(uT*.66+a.x*6.3))*uTrift*.05; float x=(ecke.x-.5),be=bi*x; float dick=B*smoothstep(1.,.86,ph)*da; vec2 s=vec2(d.x*cos(be)-d.y*sin(be),d.y*cos(be)+d.x*sin(be)); vec2 P=pos+s*x*L+vec2(-s.y,s.x)*ecke.y*dick;
- vec3 co=m.rgb; float g=dot(co,vec3(.3,.59,.11)); vec3 k=(b-.5); co*=1.+(a.z-.5)*.24; co+=k*vec3(.09,.05,.1)*(.35+g); co*=mix(vec3(1.07,1.,.88),vec3(.91,.98,1.15),smoothstep(.25,.75,a.y)); if(b.x>.82) co=mix(co,co.brg*vec3(.9,.95,1.3),.30*(1.-fein*.5)); if(b.y>.9) co+=vec3(.10,.07,.02)*g; if(b.z>.9) co=mix(co,vec3(.16,.15,.38),.16*(1.-g));
+ vec3 co=m.rgb; float g=dot(co,vec3(.3,.59,.11)); vec3 k=(b-.5); co*=1.+(a.z-.5)*.24; co+=k*vec3(.09,.05,.1)*(.35+g); co*=mix(vec3(1.07,1.,.88),vec3(.91,.98,1.15),smoothstep(.25,.75,a.y)); if(b.x>.82) co=mix(co,co.brg*vec3(1.,.95,1.1),.12*(1.-fein*.5)); if(b.y>.9) co+=vec3(.10,.07,.02)*g; if(b.z>.9) co=mix(co,vec3(.22,.20,.24),.16*(1.-g));
  vA=vec4(clamp(co,0.,1.),.96); vB=clamp(mix(m1.rgb,m2.rgb,step(.5,a.x))*(1.+(b.z-.5)*.3)+k.zxy*.05,0.,1.); vP=vec4(floor(b.y*7.99),smoothstep(0.,.07,ph)*1.02*step(a.x*.9,uWerden*1.05),mix(1.,.55,fein)*(.55+.7*b.x),0.);
  vUv=vec2(ecke.x,ecke.y+.5); gl_Position=vec4(P/uGr*2.-1.,0,1); if(da<.5||uv.x<-.03||uv.x>1.03||uv.y<-.03||uv.y>1.03) gl_Position=vec4(9,9,9,1); }`;
 
@@ -107,7 +117,8 @@ function gewebeDaten() {
 export class Leinwand {
   constructor(canvas) {
     const gl = this.gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    if (!gl) throw new Error('webgl2'); this.canvas = canvas; this.guete = 1; this.dichte = 1; this.tex = {}; this.halb = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_float_linear');
+    if (!gl) throw new Error('webgl2'); this.canvas = canvas; this.guete = 1; this.dichte = 1; this.tex = {}; this.lagen = [[0, 88, 23, 2.3, 7, 1.7], [1, 48, 12.5, 1.9, 4, .7], [2, 20, 5.2, 4.5, 2, 0]]; // Stufe, Länge, Breite, Dichte, Teilung, Unschärfe
+    this.halb = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_float_linear');
     this.p = { voll: 0, nebel: this._prog(VOLL, NEBEL), motiv: this._prog(VOLL, MOTIV), unter: this._prog(VOLL, UNTER), grund: this._prog(GRUND_V, STRICH_F), hand: this._prog(HAND_V, STRICH_F), wisch: this._prog(WISCH_V, STRICH_F), licht: this._prog(VOLL, LICHT) };
     this.quad = this._vao([[0, 2, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1])]]); this.band = {}; for (const n of [2, 4, 7]) { const v = []; for (let i = 0; i <= n; i++) v.push(i / n, -.5, i / n, .5); this.band[n] = { vao: this._vao([[0, 2, new Float32Array(v)]]), n: v.length / 2 }; }
     this.max = 5200; this.daten = new Float32Array(this.max * 12); this.anz = 0; const hv = gl.createVertexArray(); gl.bindVertexArray(hv); const v = []; for (let i = 0; i <= 5; i++) v.push(i / 5, -.5, i / 5, .5); const b0 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -147,10 +158,10 @@ export class Leinwand {
   male(t, dt, z) { // z: Stimmung des Bildes
     const gl = this.gl, V = this.w / this.h; const voll = (ziel, p, u) => { gl.bindFramebuffer(gl.FRAMEBUFFER, ziel ? ziel.f : null); gl.viewport(0, 0, ziel ? ziel.w : this.canvas.width, ziel ? ziel.h : this.canvas.height); gl.disable(gl.BLEND); this._nutze(p, u); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     const S = this.splats, us = new Float32Array(96), uf = new Float32Array(96); S.forEach((q, i) => { us.set(q.slice(0, 4), i * 4); uf.set(q.slice(4), i * 4); }); voll(this.n1, this.p.nebel, { uAlt: this.n0.t[0], uT: t, uDt: dt, uVerh: V, uZug: z.zug, uN: S.length, uS: us, uF: uf }); [this.n0, this.n1] = [this.n1, this.n0]; this.splats = [];
-    const T = this.tex, A = z.a, B = z.b; voll(this.motiv, this.p.motiv, { uSaal: T.saalfarbe, uSaalR: T.saalart, uSaalM: T.saalmaske, uLA: T[A.id + 'farbe'], uLAR: T[A.id + 'art'], uLB: T[B.id + 'farbe'], uLBR: T[B.id + 'art'], uNeb: this.n0.t[0], uT: t, uVerh: V, uWechsel: z.wechsel, uOffen: z.offen, uBunt: z.bunt, uSaallicht: z.saallicht, uPuls: z.puls, uNebel: z.nebel, uHerd: z.herd, uSchA: A.schatten, uLicA: A.licht, uSchB: B.schatten, uLicB: B.licht, uTonA: A.ton, uTonB: B.ton });
+    const T = this.tex, A = z.a, B = z.b; voll(this.motiv, this.p.motiv, { uSaal: T.saalfarbe, uSaalR: T.saalart, uSaalM: T.saalmaske, uLA: T[A.id + 'farbe'], uLAR: T[A.id + 'art'], uLB: T[B.id + 'farbe'], uLBR: T[B.id + 'art'], uNeb: this.n0.t[0], uT: t, uVerh: V, uWechsel: z.wechsel, uOffen: z.offen, uBunt: z.bunt, uSaallicht: z.saallicht, uPuls: z.puls, uNebel: z.nebel, uHerd: z.herd, uSchA: A.schatten, uLicA: A.licht, uSchB: B.schatten, uLicB: B.licht, uTonA: A.ton, uTonB: B.ton, uQuelle: z.quelle, uGlut: z.gl, uWind: z.wi, uLicht: z.li, uDampf: z.da, uSehn: z.se });
     for (const x of this.motiv.t) { gl.bindTexture(gl.TEXTURE_2D, x); gl.generateMipmap(gl.TEXTURE_2D); }
     const W = this.canvas.width, H = this.canvas.height, sk = this.sk, k = Math.min(1.25, Math.max(.62, Math.sqrt(this.w * this.h) / 960)) * sk; voll(this.bild, this.p.unter, { uMotiv: this.motiv.t[0], uWerden: z.werden ?? 1 }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const lagen = [[0, 88, 23, 2.3, 7, 2.4], [1, 48, 12.5, 1.9, 4, 1.4], [2, 23, 6.6, 1.5, 2, .4]]; for (const [s, l, b, d, n, lod] of lagen) { const L = l * k * (1 + z.kraft * .25), Bb = b * k, N0 = W * H / (l * b * k * k) * d * this.dichte, rx = Math.max(4, Math.round(Math.sqrt(N0 * V))), ry = Math.max(4, Math.round(N0 / rx)), N = rx * ry; let P = 7919; while (N % P === 0) P += 2; while (ggt(P, N) !== 1) P += 2; const G = this.band[n]; this._nutze(this.p.grund, { uGr: [W, H], uMass: [L, Bb], uT: t, uTrift: z.trift * k * (s ? 24 : 40), uLebhaft: z.lebhaft, uLod: lod, uWerden: z.werden ?? 1, uN: N, uPrim: P, uStufe: s, uRaster: [rx, ry], uMotiv: this.motiv.t[0], uRicht: this.motiv.t[1], uPinsel: this.pinsel }); gl.bindVertexArray(G.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, G.n, N); }
+    const lagen = this.lagen; for (const [s, l, b, d, n, lod] of lagen) { const L = l * k * (1 + z.kraft * .25), Bb = b * k, N0 = W * H / (l * b * k * k) * d * this.dichte, rx = Math.max(4, Math.round(Math.sqrt(N0 * V))), ry = Math.max(4, Math.round(N0 / rx)), N = rx * ry; let P = 7919; while (N % P === 0) P += 2; while (ggt(P, N) !== 1) P += 2; const G = this.band[n]; this._nutze(this.p.grund, { uGr: [W, H], uMass: [L, Bb], uT: t, uTrift: z.trift * k * (s ? 24 : 40), uLebhaft: z.lebhaft, uWirbel: .45 + 1.35 * z.se, uLod: lod, uWerden: z.werden ?? 1, uN: N, uPrim: P, uStufe: s, uRaster: [rx, ry], uMotiv: this.motiv.t[0], uRicht: this.motiv.t[1], uPinsel: this.pinsel }); gl.bindVertexArray(G.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, G.n, N); }
     if (z.mitte) z.mitte(); this._handstriche();
     if (z.wisch !== 0 && !this.mager) { // Figuren in die nasse Farbe einbetten
       const K = this.kopie; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.bild.f); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, K.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, K.w, K.h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, K.t[0]); gl.generateMipmap(gl.TEXTURE_2D);

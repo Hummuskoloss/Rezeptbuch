@@ -1,18 +1,25 @@
 # Klangfarben
 
-Ein Spiel, in dem man ein Orchester leitet. Erst wird eingestimmt, dann arrangiert: Wer spielt, wie laut, wie bewegt, und wer trägt die Melodie? Einen falschen Takt gibt es nicht. Alles ist als bewegtes impressionistisches Ölgemälde in einem Konzertsaal gemalt, und am Ende entsteht aus der eigenen Aufführung ein Bild.
+Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich beim Einspielen um und stimmt das Orchester ein, dann formen fünf Lampen den Klang. Die Musik wandert dabei zwischen Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy und Philip Glass. Gemalt ist alles als bewegtes Ölbild nach William Turners „Rain, Steam and Speed“, in einem Konzertsaal. Am Ende entsteht aus der eigenen Aufführung ein Gemälde.
 
 ## Spielen
 
-- **Antippen:** Gruppe einsetzen oder schweigen lassen
-- **Hoch und runter ziehen:** lauter und leiser
-- **Zur Seite ziehen:** von ruhig über wiegend und fließend bis erregt
-- **Goldenes Licht:** trägt die Melodie, zu einer anderen Gruppe ziehen
-- **Silbernes Licht:** trägt die Gegenstimme, kommt nach etwa einer Minute dazu
-- **Im leeren Saal ziehen:** führt das ganze Orchester
-- **Tastatur:** Tab wählt die Gruppe, Eingabe gibt den Einsatz, Pfeile formen den Klang, M gibt die Melodie, G die Gegenstimme
+1. **Einspielen:** Mit der Laterne durch den dunklen Saal leuchten, Musiker antippen und vorspielen lassen. Wer den Klang eines Komponisten findet, weckt seinen Namen am Fries. Dann ans Pult klopfen.
+2. **Einstimmen:** Die Oboe gibt das A. Jede Gruppe auf die goldene Linie ziehen, bis der Ton nicht mehr schwebt.
+3. **Lampen entzünden:** Aus dem Nachklang wächst ein Klang, jede Flamme gibt ihm eine Farbe. Von dort geht es ohne Pause in die Musik.
+4. **Dirigieren:**
 
-Das Arrangement bestimmt, wohin die Musik geht. Fülle und Helligkeit des Klangs führen durch fünf Bilder: Nebel, Garten, Nacht, Brandung und Licht.
+| Lampe | von | bis |
+| --- | --- | --- |
+| Glut | zart | gewaltig |
+| Wind | ruhend | treibend |
+| Licht | dunkel, Moll | strahlend, Dur |
+| Dampf | klar und nah | verhangen und fern |
+| Sehnsucht | streng im Takt | schwärmend |
+
+Jeder Komponist hat seine eigene Mischung. Die Namen am Fries glühen, wenn der Klang ihnen nahekommt, ein Tipp auf den Namen führt die Flammen dorthin. Wo man das Orchester berührt, blüht es auf. Zum Schluss den letzten Akkord halten und abwinken.
+
+**Tastatur:** Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme, die Leertaste lässt alle aufblühen.
 
 ## Starten
 
@@ -29,16 +36,25 @@ Dann `http://localhost:8000` öffnen. Nötig ist ein Browser mit WebGL 2 und Web
 
 | Datei | Aufgabe |
 | --- | --- |
-| `js/score.js` | Komposition: fünf Bilder mit Harmonien, Melodien und Gegenstimmen, dazu die 14 Gruppen |
-| `js/arranger.js` | macht aus Lautstärke und Bewegung jeder Gruppe live eine passende Stimme und wählt das nächste Bild |
+| `js/besetzung.js` | 15 Gruppen, fünf Gefühle, sechs Komponisten und ihre Mischungen |
+| `js/stile.js` | ein Thema in sechs Stilen, je in Moll und Dur, mit Satz und Instrumentierung |
+| `js/kapelle.js` | übersetzt die Gefühle live in Stil, Tempo, Tonart, Dynamik und Schluss |
 | `js/audio.js` | Sampler, Saalhall und Mischung |
-| `js/leinwand.js` | Mal-Engine in WebGL 2: Pinselstriche, nasse Farbe, Licht auf dem Farbauftrag |
-| `js/saal.js` | Konzertsaal, Sitzordnung und Landschaften |
+| `js/einstimmen.js` | Einspielen, Stimmen und Lampenprobe |
+| `js/lampen.js` | die fünf Lampen und der Fries mit den Namen |
+| `js/leinwand.js` | Mal-Engine in WebGL 2: Pinselstriche, Dunst, Dampf, Regen, Feuerschein |
+| `js/saal.js` | Konzertsaal, Sitzordnung und die Aussichten hinter dem Bogen |
 | `js/musiker.js`, `js/spuren.js` | Orchester, Dirigent und Publikum, Töne als Farbspuren |
-| `js/einstimmen.js` | das Einstimmen am Anfang |
 | `js/finale.js` | Gemälde, Titel und Kritik aus dem Mitschnitt der Aufführung |
 | `js/main.js` | Ablauf und Bedienung |
 
-## Aufnahmen
+## Musik und Aufnahmen
 
-Die Instrumente stammen aus der [VSCO 2 Community Edition](http://vis.versilstudios.net/vsco-community.html) von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), veröffentlicht unter CC0 1.0. Für das Spiel sind sie geschnitten, gestimmt, mit Schleifen versehen und als MP3 gespeichert. Musik, Code und Bilder sind für dieses Spiel entstanden.
+Die Stücke sind für dieses Spiel geschrieben und zitieren keine Werke der Komponisten.
+
+Alle Aufnahmen sind geschnitten, gestimmt, teils gemischt, mit Schleifen versehen und als MP3 gespeichert:
+
+- [VSCO 2 Community Edition](http://vis.versilstudios.net/vsco-community.html) von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0 1.0
+- Sonatina Symphonic Orchestra von Mattias Westlund, [Creative Commons Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/), gehaltene Hörner unter [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (gilt damit auch für `samples/hoerner.mp3`), Celesta von stamperadam unter CC0
+- Salamander Grand Piano von Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Applaus, Schritte, Husten und Saalgeräusche von Freesound, über die Sammlungen ESC-50 und MS-SNSD: 25292 freesound, 115921 issalcake, 138114 snakebarney, 149465 Clagnut, 221567 und 221568 AlaskaRobotics, 198962 Mydo1, 155858 und 51149 RutgerMuller, 98676 TheWah, 87795 aneolus (alle CC0), 189832, 189833 und 189838 klankbeeld, 262957 Cell31_Sound_Productions, 254160 rivernile7 (CC BY)

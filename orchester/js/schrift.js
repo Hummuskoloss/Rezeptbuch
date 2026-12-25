@@ -16,10 +16,10 @@ export class Schriftzug {
   }
   // an 0..1: Striche fliegen herein; f(q) wählt die Farbe
   male(L, x, y, an, t, ruhig) {
-    const D = [.13, .075, .15], m = Math.min(1, this.w / 760), hell = ['#fff4d0', '#ffe2a0', '#ffd070', '#fbeecb', '#f7b85a', '#ffe9c4', '#f3a49a', '#d7e4f0'].map(hex), T = ruhig ? 0 : Math.floor(t * 5);
+    const D = [1, .95, .80], m = Math.min(1, this.w / 760), hell = ['#3a1f14', '#4a2816', '#2c1812', '#5a2f18', '#7a3a18', '#341d18', '#a24a1c', '#2a1a1a'].map(hex), T = ruhig ? 0 : Math.floor(t * 5);
     for (let lage = 0; lage < 2; lage++) for (const s of this.s) {
       const v = Math.min(1, Math.max(0, an * 1.9 - s.x / this.w * .7 - s.r * .2)), e = 1 - (1 - v) ** 3; if (v <= 0) continue; const j = Math.sin(s.r * 90 + T * 2.1) * .35, fx = (1 - e) * (s.q - .5) * 260, fy = (1 - e) * (80 + s.r * 160); const c = lage ? hell[Math.floor(s.z * 7.99)] : D, h = lage ? .93 + .12 * s.r - .16 * (s.y / this.h) * s.q : 1;
-      L.strich(x + s.x + fx + j + (lage ? 0 : 1.5 * m), y + s.y + fy + j + (lage ? 0 : 2.4 * m), s.w + (1 - e) * (s.q - .5) * 3, s.l * (lage ? 1 : 1.12) * (.4 + .6 * e), s.b * (lage ? 1.14 : 1.75), 0, s.q, lage ? 1 : .4, c[0] * h, c[1] * h, c[2] * h, lage ? .97 : .5);
+      L.strich(x + s.x + fx + j + (lage ? 0 : -1 * m), y + s.y + fy + j + (lage ? 0 : -1.4 * m), s.w + (1 - e) * (s.q - .5) * 3, s.l * (lage ? 1 : 1.12) * (.4 + .6 * e), s.b * (lage ? 1.14 : 2.3), 0, s.q, lage ? 1 : .5, c[0] * h, c[1] * h, c[2] * h, lage ? .97 : .62);
     }
   }
 }

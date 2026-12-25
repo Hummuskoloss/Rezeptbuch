@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Klangfarben, ein Orchesterspiel</title>
-<meta name="claude:search" content="Ein Spiel, in dem man ein Orchester leitet. Zuerst stimmt man die Gruppen auf das A der Oboe ein, dann gibt man Einsätze, formt Lautstärke und Bewegung und reicht die Melodie von Instrument zu Instrument. Alles ist als bewegtes impressionistisches Ölgemälde in einem Konzertsaal gemalt, und am Ende entsteht aus der Aufführung ein eigenes Bild. Musikspiel, Arrangement, Klangexperiment.">
+<meta name="claude:search" content="Ein Spiel, in dem man ein Orchester über Gefühle leitet. Erst hört man sich mit der Laterne beim Einspielen um und stimmt die Gruppen auf das A der Oboe ein. Dann formen fünf Lampen den Klang: Glut, Wind, Licht, Dampf und Sehnsucht. So wandert die Musik zwischen Vivaldi, Beethoven, Chopin, Tschaikowski, Debussy und Philip Glass, gemalt als bewegtes Ölbild im Stil von William Turner in einem Konzertsaal. Musikspiel, Klangexperiment.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1c1220">
@@ -14,7 +14,9 @@
 </head>
 <body>
 <canvas id="bild" aria-hidden="true"></canvas>
-<div id="plaetze" role="group" aria-label="Instrumentengruppen" hidden></div>
+<div id="fries" role="group" aria-label="Komponisten"></div>
+<div id="plaetze" role="group" aria-label="Orchester" hidden></div>
+<div id="lampen" role="group" aria-label="Fünf Gefühle"></div>
 
 <header id="szene" aria-live="polite"><p class="name"></p><p class="zusatz"></p></header>
 <div id="schild" aria-hidden="true"><b></b><span></span></div>
@@ -23,14 +25,15 @@
 <section id="titel">
   <h1 class="unsichtbar">Klangfarben</h1>
   <div class="unten">
-    <p class="einladung">Stimm das Orchester ein, gib den Gruppen ihre Einsätze und reich die Melodie von Hand zu Hand.</p>
-    <button id="los" class="gross" disabled><span class="text">Die Musiker nehmen Platz</span><i class="stand" aria-hidden="true"></i></button>
+    <p class="einladung">Hör dich beim Einspielen um, stimm das Orchester ein und führ es dann mit fünf Gefühlen von Chopin bis Philip Glass.</p>
+    <button id="los" class="gross" disabled><span class="text">Die ersten Musiker kommen</span><i class="stand" aria-hidden="true"></i></button>
     <p class="klein">Mit Ton, am schönsten über Kopfhörer.</p>
   </div>
 </section>
 
 <nav id="leiste">
-  <button id="ueberspringen" hidden>Einstimmen überspringen</button>
+  <button id="klopfen" hidden>Ans Pult klopfen</button>
+  <button id="ueberspringen" hidden>Überspringen</button>
   <button id="schluss" hidden>Schlussakkord</button>
   <button id="hilfe" hidden aria-expanded="false" aria-controls="spickzettel">Hilfe</button>
 </nav>
@@ -38,13 +41,14 @@
 <aside id="spickzettel" hidden>
   <h2>Am Pult</h2>
   <dl>
-    <dt>Antippen</dt><dd>Einsatz geben oder schweigen lassen</dd>
-    <dt>Hoch und runter ziehen</dt><dd>lauter und leiser</dd>
-    <dt>Zur Seite ziehen</dt><dd>von ruhig bis erregt</dd>
-    <dt>Goldenes Licht</dt><dd>trägt die Melodie, zieh es zu einer Gruppe</dd>
-    <dt>Silbernes Licht</dt><dd>trägt die Gegenstimme</dd>
-    <dt>Leerer Saal</dt><dd>dort ziehen führt das ganze Orchester</dd>
-    <dt class="tastatur">Tastatur</dt><dd class="tastatur">Tab wählt die Gruppe, Eingabe gibt den Einsatz, Pfeile formen den Klang, M gibt die Melodie, G die Gegenstimme</dd>
+    <dt>Glut</dt><dd>zart bis gewaltig</dd>
+    <dt>Wind</dt><dd>ruhend bis treibend</dd>
+    <dt>Licht</dt><dd>dunkel bis strahlend, von Moll nach Dur</dd>
+    <dt>Dampf</dt><dd>klar und nah bis verhangen und fern</dd>
+    <dt>Sehnsucht</dt><dd>streng im Takt bis schwärmend</dd>
+    <dt>Die Namen am Fries</dt><dd>glühen, wenn dein Klang ihnen nahekommt. Antippen führt die Flammen dorthin</dd>
+    <dt>Das Orchester</dt><dd>blüht auf, wo du es berührst</dd>
+    <dt class="tastatur">Tastatur</dt><dd class="tastatur">Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme, die Leertaste lässt alle aufblühen</dd>
   </dl>
   <button id="hilfezu">Weiter dirigieren</button>
 </aside>
@@ -55,10 +59,10 @@
     <h2 id="werk"></h2>
     <p id="angaben"></p>
     <p id="kritik"></p>
-    <p id="lesart">Das Bild ist deine Aufführung, von links nach rechts: jede Gruppe in ihrer Farbe, das goldene Band ist die Melodie, die Sonne dein Schlussakkord.</p>
+    <p id="lesart">Das Bild ist deine Aufführung, von links nach rechts: Regen, wo der Wind trieb, Feuer, wo es glühte, Schwaden, wo Dampf lag. Das goldene Band ist die Melodie, die Sonne dein Schlussakkord.</p>
     <div class="knoepfe"><button id="nochmal">Noch einmal dirigieren</button><button id="speichern" hidden>Bild speichern</button></div>
     <p class="klein" id="meldung" role="status"></p>
-    <p class="klein dank">Aufnahmen: VSCO 2 Community Edition von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0.</p>
+    <details class="klein dank"><summary>Aufnahmen</summary><p>VSCO 2 Community Edition von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0. Sonatina Symphonic Orchestra von Mattias Westlund, Creative Commons Sampling Plus 1.0, Hörner CC BY-SA 3.0, Celesta von stamperadam, CC0. Salamander Grand Piano von Alexander Holm, CC BY 3.0. Saal, Schritte und Applaus aus Freesound über ESC-50 und MS-SNSD: freesound, issalcake, snakebarney, Clagnut, AlaskaRobotics, Mydo1, RutgerMuller, TheWah, aneolus (CC0), klankbeeld, Cell31 Sound Productions, rivernile7 (CC BY). Alle Aufnahmen sind für das Spiel geschnitten, gestimmt und gemischt.</p></details>
   </article>
 </main>
 
