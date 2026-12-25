@@ -1,30 +1,32 @@
 // Klang: lädt die Orchesteraufnahmen, spielt Töne mit nahtlosen Schleifen und stellt jede Gruppe in den Saal.
 
-// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), nase der enge Ton um 1,5 kHz (dB), beides gemessen an Originalaufnahmen derselben Stücke
+// Platz im Saal: pan links/rechts, tiefe vorn/hinten, breite (nur Einzelinstrumente, die Gruppen sind stereo aufgenommen), g Grundlautstärke, hz Filterbereich von leise bis laut, hall mehr oder weniger Saal, luft Bogengeräusch und Glanz in den Höhen (dB), nase der enge Ton um 1,5 kHz (dB), bauch die Wärme um 350 Hz (dB), gemessen an Originalaufnahmen derselben Stücke
 const PLACES = {
   violinen: { pan: -.34, tiefe: .16, g: 1.5, hz: [7600, 17000], hall: 1.3, luft: -4, nase: -3 },
   bratschen: { pan: .16, tiefe: .26, g: 0.85, hz: [5200, 16000], hall: 1.3, luft: 1 },
   celli: { pan: .36, tiefe: .16, g: 0.84, hz: [4200, 14000], hall: 1.25, luft: 1 },
   kontrabass: { pan: .5, tiefe: .38, g: 0.74, hz: [1600, 8000] },
-  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.5, hz: [6200, 17000], hall: 1.45, luft: -9, nase: -8 },
+  solovioline: { pan: -.2, tiefe: .06, breite: 0, g: 1.45, hz: [5200, 14000], hall: 1.4, luft: -6, nase: -5, bauch: 2.5 },
+  solocello: { pan: .3, tiefe: .06, breite: 0, g: 1.5, hz: [3400, 11000], hall: 1.35, luft: -4, bauch: 1.5 },
+  schwebe: { pan: 0, tiefe: .42, breite: .6, g: .38, hz: [4200, 12000], hall: 1.1 },
   harfe: { pan: -.62, tiefe: .36, breite: .16, g: 0.56, hz: [3600, 15000] },
   fluegel: { pan: -.12, tiefe: .1, g: 1.15, hz: [1700, 16000], luft: -4 },
   cembalo: { pan: .06, tiefe: .3, breite: .12, g: 0.42, hz: [4500, 14000] },
   celesta: { pan: -.42, tiefe: .5, breite: .1, g: 0.66, hz: [4600, 16000] },
-  floeten: { pan: -.14, tiefe: .46, breite: .07, g: 1.15, hz: [5000, 16000] },
-  oboen: { pan: .12, tiefe: .46, breite: .05, g: 1.15, hz: [4200, 14000] },
-  klarinetten: { pan: -.17, tiefe: .55, breite: .06, g: 1.2, hz: [3200, 13000] },
-  fagotte: { pan: .18, tiefe: .55, breite: .06, g: 1.0, hz: [2600, 11000] },
+  floeten: { pan: -.14, tiefe: .46, breite: .07, g: 1.15, hz: [4600, 14000], bauch: 1 },
+  oboen: { pan: .12, tiefe: .46, breite: .05, g: 1.2, hz: [3400, 11000], nase: -4.5, bauch: 1.5 },
+  klarinetten: { pan: -.17, tiefe: .55, breite: .06, g: 1.25, hz: [2800, 10000], nase: -3, bauch: 1.5 },
+  fagotte: { pan: .18, tiefe: .55, breite: .06, g: 1.05, hz: [2300, 9000], nase: -3.5, bauch: 1 },
   hoerner: { pan: -.4, tiefe: .74, g: 0.8, hz: [1700, 10000] },
-  trompeten: { pan: .2, tiefe: .76, g: 1.15, hz: [2600, 14000] },
+  trompeten: { pan: .2, tiefe: .76, g: 1.15, hz: [2400, 12000], nase: -2.5, bauch: 1 },
   posaunen: { pan: .44, tiefe: .74, g: 0.95, hz: [1500, 11000] },
   pauken: { pan: .04, tiefe: .8, breite: .05, g: 1.15, hz: [1100, 9000] },
   glocken: { pan: -.34, tiefe: .72, breite: .12, g: .9, hz: [7000, 17000] },
   orgel: { pan: 0, tiefe: .95, breite: .4, g: .7, hz: [1800, 10000] },
 };
 // Instrumente ohne nennenswerte Höhen liegen mit halber Abtastrate im Speicher; auf Handys alle bis auf die hellsten
-const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'saal']), GANZ = new Set(['glocken', 'cembalo', 'celesta']), MONO = new Set(['fluegel', 'hoerner', 'trompeten', 'posaunen', 'kontrabass']);
-const MAXV = { harfe: 26, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5 };
+const HALB = new Set(['kontrabass', 'pauken', 'fagotte', 'hoerner', 'posaunen', 'celli', 'klarinetten', 'orgel', 'harfe', 'bratschen', 'fluegel', 'trompeten', 'solocello', 'saal']), GANZ = new Set(['glocken', 'cembalo', 'celesta']), MONO = new Set(['fluegel', 'hoerner', 'trompeten', 'posaunen', 'kontrabass']);
+const MAXV = { harfe: 26, floeten: 14, klarinetten: 14, violinen: 22, glocken: 16, fluegel: 34, cembalo: 18, solovioline: 5, solocello: 5, schwebe: 9 };
 const REIHUM = new Set(['spic', 'pizz']); // bei kurzen Tönen sind die beiden Lagen zwei verschiedene Bogenstriche, keine Lautstärken
 
 const ORDNER = new URL('../samples/', import.meta.url);
@@ -61,11 +63,13 @@ export class Klang {
   constructor(ctx, { sparsam = false } = {}) {
     this.ctx = ctx; this.sparsam = sparsam; this.inst = {}; this.voices = {}; this.bus = {}; this.rr = 0;
     const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, tief = (typ, hz, db) => { const f = ctx.createBiquadFilter(); f.type = typ; f.frequency.value = hz; if (db != null) f.gain.value = db; else f.Q.value = .4; return f; };
-    this.musik = g(.5); this.hallIn = g(1); this.hallOut = g(1); this.fernOut = g(0); this.trocken = g(1); this.raum = g(1); this.schleier = tief('lowpass', 18000); this.luft = tief('highshelf', 6500, -.5);
+    this.musik = g(.5); this.hallIn = g(1); this.hallOut = g(1); this.fernOut = g(0); this.trocken = g(1); this.raum = g(1); this.schleier = tief('lowpass', 18000); this.luft = tief('highshelf', 6500, -.5); this.glut = tief('peaking', 330, 0); this.glut.Q.value = .5; this.hallTon = tief('lowpass', 16000);
     const c = this.comp = ctx.createDynamicsCompressor(); c.threshold.value = -17; c.knee.value = 20; c.ratio.value = 1.9; c.attack.value = .03; c.release.value = .4;
     const l = this.limit = ctx.createDynamicsCompressor(); l.threshold.value = -4; l.knee.value = 2; l.ratio.value = 18; l.attack.value = .002; l.release.value = .14;
     this.master = g(.9); this.aus = g(1);
-    this.trocken.connect(this.schleier); this.schleier.connect(this.luft); this.hallOut.connect(this.luft); this.fernOut.connect(this.luft); this.luft.connect(this.musik); this._enger(this.musik, c, .86, .14); c.connect(l); this.raum.connect(l); l.connect(this.master); this.master.connect(this.aus); this.aus.connect(ctx.destination);
+    this.trocken.connect(this.schleier); this.schleier.connect(this.luft); this.hallOut.connect(this.hallTon); this.fernOut.connect(this.hallTon); this.hallTon.connect(this.luft); this.luft.connect(this.glut); this.glut.connect(this.musik);
+    // Dampf: Der Klang läuft zweimal, ganz langsam gegeneinander wandernd, durch den Nebel. So verliert er seine Umrisse, ohne in Hall zu versinken
+    const lfo = (hz, tiefe, ziel) => { const o = ctx.createOscillator(), w = g(tiefe); o.frequency.value = hz; o.connect(w); w.connect(ziel); o.start(); return w; }; this.wolke = g(0); const fern = tief('lowpass', 3000), hoch = tief('highpass', 170); this.trocken.connect(hoch); hoch.connect(this.wolke); for (const [seite, zeit, hz, weg] of [[-.8, .023, .109, .0034], [.8, .037, .079, .0046]]) { const d = ctx.createDelay(.1), q = ctx.createStereoPanner(); d.delayTime.value = zeit; q.pan.value = seite; lfo(hz, weg, d.delayTime); this.wolke.connect(d); d.connect(q); q.connect(fern); } fern.connect(this.luft); this.ziehen = lfo(.063, 0, this.schleier.detune); this._enger(this.musik, c, .86, .14); c.connect(l); this.raum.connect(l); l.connect(this.master); this.master.connect(this.aus); this.aus.connect(ctx.destination);
     this.pegel = ctx.createAnalyser(); this.pegel.fftSize = 1024; this.pegel.smoothingTimeConstant = .6; this.master.connect(this.pegel); this._buf = new Float32Array(1024);
     // Der Hall füllt den ganzen Raum: jede Seite bekommt auch einen Teil der anderen
     const sp = ctx.createChannelSplitter(2), me = this.hallMix = ctx.createChannelMerger(2); this.hallIn.channelCount = 2; this.hallIn.channelCountMode = 'explicit'; this.hallIn.connect(sp); for (const a of [0, 1]) for (const z of [0, 1]) { const q = g(a === z ? .84 : .54); sp.connect(q, a); q.connect(me, 0, z); }
@@ -73,7 +77,7 @@ export class Klang {
       const b = this.bus[id] = { p, level: 0 };
       b.filt = ctx.createBiquadFilter(); b.filt.type = 'lowpass'; b.filt.Q.value = .3; b.filt.frequency.value = p.hz[0];
       b.lev = g(0); b.duck = g(1); b.in = (p.breite ? [-1, 1] : [0]).map(s => { const q = ctx.createStereoPanner(); q.pan.value = clamp(p.pan + s * (p.breite || 0), -1, 1); q.connect(b.filt); return q; });
-      let ende = b.filt; if (p.luft) { const h = tief('highshelf', 4600, p.luft); ende.connect(h); ende = h; } if (p.nase) { const n = tief('peaking', 1550, p.nase); n.Q.value = 1.8; ende.connect(n); ende = n; } ende.connect(b.lev); b.lev.connect(b.duck);
+      let ende = b.filt; if (p.bauch) { const w = tief('peaking', 350, p.bauch); w.Q.value = .6; ende.connect(w); ende = w; } if (p.luft) { const h = tief('highshelf', 4600, p.luft); ende.connect(h); ende = h; } if (p.nase) { const n = tief('peaking', 1550, p.nase); n.Q.value = 1.8; ende.connect(n); ende = n; } ende.connect(b.lev); b.lev.connect(b.duck);
       b.dry = g(p.g * (.92 - .42 * p.tiefe)); b.wet = g(p.g * (p.hall || 1) * (.34 + .34 * p.tiefe)); b.duck.connect(b.dry); b.duck.connect(b.wet); b.dry.connect(this.trocken); b.wet.connect(this.hallIn);
       this.voices[id] = [];
     }
@@ -111,7 +115,7 @@ export class Klang {
     if (name === 'saal') return this._saal(buf, off);
     const arts = {}; for (const z of this.idx[name].z) ((arts[z.a] ||= [])[z.l] ||= []).push(z);
     for (const a of Object.values(arts)) for (const l of a) l && l.sort((p, q) => p.m - q.m);
-    this.inst[name] = { buf, off, arts };
+    this.inst[name] = { buf, off, arts }; if (name === 'violinen') this.traum = this._schwebe().catch(() => {});
   }
 
   _saal(full, off) {
@@ -123,9 +127,31 @@ export class Klang {
     this.conv = falt({ sek: 2.7, vor: .016, auf: .02, rt: [2.4, 2.35, 2.25, 2.1, 1.95, 1.6, 1.1, .65], ton: [-2, -1, 0, 0, -.5, -2, -5.5, -11] }); this.hallMix.connect(this.conv); this.conv.connect(this.hallOut);
     if (!this.sparsam) { this.fern = falt({ sek: 5.4, vor: .04, auf: .11, rt: [5, 5, 4.8, 4.4, 3.6, 2.4, 1.2, .6], ton: [-4, -1, 0, 0, -2, -7, -14, -22] }); this.hallMix.connect(this.fern); this.fern.connect(this.fernOut); }
   }
-  // Dampf: der Klang tritt zurück in den Raum, verliert Kanten und schwebt länger nach
-  // Dampf rückt alles in die Ferne. saal unter 1 ist ein kleinerer Raum mit weniger Nachhall, glanz hebt oder senkt die Höhen (dB)
-  dampf(x, t = this.ctx.currentTime, tau = .5, saal = 1, glanz = 0) { const S = saal + (1 - saal) * x ** 3, laut = 1 + .55 * (1 - S), p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }; p(this.trocken.gain, laut * (1 - .42 * x * x)); p(this.luft.gain, glanz - .5); p(this.hallOut.gain, laut * S * (.8 + .5 * x + (this.sparsam ? .35 * x * x : 0))); p(this.fernOut.gain, .75 * x * x); p(this.schleier.frequency, 18000 * .2 ** (x * x)); }
+  // Dampf rückt alles hinter einen Schleier: Die Kanten verschwinden, der Klang wandert langsam in sich, und der Saal bleibt dabei fast so trocken wie zuvor.
+  // saal unter 1 ist ein kleinerer Raum mit weniger Nachhall, glanz hebt oder senkt die Höhen (dB)
+  dampf(x, t = this.ctx.currentTime, tau = .5, saal = 1, glanz = 0) {
+    const S = saal + (1 - saal) * .4 * x ** 3, laut = 1 + .55 * (1 - S), p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }, q = x * x; this._licht = [glanz, x]; p(this.trocken.gain, laut * (1 - .32 * q)); p(this.wolke.gain, .74 * x ** 1.6);
+    p(this.hallOut.gain, laut * S * (.8 - .06 * x)); p(this.fernOut.gain, .13 * q); p(this.schleier.frequency, 18000 * .115 ** (x ** 1.5)); p(this.hallTon.frequency, 16000 * .16 ** x); p(this.ziehen.gain, 1100 * q); this._farbe(t, tau);
+  }
+  // Sehnsucht: streng klingt schlank und hell, schwärmend dunkel und voll
+  waerme(x, t = this.ctx.currentTime, tau = .5) { this._sehn = x; this._farbe(t, tau); }
+  _farbe(t, tau) { const [glanz, d] = this._licht || [0, 0], x = this._sehn ?? .4, p = (n, v) => { n.cancelScheduledValues(t); n.setTargetAtTime(v, t, tau); }; p(this.luft.gain, glanz + .6 - 2.6 * x); p(this.glut.gain, -1.6 + 4.2 * x + .8 * d); }
+
+  // Ein Schleier aus Flageoletten für den Dampf, aus den echten Geigen gewonnen: Ihr Obertonbild bleibt, der Bogenstrich löst sich auf (Phasen zufällig, Ränder schließen nahtlos)
+  async _schwebe() {
+    const I = this.inst.violinen; if (!I || this.inst.schwebe) return; const ctx = this.ctx, sr = I.buf.sampleRate, N = sr > 30000 ? 16384 : 8192, hop = N / 4, L = hop * Math.round(sr * 5.5 / hop), Z = I.arts.sus[0].filter(z => z.m > 72), buf = ctx.createBuffer(2, L * Z.length, sr), zonen = [], fen = Float32Array.from({ length: N }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / N));
+    const fft = (re, im) => { for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= N; l <<= 1) { const w = -2 * Math.PI / l, h = l >> 1; for (let k = 0; k < h; k++) { const c = Math.cos(w * k), s = Math.sin(w * k); for (let i = k; i < N; i += l) { const j = i + h, x = re[j] * c - im[j] * s, y = re[j] * s + im[j] * c; re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y; } } } };
+    for (const [n, z] of Z.entries()) {
+      const x = I.buf.getChannelData(0), von = Math.round((z.ls + I.off) * sr), weit = Math.max(1, Math.round((z.le - z.ls) * sr) - N), f0 = 440 * 2 ** ((z.m - 69) / 12), B = [];
+      for (let a = 0; a < 6; a++) { const re = new Float32Array(N), im = new Float32Array(N), o = von + Math.round(weit * a / 5); for (let i = 0; i < N; i++) re[i] = (x[o + i] || 0) * fen[i]; fft(re, im); const m = new Float32Array(N / 2); for (let i = 1; i < N / 2; i++) { const h = i * sr / N / f0; m[i] = h < .7 ? 0 : Math.hypot(re[i], im[i]) * Math.min(1, h ** -.9); } B.push(m); await 0; }
+      for (let c = 0; c < 2; c++) {
+        const y = buf.getChannelData(c), s0 = n * L; for (let a = 0; a * hop < L; a++) { const m = B[(a * 5 + c * 2) % 6], re = new Float32Array(N), im = new Float32Array(N); for (let i = 1; i < N / 2; i++) { const w = Math.random() * 6.2832; re[i] = m[i] * Math.cos(w); im[i] = m[i] * Math.sin(w); re[N - i] = re[i]; im[N - i] = -im[i]; } fft(re, im); for (let i = 0; i < N; i++) y[s0 + (a * hop + i) % L] += re[i] * fen[i]; if (!(a % 6)) await new Promise(r => (typeof document !== 'undefined' && !(ctx instanceof OfflineAudioContext) ? setTimeout(r) : r())); }
+        let q = 0; for (let i = 0; i < L; i++) q += y[s0 + i] ** 2; q = .085 / Math.sqrt(q / L + 1e-20); for (let i = 0; i < L; i++) y[s0 + i] *= q;
+      } zonen.push({ a: 'sus', l: 0, m: z.m, s: n * L / sr, d: L / sr, ls: n * L / sr, le: (n + 1) * L / sr });
+    }
+    this.inst.schwebe = { buf, off: 0, arts: { sus: [zonen] } };
+  }
+
   teile(k) { this.idx = k.idx; this.inst = k.inst; this.saal = k.saal; this._raum(); this.rest = Promise.resolve(); } // gleiche Aufnahmen in einem zweiten Kontext nutzen
 
   has(id) { return !!this.inst[id]; }
@@ -136,7 +162,7 @@ export class Klang {
     const I = this.inst[id], z = this.zone(id, art, layer, midi), ctx = this.ctx; if (!z) return null;
     const s = ctx.createBufferSource(), g = ctx.createGain(), loop = z.ls != null; s.buffer = I.buf;
     const rate = 2 ** ((midi - z.m) / 12 + (o.cents || 0) / 1200); t = Math.max(t, ctx.currentTime);
-    if (o.gliss) { s.playbackRate.setValueAtTime(rate * 2 ** (o.gliss / 12), t); s.playbackRate.setTargetAtTime(rate, t + .03, .035); } else s.playbackRate.value = rate;
+    if (o.gliss) { s.playbackRate.setValueAtTime(rate * 2 ** (o.gliss / 12), t); s.playbackRate.setTargetAtTime(rate, t + .02, o.gleit || .035); } else s.playbackRate.value = rate;
     let from = z.s + I.off, a = o.a ?? (loop ? .07 : .002);
     if (loop) { s.loop = true; s.loopStart = z.ls + I.off; s.loopEnd = z.le + I.off; const at = z.at || 0; from += Math.max(0, at - (o.leg ? .04 : Math.max(a, Math.min(.34, (o.dur ?? 2) * .16)))); if (z.rs && o.leg) from += Math.random() * .8; if (o.phase) from = z.ls + I.off + o.phase * (z.le - z.ls); }
     if (o.dur) a = Math.min(a, o.dur * .6);
@@ -144,6 +170,7 @@ export class Klang {
     if (o.swell && o.dur > a) { const w = o.dur - a; g.gain.setTargetAtTime(v * (1 + o.swell), t + a, w * .28); g.gain.setTargetAtTime(v * (1 - o.swell * .3), t + a + w * .62, w * .25); }
     const eing = this.bus[id].in, ein = eing[(o.side ?? (Math.random() < .5 ? 0 : 1)) % eing.length]; s.connect(g); g.connect(ein);
     s.start(t, from); if (!loop) s.stop(t + Math.min(z.d / rate, (o.dur && o.choke ? o.dur + (o.rel ?? .3) * 2 : 99)));
+    let beb; if (o.vib && o.dur > .4) { beb = ctx.createOscillator(); const w = ctx.createGain(), ab = t + Math.min(.32, o.dur * .3); beb.frequency.value = 4.9 + Math.random() * .7; w.gain.setValueAtTime(0, ab); w.gain.linearRampToValueAtTime(rate * o.vib * .000578, ab + .45); beb.connect(w); w.connect(s.playbackRate); beb.start(ab); beb.stop(t + o.dur + 1.6); }
     const voice = { s, g, t, v, id, midi, art, ende: loop ? Infinity : t + z.d / rate, rate };
     voice.end = (te, rel = .25) => {
       if (voice.aus && voice.aus <= te) return; voice.aus = te = Math.max(te, t + a, ctx.currentTime); const echt = z.rs && rel > .1; g.gain.cancelScheduledValues(te); g.gain.setTargetAtTime(0, te, echt ? .045 + rel * .12 : rel / 3); const bis = te + (echt ? .3 + rel * .7 : rel * 1.7); try { s.stop(bis); } catch {} voice.ende = Math.min(voice.ende, bis);

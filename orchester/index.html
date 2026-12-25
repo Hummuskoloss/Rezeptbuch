@@ -19,7 +19,7 @@
 <div id="lampen" role="group" aria-label="Fünf Gefühle"></div>
 <div id="linien"></div>
 
-<header id="szene" aria-live="polite"><p class="name"></p><p class="zusatz"></p></header>
+<header id="szene" aria-live="polite"><p class="name"></p><p class="zusatz"></p><p class="gleich"></p></header>
 <div id="schild" aria-hidden="true"><b></b><span></span></div>
 <p id="hinweis" role="status"></p>
 
@@ -35,6 +35,8 @@
 <nav id="leiste">
   <button id="klopfen" hidden>Ans Pult klopfen</button>
   <button id="ueberspringen" hidden>Überspringen</button>
+  <button id="wischen" hidden>Melodie löschen</button>
+  <button id="tutti" hidden>Alle spielen</button>
   <button id="schluss" hidden>Schlussakkord</button>
   <button id="hilfe" hidden aria-expanded="false" aria-controls="spickzettel">Hilfe</button>
 </nav>
@@ -43,16 +45,19 @@
   <h2>Am Pult</h2>
   <dl>
     <dt>Glut</dt><dd>zart bis gewaltig</dd>
-    <dt>Wind</dt><dd>ruhend bis treibend</dd>
-    <dt>Licht</dt><dd>dunkel bis strahlend, von Moll nach Dur. Licht und Wind rufen auch andere Stücke desselben Komponisten auf</dd>
-    <dt>Dampf</dt><dd>klar und nah bis verhangen und fern</dd>
-    <dt>Sehnsucht</dt><dd>streng im Takt bis schwärmend</dd>
+    <dt>Wind</dt><dd>ruhig, bewegt oder stürmisch</dd>
+    <dt>Licht</dt><dd>dunkel oder hell. Licht und Wind zusammen bestimmen das Stück</dd>
+    <dt>Dampf</dt><dd>klar und nah bis entrückt: Die Töne verlieren ihren Anfang, Flageoletts schweben darüber</dd>
+    <dt>Sehnsucht</dt><dd>streng und blass bis schwärmend: Die Töne fließen ineinander, das Zeitmaß atmet, die Farben glühen</dd>
     <dt>Die Namen am Fries</dt><dd>wechseln den Komponisten. Deine Flammen bleiben dabei, wie sie sind</dd>
-    <dt>Die goldenen Linien</dt><dd>Zieh wie beim Einstimmen, bis das Schweben aufhört. Hält das Orchester inne, wählst du Farbe und Solisten. Beim Wechsel holst du drei Gruppen in den neuen Stil. Im Solo folgst du der Melodie. Lässt du die Hand weg, geht es von selbst weiter</dd>
+    <dt>Das Orchester</dt><dd>Ein Tipp, und eine Gruppe tritt mit einer eigenen Stimme vor. Der zweite lässt sie schweigen, der dritte holt sie zurück. Zwei können zugleich vorn stehen: Die erste führt, die zweite antwortet. Streichst du darüber, blüht das Orchester auf</dd>
+    <dt>Die goldenen Linien</dt><dd>Zieh wie beim Einstimmen, bis das Schweben aufhört. Hält das Orchester inne, wählst du Farbe und Solisten. Beim Wechsel holst du drei verstimmte Gruppen in den neuen Stil</dd>
+    <dt>Das Solo</dt><dd>Halt gedrückt und folge der Linie: Der Solist blüht auf, und das Orchester trägt ihn. Neben der Linie gerät er ins Wanken, ohne deine Hand spielt er brav vom Blatt</dd>
+    <dt>Das freie Spiel</dt><dd>Mal eine Melodie in den Bogen, sie läuft im Kreis. Ein Tipp auf einen Ton löscht ihn. Die Instrumente holst du einzeln dazu</dd>
     <dt>Das Pult</dt><dd>Ein Tipp darauf, und das Orchester hält am Ende der Phrase inne</dd>
-    <dt>Das Orchester</dt><dd>blüht auf, wo du es berührst</dd>
-    <dt class="tastatur">Tastatur</dt><dd class="tastatur">Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme oder die Linie, Enter lässt das Orchester innehalten, die Leertaste lässt alle aufblühen</dd>
+    <dt class="tastatur">Tastatur</dt><dd class="tastatur">Tab wählt Lampe, Name oder Gruppe, Pfeile bewegen die Flamme oder die Linie, Enter schaltet eine Gruppe um oder lässt das Orchester innehalten, die Leertaste lässt alle aufblühen</dd>
   </dl>
+  <section id="heft"><h3></h3><table><thead><tr><th scope="col">Wind</th><th scope="col">dunkel</th><th scope="col">hell</th></tr></thead><tbody></tbody></table></section>
   <button id="hilfezu">Weiter dirigieren</button>
 </aside>
 
@@ -63,7 +68,7 @@
     <p id="angaben"></p>
     <p id="programm"></p>
     <p id="kritik"></p>
-    <p id="lesart">Das Bild ist deine Aufführung, von links nach rechts: Regen, wo der Wind trieb, Feuer, wo es glühte, Schwaden, wo Dampf lag. Das goldene Band ist die Melodie, die Sonne dein Schlussakkord.</p>
+    <p id="lesart">Das Bild ist deine Aufführung, von links nach rechts: Regen, wo der Wind trieb, Feuer, wo es glühte, Schwaden, wo Dampf lag. Wo Melodie war, glimmt es golden, und die Sonne ist dein Schlussakkord.</p>
     <div class="knoepfe"><button id="nochmal">Noch einmal dirigieren</button><button id="speichern" hidden>Bild speichern</button></div>
     <p class="klein" id="meldung" role="status"></p>
     <details class="klein dank"><summary>Aufnahmen und Noten</summary><p>VSCO 2 Community Edition von Versilian Studios (Sam Gossner) und Ivy Audio (Simon Dalzell), CC0. Sonatina Symphonic Orchestra von Mattias Westlund, Creative Commons Sampling Plus 1.0, Hörner CC BY-SA 3.0, Celesta von stamperadam, CC0. Salamander Grand Piano von Alexander Holm, CC BY 3.0. Saal, Schritte und Applaus aus Freesound über ESC-50 und MS-SNSD: freesound, issalcake, snakebarney, Clagnut, AlaskaRobotics, Mydo1, RutgerMuller, TheWah, aneolus (CC0), klankbeeld, Cell31 Sound Productions, rivernile7 (CC BY). Alle Aufnahmen sind für das Spiel geschnitten, gestimmt und gemischt.</p><p>Die Stücke von Vivaldi, Beethoven, Chopin, Tschaikowski und Debussy sind gemeinfrei und stehen hier Note für Note, nach D versetzt und für dieses Orchester eingerichtet. Notenausgaben: Mutopia Project (Peter Chubb, Stewart Holmes, Chris Sawer, Magnus Lewis-Smith, Roland Goretzki, Renato Biolcati Rinaldi, Keith OHara und eine anonyme Ausgabe, CC0 und CC BY-SA) und die Sammlung PDMX (CC BY 4.0). Die Musik bei Philip Glass ist eigene Musik in seiner Art, kein Werk von ihm.</p></details>

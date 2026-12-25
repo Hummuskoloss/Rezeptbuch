@@ -80,12 +80,14 @@ void main(){ uint i=uint(gl_InstanceID),z=(i*uint(uPrim))%uint(uN); ivec2 c=ivec
  float L=uMass.x*(.6+.8*b.z)*(1.-.3*smoothstep(.1,.4,k)),B=uMass.y*(.7+.6*a.z)*min(da,1.); vec2 P=uv*uGr+d*(ecke.x-.5)*L+vec2(-d.y,d.x)*ecke.y*B; vA=vec4(clamp(co,0.,1.),.92); vB=clamp(c2*(1.+(a.x-.5)*.2),0.,1.); vP=vec4(floor(b.y*7.99),1.1,.75,0.); vUv=vec2(ecke.x,ecke.y+.5); gl_Position=vec4(P/uGr*2.-1.,0,1); }`;
 
 const LICHT = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uBild,uRelief,uGewebe; uniform vec2 uGr; uniform float uSk,uRand,uDunkel,uT,uGlanz; ${RAUSCH}
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uBild,uRelief,uGewebe; uniform vec2 uGr; uniform float uSk,uRand,uDunkel,uT,uGlanz,uSehn; ${RAUSCH}
 void main(){ vec2 e=1./uGr; vec4 f=texture(uBild,uv); vec3 c=f.rgb; vec2 g=texture(uGewebe,uv*uGr/uSk/256.).rg; float h0=texture(uRelief,uv).r;
  float dx=texture(uRelief,uv+vec2(e.x,0)).r-texture(uRelief,uv-vec2(e.x,0)).r,dy=texture(uRelief,uv+vec2(0,e.y)).r-texture(uRelief,uv-vec2(0,e.y)).r; float duenn=1.-smoothstep(.15,.6,h0); dx+=(g.r-.5)*.10*duenn; dy+=(g.g-.5)*.10*duenn;
  vec3 n=normalize(vec3(-dx*1.05,-dy*1.05,1.)),L=normalize(vec3(-.5,.62,.75)); float di=dot(n,L)/.7,sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),46.);
  vec3 bl=textureLod(uBild,uv,4.).rgb*.55+textureLod(uBild,uv,6.).rgb*.45; c+=max(bl-.42,0.)*uGlanz; c*=mix(1.,di,.62); c+=sp*.12*smoothstep(.2,.8,h0)*(.3+dot(c,vec3(.33)));
- vec2 q=uv*(1.-uv); float vi=pow(clamp(q.x*q.y*16.,0.,1.),.22); c*=mix(.62,1.03,vi); 
+ // Sehnsucht: streng ist das Bild blass und flach wie eine Kreidezeichnung, schwärmend werden die Schatten tief, die Farben satt, und das Licht läuft über
+ float se=uSehn-.55,auf=max(se,0.)/.45,ab=max(-se,0.)/.55,lu=dot(c,vec3(.3,.59,.11)); c=mix(vec3(lu),c,1.+.42*auf-.46*ab); c=max(c,0.); vec3 kk=min(c,1.); c=mix(c,kk*kk*(3.-2.*kk),.72*auf); c=mix(c,vec3(.13,.13,.14)+c*.74,.75*ab); lu=clamp(lu,0.,1.); c+=auf*(vec3(.050,-.006,.030)*(1.-lu)*(1.-lu)+vec3(.075,.020,-.035)*lu*lu)+auf*max(bl-.30,0.)*vec3(.42,.26,.16);
+ vec2 q=uv*(1.-uv); float vi=pow(clamp(q.x*q.y*16.,0.,1.),.22); c*=mix(.62-.20*auf,1.03,vi); 
  vec2 k=min(uv,1.-uv)*uGr/uSk; float ka=min(k.x,k.y)+(rausch(uv*uGr/uSk*.045)-.5)*uRand*1.5+(rausch(uv*uGr/uSk*vec2(.35,.35))-.5)*uRand*.5; vec3 lein=vec3(.70,.62,.50)*(.86+.28*(g.r*.5+g.g*.5))*(.9+.1*rausch(uv*90.)); float rd=uRand>.5?smoothstep(uRand*.35,uRand*.5,ka):1.; c=mix(lein*.62,c,rd);
  c=mix(c,c*c*.35,uDunkel); c+=(w2(uv*uGr+fract(uT)*91.)-.5)*.012; o=vec4(c,1.); }`;
 
@@ -168,12 +170,12 @@ export class Leinwand {
       const l = 17 * k, b = 4.6 * k, N0 = W * H / (l * b) * (z.wisch ?? .8) * this.dichte, rx = Math.round(Math.sqrt(N0 * V)), ry = Math.round(N0 / rx), N = rx * ry; let P = 7919; while (ggt(P, N) !== 1) P += 2; gl.bindFramebuffer(gl.FRAMEBUFFER, this.bild.f); this._nutze(this.p.wisch, { uGr: [W, H], uMass: [l, b], uT: t, uN: N, uPrim: P, uRaster: [rx, ry], uKopie: K.t[0], uPinsel: this.pinsel }); gl.bindVertexArray(this.band[2].vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.band[2].n, N);
     }
     if (z.oben) { z.oben(); this._handstriche(); } gl.disable(gl.BLEND); gl.bindTexture(gl.TEXTURE_2D, this.bild.t[0]); gl.generateMipmap(gl.TEXTURE_2D);
-    voll(null, this.p.licht, { uBild: this.bild.t[0], uRelief: this.bild.t[1], uGewebe: this.gewebe, uGr: [W, H], uSk: sk, uRand: z.rand ?? 0, uDunkel: z.dunkel ?? 0, uT: t, uGlanz: z.glanz ?? .3 });
+    voll(null, this.p.licht, { uBild: this.bild.t[0], uRelief: this.bild.t[1], uGewebe: this.gewebe, uGr: [W, H], uSk: sk, uRand: z.rand ?? 0, uDunkel: z.dunkel ?? 0, uT: t, uGlanz: z.glanz ?? .3, uSehn: z.sehn ?? .55 });
   }
 
   // ---- Einzelnes Blatt: die Striche bleiben stehen, das Bild wächst Strich für Strich
   blatt(w, h, dpr) { this.w = w; this.h = h; const gl = this.gl, sk = this.sk = dpr, W = this.canvas.width = Math.round(w * sk), H = this.canvas.height = Math.round(h * sk); this._ziel('bild', W, H, [gl.RGBA8, gl.RGBA8], [1, 0]); gl.bindFramebuffer(gl.FRAMEBUFFER, this.bild.f); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.clearBufferfv(gl.COLOR, 0, [.70, .61, .48, 1]); gl.clearBufferfv(gl.COLOR, 1, [.12, .12, .12, 1]); }
   blattMale() { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this.bild.f); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this._handstriche(); gl.disable(gl.BLEND); }
-  blattZeige(rand = 10) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.bild.t[0]); gl.generateMipmap(gl.TEXTURE_2D); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); this._nutze(this.p.licht, { uBild: this.bild.t[0], uRelief: this.bild.t[1], uGewebe: this.gewebe, uGr: [this.canvas.width, this.canvas.height], uSk: this.sk, uRand: rand, uDunkel: 0, uT: 0, uGlanz: .22 }); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  blattZeige(rand = 10) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.bild.t[0]); gl.generateMipmap(gl.TEXTURE_2D); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); this._nutze(this.p.licht, { uBild: this.bild.t[0], uRelief: this.bild.t[1], uGewebe: this.gewebe, uGr: [this.canvas.width, this.canvas.height], uSk: this.sk, uRand: rand, uDunkel: 0, uT: 0, uGlanz: .22, uSehn: .55 }); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 }
 const ggt = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };

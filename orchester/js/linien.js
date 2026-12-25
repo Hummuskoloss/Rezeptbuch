@@ -36,6 +36,7 @@ export class Linien {
   get aktiv() { return !!this.art && this.art === this.will; }
   // Wer das Solo spielt, sitzt vorn in seiner Gruppe
   get solist() { return this.art === 'solo' && this.an > .02 ? { id: this.d.platz, sitz: this.raum.gruppen[this.d.platz].sitze.at(-1), a: this.an } : null; }
+  get nah() { return this.art === 'solo' ? this.an * (this.wert || 0) * (this.fuehrt || 0) : 0; }
   get dunkel() { return this.art === 'solo' ? this.an : this.art ? this.an * .55 : 0; }
 
   tick(K, t, dt, raum, uhr) {
@@ -69,7 +70,7 @@ export class Linien {
   _neu_solo(s) { this.y = null; this.verlauf = []; this.neuAb = 0; this.toene = []; this.beginnt('solo', s); }
   _solo(s, dt, an) {
     if (an && this.t > this.neuAb) { this.neuAb = this.t + .09; this.toene = this.K.m.vorschau(this.t + VOR + .8); } const Y = this.soll = this._kontur(this.t); this.ph += dt * 7; const f = this._platz().h; if (this.tasten) { this.y ??= Y; this.y -= this.tasten * f * .75 * dt; } const fuehrt = an && this.t > s.t && this.y != null && (this.hand || this.tasten || this.t - this.zuletzt < .7); if (this.hand || this.tasten) this.zuletzt = this.t;
-    if (fuehrt) { const { o, u } = this._platz(), ab = Math.abs(this.y - Y) / f; if (ab < .2) this.y = zu(this.y, Y, dt, 1.3); this.y = clamp(this.y, o - 6, u + 6); this.wert = clamp(1 - (ab - .07) / .33); this.K.m.fuehre(this.wert, true); } else { this.wert = 0; if (an) this.K.m.fuehre(.4, false); if (this.y != null && !this.hand) this.y = zu(this.y, Y, dt, 2.5); }
+    if (fuehrt) { const { o, u } = this._platz(), ab = Math.abs(this.y - Y) / f; if (ab < .2) this.y = zu(this.y, Y, dt, 1.3); this.y = clamp(this.y, o - 6, u + 6); this.wert = clamp(1 - (ab - .07) / .26); this.K.m.fuehre(this.wert, true, Math.sign(Y - this.y) * clamp((ab - .08) / .34)); } else { this.wert = 0; if (an) this.K.m.fuehre(.22, false); if (this.y != null && !this.hand) this.y = zu(this.y, Y, dt, 2.5); }
     this.fuehrt = zu(this.fuehrt || 0, fuehrt ? 1 : 0, dt, 5); const l = this.verlauf.at(-1); if (!l || this.t - l.t > .05) this.verlauf.push({ t: this.t, y: this.y ?? Y, a: this.fuehrt, d: this.y == null ? 0 : Math.abs(this.y - Y) / f }); while (this.verlauf[0]?.t < this.t - NACH - .2) this.verlauf.shift();
   }
   // Tonhöhe zu einem Zeitpunkt, zu einer ruhigen Kurve verschliffen

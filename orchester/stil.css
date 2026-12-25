@@ -28,8 +28,8 @@ button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Vortragsbezeichnung wie in der Partitur */
 #szene::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 150px; z-index: -1; background: radial-gradient(90% 100% at 0 0, rgba(24, 13, 7, .72), rgba(24, 13, 7, 0) 100%); }
-#szene { position: fixed; left: var(--rand); top: var(--rando); max-width: 70vw; pointer-events: none; opacity: 0; transition: opacity 1.4s; text-shadow: 0 1px 2px rgba(24, 13, 7, .95), 0 0 14px rgba(24, 13, 7, .9), 0 0 30px rgba(24, 13, 7, .7); }
-#szene.da { opacity: 1; }
+#szene { position: fixed; left: var(--rand); top: var(--rando); max-width: min(70vw, 460px); pointer-events: none; opacity: 0; transition: opacity 1.4s; text-shadow: 0 1px 2px rgba(24, 13, 7, .95), 0 0 14px rgba(24, 13, 7, .9), 0 0 30px rgba(24, 13, 7, .7); }
+#szene.da { opacity: 1; } #szene p { transition: font-size .9s; } #szene.klein .name { font-size: 19px; } #szene.klein .zusatz { font-size: 17px; margin-top: 0; } #szene .gleich:not(:empty) { margin-top: 3px; font-size: 16px; color: #ffd98a; }
 #szene p { margin: 0; } #szene .name { font-size: clamp(28px, 4.2vw, 44px); line-height: 1.05; font-weight: 700; } #szene .zusatz { font-size: clamp(17px, 1.7vw, 21px); font-style: italic; margin-top: 3px; }
 
 /* Zettel */
@@ -44,12 +44,12 @@ button:active:not(:disabled) { transform: translateY(1px); }
 #schild { position: fixed; left: 0; top: 0; padding: 4px 11px 5px; font-size: 17px; line-height: 1.2; white-space: nowrap; text-align: center; color: var(--tinte); background: var(--papier); border-radius: 3px; box-shadow: 0 2px 10px rgba(20, 11, 6, .45); opacity: 0; pointer-events: none; transition: opacity .18s; will-change: transform; }
 #schild.da { opacity: 1; } #schild b { font-weight: 700; } #schild span { font-style: italic; } #schild span:not(:empty)::before { content: "  "; white-space: pre; }
 
-#leiste { position: fixed; right: var(--randr); top: var(--rando); display: flex; justify-content: flex-end; gap: 10px; pointer-events: none; }
+#leiste { position: fixed; right: var(--randr); top: var(--rando); display: flex; justify-content: flex-end; gap: 10px; pointer-events: none; } #leiste.eng { flex-wrap: wrap-reverse; max-width: calc(54vw - var(--randr)); }
 #leiste button { pointer-events: auto; animation: herein .7s both; }
 
 /* Fries: Namen in Messing auf dunklem Holz, --n lässt sie glühen */
 #fries button { --n: 0; position: fixed; min-height: 0; padding: 0; border-radius: 2px; box-shadow: none; background: rgba(34, 21, 14, .72); color: color-mix(in srgb, #fff0c2 calc(var(--n) * 100%), #e2c38f); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity 1.2s; text-shadow: 0 1px 2px rgba(20, 10, 4, .95), 0 0 calc(4px + 16px * var(--n)) rgba(255, 150, 50, calc(var(--n) * .95)); }
-#fries button.da { opacity: 1; } #fries button:hover:not(:disabled) { background: rgba(70, 44, 26, .86); } #fries button:disabled { cursor: default; } #fries button::before { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
+#fries button.da { opacity: 1; } #fries button:hover:not(:disabled) { background: rgba(70, 44, 26, .86); } #fries button:disabled { cursor: default; pointer-events: none; } #fries button::before { content: ""; position: absolute; inset: 50% 0 auto; height: 44px; transform: translateY(-50%); }
 
 /* Lampen: die Flammen sind gemalt, hier liegen Beschriftung und Griff */
 .lampe { position: fixed; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: max(5px, calc(env(safe-area-inset-bottom) * .5)); line-height: 1.12; text-align: center; touch-action: none; pointer-events: none; opacity: 0; transition: opacity .9s; text-shadow: 0 1px 2px rgba(18, 9, 4, 1), 0 0 8px rgba(18, 9, 4, .9); }
@@ -63,6 +63,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 #spickzettel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 22px 24px 24px; color: var(--tinte); background: var(--papier); border-radius: 4px; box-shadow: 0 10px 50px rgba(10, 2, 14, .7); }
 #spickzettel h2 { margin: 0 0 12px; font-size: 27px; line-height: 1.1; } dl { margin: 0 0 18px; } dt { font-weight: 700; margin-top: 9px; } dd { margin: 0; }
 #spickzettel button { background: var(--tinte); color: var(--papier); box-shadow: none; } #spickzettel button:hover { background: #4a3324; }
+#heft h3 { margin: 0 0 6px; font-size: 20px; } #heft { margin: 0 0 18px; } #heft table { width: 100%; border-collapse: collapse; line-height: 1.25; } #heft th, #heft td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-top: 1px solid rgba(60, 36, 20, .22); } #heft thead th { border-top: 0; font-weight: 400; font-style: italic; } #heft tbody th { font-weight: 400; font-style: italic; white-space: nowrap; } #heft .jetzt { font-weight: 700; }
 @media (min-width: 860px) { #spickzettel { width: 820px; } #spickzettel dl { columns: 2; column-gap: 36px; } #spickzettel dt { break-after: avoid; } #spickzettel dt:first-child { margin-top: 0; } #spickzettel dd { break-inside: avoid; } }
 @media (hover: none) { .tastatur { display: none; } }
 
@@ -77,7 +78,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 @media (max-width: 860px) { #ende { grid-template-columns: 1fr; align-content: safe center; gap: 20px; padding: calc(var(--rando) + 6px) 16px calc(var(--randu) + 16px); } #ende article { justify-self: center; } }
 
 #fehler { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--nacht); text-align: center; font-size: 19px; } #fehler p { max-width: 420px; }
-@media (max-width: 480px) { #hinweis { font-size: 17px; } #linien p { font-size: 15px; } .einladung { font-size: 18px; } #titel .unten { padding: 16px 18px 14px; } #leiste button { font-size: 16px; padding: 9px 13px; } .lampe b { font-size: 16px; } .lampe span { font-size: 14px; } #szene .name { font-size: 27px; } #szene { max-width: 46vw; } }
+@media (max-width: 480px) { #hinweis { font-size: 17px; } #linien p { font-size: 15px; } .einladung { font-size: 18px; } #titel .unten { padding: 16px 18px 14px; } #leiste button { font-size: 16px; padding: 9px 13px; } .lampe b { font-size: 16px; } .lampe span { font-size: 14px; } #szene .name { font-size: 27px; } #szene { max-width: 46vw; } #szene.klein .name { font-size: 18px; } #szene.klein .zusatz, #szene .gleich:not(:empty) { font-size: 15px; } body:has(#leiste.eng #schluss:not([hidden])):has(#tutti:not([hidden]), #wischen:not([hidden])) #hinweis:not(.tief, .mitte) { top: calc(var(--rando) + 112px); } }
 @media (max-height: 500px) { /* Handy quer */
   #titel { padding-bottom: calc(var(--randu) + 4px); } #titel .unten { width: min(690px, 100%); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 22px; padding: 12px 16px; text-align: left; } .einladung { grid-row: span 2; margin: 0; font-size: 17px; } .gross { min-width: 250px; min-height: 48px; padding: 9px 18px; font-size: 19px; } #titel .klein { margin: 4px 0 0; text-align: center; }
   #hinweis { top: var(--rando); max-width: min(380px, 44vw); font-size: 16px; padding: 7px 14px 8px; } #hinweis.tief { top: auto; bottom: calc(var(--randu) + 6px); } #hinweis.mitte { top: var(--mitte); bottom: auto; max-width: min(620px, 80vw); } #linien p { font-size: 15px; } .lampe { flex-direction: row; align-items: flex-end; justify-content: center; gap: 6px; } .lampe b { font-size: 16px; } .lampe span { font-size: 14px; } #szene .name { font-size: 26px; } #szene .zusatz { font-size: 16px; }

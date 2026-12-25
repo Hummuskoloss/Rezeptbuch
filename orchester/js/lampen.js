@@ -5,8 +5,9 @@ import { GEFUEHLE, KOMPONISTEN } from './besetzung.js';
 import { hex, misch } from './saal.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
-const MESSING = hex('#c18a3a'), MHELL = hex('#ffe3a0'), MTIEF = hex('#4a2c16'), HELL = [1, .97, .86], STUFE = { glut: ['zart', 'warm', 'lodernd', 'gewaltig'], wind: ['ruhend', 'wiegend', 'drängend', 'treibend'], licht: ['dunkel', 'dämmrig', 'hell', 'strahlend'], dampf: ['klar', 'dunstig', 'verhangen', 'entrückt'], sehn: ['streng', 'gefasst', 'innig', 'schwärmend'] };
-export const wort = (id, v) => STUFE[id][Math.min(3, Math.floor(v * 4))];
+const MESSING = hex('#c18a3a'), MHELL = hex('#ffe3a0'), MTIEF = hex('#4a2c16'), HELL = [1, .97, .86], STUFE = { glut: ['zart', 'warm', 'lodernd', 'gewaltig'], wind: ['ruhig', 'bewegt', 'stürmisch'], licht: ['dunkel', 'dämmrig', 'hell', 'strahlend'], dampf: ['klar', 'dunstig', 'verhangen', 'entrückt'], sehn: ['streng', 'gefasst', 'innig', 'schwärmend'] };
+// Beim Wind sind es drei Stufen, beim Licht liegt die Mitte zwischen dämmrig und hell: Genau dort wechselt auch das Stück
+export const wort = (id, v) => { const S = STUFE[id]; return S[Math.min(S.length - 1, Math.floor(v * S.length))]; };
 // Mantel und Spitze jeder Flamme
 const FLAMME = { glut: ['#ff6a1f', '#c92c12', '#ffb03a'], wind: ['#8fb7cf', '#5f87a6', '#dcebf0'], licht: ['#ffc83d', '#f08e1c', '#fff0a0'], dampf: ['#e9dfca', '#a9aba6', '#fff8e8'], sehn: ['#f07a8c', '#a82f55', '#ffc2b4'] };
 
@@ -60,7 +61,7 @@ export class Lampen {
 
 export class Fries {
   constructor(ort, waehle) { this.k = KOMPONISTEN.map((k, i) => { const e = document.createElement('button'); e.type = 'button'; e.dataset.id = k.id; e.textContent = k.name; e.disabled = true; e.onclick = () => waehle(k.id); ort.append(e); return { ...k, i, e, n: 0, soll: 0, da: false, blitz: 0 }; }); this.id = Object.fromEntries(this.k.map(k => [k.id, k])); }
-  ordne(R) { this.R = R; for (const k of this.k) { const f = R.fries.felder[k.i]; Object.assign(k.e.style, { left: f.x - f.b / 2 + 'px', top: f.y - f.h / 2 + 'px', width: f.b + 'px', height: f.h + 'px', fontSize: Math.min(f.h * .56, f.b * .152, 26).toFixed(1) + 'px' }); } }
+  ordne(R) { this.R = R; for (const k of this.k) { const f = R.fries.felder[k.i]; Object.assign(k.e.style, { left: f.x - f.b / 2 + 'px', top: f.y - f.h / 2 + 'px', width: f.b + 'px', height: f.h + 'px', fontSize: f.gr.toFixed(1) + 'px' }); k.e.textContent = f.name; k.e.setAttribute('aria-label', k.name); } }
   entdecke(id) { const k = this.id[id]; if (k.da) return false; k.da = true; k.blitz = 1; k.e.classList.add('da'); return true; }
   alle() { for (const k of this.k) { k.da = true; k.e.classList.add('da'); } }
   frei(an) { for (const k of this.k) k.e.disabled = !an; }

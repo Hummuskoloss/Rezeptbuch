@@ -1,4 +1,4 @@
-// Besetzung: die Gruppen des Orchesters, die fünf Gefühle und die sechs Komponisten. Beides ist frei kombinierbar.
+// Besetzung: die Gruppen des Orchesters, die fünf Gefühle, die sechs Komponisten und das freie Spiel. Alles ist frei kombinierbar.
 
 export const SECTIONS = [
   { id: 'violinen', name: 'Violinen', eine: 'die Violinen', wem: 'den Violinen', farbe: '#f4a73c', lage: [62, 91, 76] },
@@ -19,13 +19,13 @@ export const SECTIONS = [
 ];
 export const SEC = Object.fromEntries(SECTIONS.map((s, i) => [s.id, Object.assign(s, { i })]));
 // Wer mitspielt, aber keinen eigenen Platz auf dem Bild hat
-export const PLATZ = { solovioline: 'violinen', cembalo: 'fluegel', celesta: 'glocken' };
+export const PLATZ = { solovioline: 'violinen', solocello: 'celli', cembalo: 'fluegel', celesta: 'glocken' };
 
 export const GEFUEHLE = [
   { id: 'glut', name: 'Glut', von: 'zart', bis: 'gewaltig', farbe: '#ff7a2e' },
-  { id: 'wind', name: 'Wind', von: 'ruhend', bis: 'treibend', farbe: '#9fc4d8' },
+  { id: 'wind', name: 'Wind', von: 'ruhend', bis: 'stürmisch', farbe: '#9fc4d8' },
   { id: 'licht', name: 'Licht', von: 'dunkel', bis: 'strahlend', farbe: '#ffd95e' },
-  { id: 'dampf', name: 'Dampf', von: 'klar', bis: 'verhangen', farbe: '#e6e2da' },
+  { id: 'dampf', name: 'Dampf', von: 'klar', bis: 'entrückt', farbe: '#e6e2da' },
   { id: 'sehn', name: 'Sehnsucht', von: 'streng', bis: 'schwärmend', farbe: '#f08a9c' },
 ];
 
@@ -35,8 +35,9 @@ export const KOMPONISTEN = [
   { id: 'chopin', name: 'Chopin', jahre: '1810 bis 1849' },
   { id: 'tschaikowski', name: 'Tschaikowski', jahre: '1840 bis 1893' },
   { id: 'debussy', name: 'Debussy', jahre: '1862 bis 1918' },
-  { id: 'glass', name: 'Philip Glass', jahre: 'geboren 1937' },
+  { id: 'glass', name: 'Philip Glass', kurz: 'Glass', jahre: 'geboren 1937' },
+  { id: 'frei', name: 'Freies Spiel', kurz: 'Frei', wen: 'das freie Spiel', bei: 'im freien Spiel', von: 'vom freien Spiel', zu: 'zum freien Spiel', jahre: 'deine eigene Musik' },
 ];
-export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i })]));
+export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i, wen: k.wen || k.name, bei: k.bei || 'bei ' + k.name, von: k.von || 'von ' + k.name, zu: k.zu || 'zu ' + k.name })]));
 // So stehen die Flammen, wenn man das Einstimmen überspringt: Jeder Komponist beginnt mit seinem bekanntesten Stück, wie es in den Noten steht
 export const ANFANG = { glut: .3, wind: .35, licht: .5, dampf: .45, sehn: .7 };
