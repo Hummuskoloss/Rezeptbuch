@@ -1,4 +1,4 @@
-// Klangfarben: Ablauf des Abends vom Einspielen im dunklen Saal bis zum Applaus.
+// Maestra: Ablauf des Abends vom Einspielen im dunklen Saal bis zum Applaus.
 
 import { SECTIONS, SEC, KOMPONISTEN, KOMP, GEFUEHLE, ANFANG } from './besetzung.js';
 import { waehleWerk, WERKE, MAPPE } from './stile.js';
@@ -73,7 +73,7 @@ const zusatz = id => { const z = kapelle?.zustand(id), n = kapelle?.vorn.indexOf
 // ---------------------------------------------------------------- Saal aufbauen
 function baue() {
   const { w, h } = miss($('buehne')); raum = new Raum(w, h); richte(); L.vorlage('saal', maleSaal(raum)); aussicht(true); bild.herd = [raum.fw.x / w, 1 - raum.fries.y / h]; bild.quelle = [raum.sonne.x / w, 1 - raum.sonne.y / h, raum.feuer[0] / w, 1 - raum.feuer[1] / h];
-  if (!buehne) { buehne = new Buehne(raum, L); spuren = new Spuren(L, raum); for (const id in buehne.v) { buehne.v[id].da = 0; buehne.v[id].kommt = false; } } else { buehne.raum = spuren.raum = raum; if (stimmung) stimmung.raum = raum; } const s = Math.min(w * .60, h * 1.05); schrift = new Schriftzug('Tone Colors', s, '"Old Standard TT", "Bodoni 72", Didot, Georgia, serif'); plaetzeSetzen(); lampen.ordne(raum); fries.ordne(raum); hin.style.setProperty('--mitte', Math.round(raum.fries.y + raum.fries.h + 12) + 'px');
+  if (!buehne) { buehne = new Buehne(raum, L); spuren = new Spuren(L, raum); for (const id in buehne.v) { buehne.v[id].da = 0; buehne.v[id].kommt = false; } } else { buehne.raum = spuren.raum = raum; if (stimmung) stimmung.raum = raum; } const s = Math.min(w * .48, h * .82); schrift = new Schriftzug('Maestra', s, '"Old Standard TT", "Bodoni 72", Didot, Georgia, serif'); plaetzeSetzen(); lampen.ordne(raum); fries.ordne(raum); hin.style.setProperty('--mitte', Math.round(raum.fries.y + raum.fries.h + 12) + 'px');
 }
 const dichte = () => (devicePixelRatio || 1) * fenster.s, richte = () => L.groesse(raum.w, raum.h, dichte());
 function stelle([punkte, d, fein, mager]) { Object.assign(L, { punkte, dichte: d, feinst: !!fein, mager: !!mager }); if (raum) richte(); }
@@ -251,7 +251,7 @@ function beschildere(id) { // das Schild steht über der Gruppe, bei der hintere
 
 const probe = { dt: +frage.get('dt') || 0, fest: frage.has('fest') };
 (async () => {
-  try { const v = +localStorage.getItem('klangfarben') || 0; gelernt = v >= 2; kannLinien = v >= 4; } catch {} try { await Promise.race([Promise.all([document.fonts.load('700 80px "Old Standard TT"', 'Tone Colors'), document.fonts.load('17px "Old Standard TT"')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
+  try { const v = +localStorage.getItem('klangfarben') || 0; gelernt = v >= 2; kannLinien = v >= 4; } catch {} try { await Promise.race([Promise.all([document.fonts.load('700 80px "Old Standard TT"', 'Maestra'), document.fonts.load('17px "Old Standard TT"')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
   if (telefon()) { fehler('This orchestra needs a big stage. Please open the game on a computer.'); return; }
   try { L = new Leinwand(cv); regler = new Guete(L.gl, () => raum.w * raum.h * Math.max(1.5, dichte()) ** 2, stelle); const k = +frage.get('klein'); stelle(k ? [k * 1.75e6, .6, k > .3, k < .06] : STUFEN[regler.n]); baue(); } catch (e) { console.error(e); fehler(e.message === 'webgl2' ? 'This browser can’t paint the picture because it lacks WebGL 2. It works in a current Chrome, Safari, Edge or Firefox.' : 'Something went wrong while building the hall. Please reload the page.'); return; }
   for (const id in buehne.v) farben[id] = misch(buehne.v[id].farbe, [.86, .68, .40], .3); arm.x = raum.w * .62; arm.y = raum.h * .4; letzte = performance.now(); requestAnimationFrame(bildAuf);

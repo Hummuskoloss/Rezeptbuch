@@ -1,4 +1,4 @@
-# Tone Colors
+# Maestra
 
 A game in which you conduct an orchestra through feelings. First you listen around the warm-up and tune the orchestra. Then you choose a composer (Vivaldi, Beethoven, Chopin, Tchaikovsky, Debussy or Philip Glass), conduct their best-known pieces, and shape the sound with five lamps. A choir sings behind the orchestra. Composer and lamps are independent of each other: Chopin in a storm works just as well as Vivaldi very still. Everything is painted as a moving oil painting after William Turner’s “Rain, Steam and Speed”, set in a concert hall.
 
@@ -77,7 +77,7 @@ Then open `http://localhost:8000`. You need a computer with a mouse and a browse
 
 ## Release build
 
-`python3 packen.py` writes `tone-colors.zip`, ready to upload as an HTML game on itch.io. The game loads nothing from other servers, sets no cookies and needs no account. It only remembers two settings in the browser's local storage.
+`python3 packen.py` writes `maestra.zip`, ready to upload as an HTML game on itch.io. The game loads nothing from other servers, sets no cookies and needs no account. It only remembers two settings in the browser's local storage.
 
 ## Picture and performance
 
