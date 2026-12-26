@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Packs the game as maestra.zip for itch.io. Usage: python3 packen.py [target.zip]"""
+"""Packs the game as brushstrings.zip for itch.io. Usage: python3 packen.py [target.zip]"""
 import pathlib, re, sys, zipfile
 
 hier = pathlib.Path(__file__).resolve().parent
-ziel = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else hier.parent / 'maestra.zip')
+ziel = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else hier.parent / 'brushstrings.zip')
 dateien = [hier / 'index.html', hier / 'stil.css'] + [f for d in ('js', 'samples', 'schrift') for f in sorted((hier / d).iterdir()) if f.is_file() and not f.name.startswith('.')]
 with zipfile.ZipFile(ziel, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in dateien:
