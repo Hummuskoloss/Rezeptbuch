@@ -75,6 +75,10 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. You need a computer with a mouse and a browser with WebGL 2 and Web Audio.
 
+## Release build
+
+`python3 packen.py` writes `tone-colors.zip`, ready to upload as an HTML game on itch.io. The game loads nothing from other servers, sets no cookies and needs no account. It only remembers two settings in the browser's local storage.
+
 ## Picture and performance
 
 The stage is at least 1180 × 660 points. Smaller windows show it scaled down, and on large screens it grows (`js/fenster.js`). It is painted with up to 5.2 million pixels per frame, which on common screens is finer than the screen itself. `js/guete.js` measures the frame rate all the time and steps down through nine levels on weaker graphics cards, and back up on stronger ones. The browser remembers the last level that worked.
@@ -112,12 +116,16 @@ The pieces by Vivaldi, Beethoven, Chopin, Tchaikovsky and Debussy are in the pub
 
 Editions the notes were taken from:
 
-- [Mutopia Project](https://www.mutopiaproject.org): Ode to Joy (Peter Chubb, CC0), Fifth Symphony (Magnus Lewis-Smith, CC0), Moonlight Sonata (Chris Sawer and Stewart Holmes, CC BY-SA), Revolutionary Étude (Roland Goretzki, CC0), Nocturne Op. 9 No. 2 (Renato Biolcati Rinaldi, CC BY-SA 4.0), Winter (anonymous, CC BY-SA 4.0), Clair de lune and Arabesque No. 1 (Keith OHara, CC0), Étude “Aeolian Harp” (Roland Goretzki, CC0), Pathétique (Chris Sawer, CC0), Autumn (anonymous, CC BY-SA 4.0), Le vent dans la plaine (Glen Larsen, CC BY-SA 4.0), Arabesque No. 2 (Knute Snortum, CC BY-SA 4.0)
+- [Mutopia Project](https://www.mutopiaproject.org): Ode to Joy (Peter Chubb, CC0), Fifth Symphony (Magnus Lewis-Smith, CC0), Moonlight Sonata (Chris Sawer and Stewart Holmes, CC BY-SA 2.5), Revolutionary Étude (Roland Goretzki, CC0), Nocturne Op. 9 No. 2 (Renato Biolcati Rinaldi, CC BY-SA 4.0), Winter (anonymous, CC BY-SA 4.0), Clair de lune and Arabesque No. 1 (Keith OHara, CC0), Étude “Aeolian Harp” (Roland Goretzki, CC0), Pathétique (Chris Sawer, CC0), Autumn (anonymous, CC BY-SA 4.0), Le vent dans la plaine (Glen Larsen, CC BY-SA 4.0), Arabesque No. 2 (Knute Snortum, CC BY-SA 4.0)
 - [PDMX](https://zenodo.org/records/15571083) (Phillip Long, Zachary Novack, Julian McAuley, Taylor Berg-Kirkpatrick, collection CC BY 4.0, scores in the public domain or CC0): Spring, Summer, Swan Lake, Waltz of the Flowers, Nocturne in C-sharp minor, Minute Waltz, Rêverie, Passepied, Waltz in C-sharp minor, Autumn Song, Tchaikovsky’s Fifth Symphony, Trepak, Romeo and Juliet, Allegretto from the Seventh, Pastoral, Siciliano
 
 The sound of the strings was measured against free recordings, none of which are used in the game: tone color, register, how notes end, and how much hall belongs to them. The comparison used Vivaldi’s Four Seasons (John Harrison and the Wichita State University Chamber Players, CC BY-SA 3.0) and orchestral recordings from Musopen (Tchaikovsky’s Pathétique, Beethoven’s Coriolan, Suk’s Meditation, Grieg’s Peer Gynt). This is why Vivaldi and Beethoven play in a smaller room than the Romantics (`saal` and `glanz` in `js/stile.js`).
 
 For Chopin and Debussy, tempo, rubato, dynamic arcs, the balance of melody and accompaniment, and the softness of the touch were measured against piano recordings of the same pieces (Nocturne Op. 9 No. 2, Nocturne in C-sharp minor, Clair de lune, Arabesque No. 1, Rêverie, Passepied). None of these are used in the game either. The strings play with mutes there, which come off as the Fire rises.
+
+The parts in `js/noten.js` that were adapted from CC BY-SA editions are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The typeface is Old Standard, SIL Open Font License 1.1 (`schrift/OFL.txt`).
 
 All recordings have been cut, tuned, partly mixed, looped and saved as MP3:
 
@@ -125,4 +133,4 @@ All recordings have been cut, tuned, partly mixed, looped and saved as MP3:
 - Sonatina Symphonic Orchestra by Mattias Westlund, which also provides the choir, [Creative Commons Sampling Plus 1.0](https://creativecommons.org/licenses/sampling+/1.0/), sustained horns under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (which therefore also applies to `samples/hoerner.mp3`), celesta by stamperadam under CC0
 - Solo cello by flcellogrl (Freesound, pack 12408), via the [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) collection, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Salamander Grand Piano by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-- Applause, footsteps, coughs and hall sounds from Freesound, via the ESC-50 and MS-SNSD collections: 25292 freesound, 115921 issalcake, 138114 snakebarney, 149465 Clagnut, 221567 and 221568 AlaskaRobotics, 198962 Mydo1, 155858 and 51149 RutgerMuller, 98676 TheWah, 87795 aneolus (all CC0), 189832, 189833 and 189838 klankbeeld, 262957 Cell31_Sound_Productions, 254160 rivernile7 (CC BY)
+- Applause, footsteps, coughs and hall sounds from Freesound, via the ESC-50 collection: 25292 freesound, 115921 issalcake, 138114 snakebarney, 149465 Clagnut, 221567 and 221568 AlaskaRobotics, 198962 Mydo1, 155858 and 51149 RutgerMuller, 98676 TheWah, 87795 aneolus (all CC0), 189832, 189833 and 189838 klankbeeld, 262957 Cell31_Sound_Productions, 254160 rivernile7 (CC BY). Murmur and creaking chairs from Freesound via [MS-SNSD](https://github.com/microsoft/MS-SNSD), CC0

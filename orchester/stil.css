@@ -1,3 +1,6 @@
+@font-face { font-family: "Old Standard TT"; font-style: normal; font-weight: 400; font-display: swap; src: url(schrift/normal.woff2) format("woff2"); }
+@font-face { font-family: "Old Standard TT"; font-style: italic; font-weight: 400; font-display: swap; src: url(schrift/kursiv.woff2) format("woff2"); }
+@font-face { font-family: "Old Standard TT"; font-style: normal; font-weight: 700; font-display: swap; src: url(schrift/fett.woff2) format("woff2"); }
 :root { color-scheme: dark; --papier: #f4e8cd; --papier-hell: #fff7e2; --tinte: #2b1c14; --gold: #ffcf4d; --nacht: #1d1512; --rand: 20px; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--nacht); }
@@ -66,7 +69,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 #spickzettel h2 { margin: 0 0 12px; font-size: 27px; line-height: 1.1; } dl { margin: 0 0 18px; } dt { font-weight: 700; margin-top: 9px; } dd { margin: 0; }
 #spickzettel button { background: var(--tinte); color: var(--papier); box-shadow: none; } #spickzettel button:hover { background: #4a3324; }
 #heft h3 { margin: 0 0 6px; font-size: 20px; } #heft { margin: 0 0 18px; } #heft table { width: 100%; border-collapse: collapse; line-height: 1.25; } #heft th, #heft td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-top: 1px solid rgba(60, 36, 20, .22); } #heft thead th { border-top: 0; font-weight: 400; font-style: italic; } #heft tbody th { font-weight: 400; font-style: italic; white-space: nowrap; } #heft .jetzt { font-weight: 700; }
-.dank { margin: 0 0 18px; font-size: 15px; } .dank summary { cursor: pointer; min-height: 32px; font-size: 17px; } .dank p { margin: 4px 0 0; line-height: 1.4; }
+.dank { margin: 0 0 18px; font-size: 15px; } .dank summary { cursor: pointer; min-height: 32px; font-size: 17px; } .dank p { margin: 6px 0 0; line-height: 1.4; } .dank a { color: inherit; }
 #spickzettel dl { columns: 2; column-gap: 40px; } #spickzettel dt { break-after: avoid; } #spickzettel dt:first-child { margin-top: 0; } #spickzettel dd { break-inside: avoid; }
 
 /* Nach dem Applaus */

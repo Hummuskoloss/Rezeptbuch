@@ -36,7 +36,7 @@ export const KOMPONISTEN = [
   { id: 'chopin', name: 'Chopin' },
   { id: 'tschaikowski', name: 'Tchaikovsky' },
   { id: 'debussy', name: 'Debussy' },
-  { id: 'glass', name: 'Philip Glass' },
+  { id: 'glass', name: 'Philip Glass', eigen: 'original music in his style' },
 ];
 export const KOMP = Object.fromEntries(KOMPONISTEN.map((k, i) => [k.id, Object.assign(k, { i })]));
 // So stehen die Flammen, wenn man das Einstimmen überspringt: Jeder Komponist beginnt mit seinem bekanntesten Stück, wie es in den Noten steht
